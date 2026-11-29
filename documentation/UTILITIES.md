@@ -137,7 +137,8 @@ demo server that was already running.
 
 **Simulated:** a virtual H&E slide on an XYZ stage with a focal surface (a 40 x 20 mm
 slide, 10x), seen three ways. Pick the modality in the Live Viewer's Camera tab; the
-profile switches camera the way a two-camera scope does.
+profile switches camera the way a two-camera scope does. The Stage Map draws the same
+virtual slide as an overview image under the slide outline.
 
 | Modality (profile) | Camera | What it shows |
 |---|---|---|
