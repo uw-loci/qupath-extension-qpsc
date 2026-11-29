@@ -60,7 +60,10 @@ public final class BundledScopeInstaller {
         /** The analysis-only placeholder selected on a fresh install. */
         OFFLINE("qpsc-offline-microscope", "Offline", List.of("imageprocessing_Offline.yml")),
         /** The simulated microscope used by Connect to a Demo Microscope. */
-        DEMO("qpsc-demo-microscope", "Demo", List.of("imageprocessing_Demo.yml", "autofocus_Demo.yml"));
+        DEMO(
+                "qpsc-demo-microscope",
+                "Demo",
+                List.of("imageprocessing_Demo.yml", "autofocus_Demo.yml", "demo_slide_overview.jpg"));
 
         private final String dirName;
         private final String suffix;
@@ -87,7 +90,7 @@ public final class BundledScopeInstaller {
             return "config_" + suffix + ".yml";
         }
 
-        /** Sidecar YAMLs shipped next to the config (imageprocessing, autofocus). */
+        /** Files shipped next to the config: sidecar YAMLs (imageprocessing, autofocus), and the demo's Stage Map overview image. */
         public List<String> sidecars() {
             return sidecars;
         }

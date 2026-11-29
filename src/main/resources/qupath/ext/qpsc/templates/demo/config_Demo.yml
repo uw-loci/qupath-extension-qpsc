@@ -41,7 +41,7 @@ microscope:
   demo: true
   # Raised whenever the bundle changes in a way an old copy cannot follow
   # (new modalities, devices, cameras). Leave it alone.
-  bundle_version: 4
+  bundle_version: 5
   detector_in_use: null
   objective_in_use: null
   modality: null
@@ -377,6 +377,23 @@ stage:
 slide_size_um:
   x: 40000
   y: 20000
+
+# The Stage Map draws this image of the slide area under the slide outline.
+# Column c covers stage X from x_min_um + c * pixel_size_um, row r stage Y
+# from y_min_um + r * pixel_size_um (columns along +X, rows along +Y); the
+# file is relative to this config's folder. This one is the virtual slide
+# itself, rendered in focus at 20 um/px by
+# microscope_command_server.demo.virtual_microscope.VirtualSlide.overview
+# (overview(20.0, 4), saved as JPEG quality 90), so it lines up with the
+# Live Viewer exactly. Any microscope can name an
+# overview of its own here (an overview scan, a stitched preview) with its
+# geometry.
+stage_map:
+  overview_image:
+    file: demo_slide_overview.jpg
+    pixel_size_um: 20.0
+    x_min_um: -20000.0
+    y_min_um: -10000.0
 
 acquisition_profiles:
   Brightfield_10x:

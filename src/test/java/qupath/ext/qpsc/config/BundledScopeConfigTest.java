@@ -264,4 +264,30 @@ class BundledScopeConfigTest {
         assertTrue(Bundle.DEMO.sidecars().contains("autofocus_Demo.yml"), "the demo ships an autofocus sidecar");
         assertEquals("/qupath/ext/qpsc/templates/offline/", Bundle.OFFLINE.resourceBase());
     }
+
+    /**
+     * The demo's Stage Map overview must cover exactly the virtual slide: its top-left corner at
+     * (-x/2, -y/2) of slide_size_um and its pixel count times pixel_size_um equal to the slide
+     * size. A re-render at another pixel size or slide size that forgets the config shows the
+     * map in the wrong place.
+     */
+    @Test
+    void theDemoOverviewImageCoversTheVirtualSlide() throws IOException {
+        MicroscopeConfigManager mgr = extractAndLoad(Bundle.DEMO);
+        String file = mgr.getString("stage_map", "overview_image", "file");
+        double px = mgr.getDouble("stage_map", "overview_image", "pixel_size_um");
+        double xMin = mgr.getDouble("stage_map", "overview_image", "x_min_um");
+        double yMin = mgr.getDouble("stage_map", "overview_image", "y_min_um");
+        double slideX = mgr.getDouble("slide_size_um", "x");
+        double slideY = mgr.getDouble("slide_size_um", "y");
+        assertTrue(Bundle.DEMO.sidecars().contains(file), "the overview image ships with the bundle");
+
+        java.awt.image.BufferedImage image =
+                javax.imageio.ImageIO.read(tempDir.resolve(file).toFile());
+        assertNotNull(image, file + " is a readable image");
+        assertEquals(-slideX / 2, xMin, 1e-6);
+        assertEquals(-slideY / 2, yMin, 1e-6);
+        assertEquals(slideX, image.getWidth() * px, 1e-6);
+        assertEquals(slideY, image.getHeight() * px, 1e-6);
+    }
 }

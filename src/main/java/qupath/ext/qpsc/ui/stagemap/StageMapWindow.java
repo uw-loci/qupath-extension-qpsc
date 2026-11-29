@@ -174,6 +174,7 @@ public class StageMapWindow {
     private StageMapWindow() {
         buildUI();
         loadInsertConfigurations();
+        loadOverviewImage();
         loadTransformPresets();
         // A reconnect: poll at full rate again at once rather than at the paused rate.
         qupath.ext.qpsc.service.microscope.MicroscopeSocketClient.addConfiguredListener(this::resetPollingErrors);
@@ -1195,6 +1196,7 @@ public class StageMapWindow {
                 insertComboBox.setValue(restored);
                 canvas.setInsert(restored);
             }
+            loadOverviewImage();
 
             updateMovementWarning();
             loadTransformPresets();
@@ -1585,6 +1587,60 @@ public class StageMapWindow {
             }
         }
         canvas.setVisibleAcquisitionImages(visible.size() == total ? null : visible);
+    }
+
+    /**
+     * Shows the microscope config's {@code stage_map.overview_image}, if it has one: a picture of
+     * the slide area with its own stage geometry ({@code file}, relative to the config's folder;
+     * {@code pixel_size_um}; {@code x_min_um} and {@code y_min_um}, the stage position of the
+     * image's top-left corner, with columns along +X and rows along +Y). The demo microscope ships
+     * one rendered from its virtual slide.
+     */
+    private void loadOverviewImage() {
+        canvas.clearOverviewImage();
+        try {
+            String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
+            if (configPath == null || configPath.isBlank()) {
+                return;
+            }
+            MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstance(configPath);
+            String file = mgr.getString("stage_map", "overview_image", "file");
+            if (file == null || file.isBlank()) {
+                return;
+            }
+            Double pixelSizeUm = mgr.getDouble("stage_map", "overview_image", "pixel_size_um");
+            Double xMinUm = mgr.getDouble("stage_map", "overview_image", "x_min_um");
+            Double yMinUm = mgr.getDouble("stage_map", "overview_image", "y_min_um");
+            if (pixelSizeUm == null || xMinUm == null || yMinUm == null || pixelSizeUm <= 0) {
+                logger.warn("stage_map.overview_image needs pixel_size_um, x_min_um and y_min_um; not shown");
+                return;
+            }
+            java.nio.file.Path path = java.nio.file.Path.of(configPath)
+                    .toAbsolutePath()
+                    .getParent()
+                    .resolve(file);
+            if (!java.nio.file.Files.isRegularFile(path)) {
+                logger.warn("Stage Map overview image not found: {}", path);
+                return;
+            }
+            javafx.scene.image.Image image =
+                    new javafx.scene.image.Image(path.toUri().toString());
+            if (image.isError()) {
+                logger.warn("Stage Map overview image could not be read: {}", path);
+                return;
+            }
+            canvas.setOverviewImage(image, xMinUm, yMinUm, pixelSizeUm);
+            logger.info(
+                    "Stage Map overview: {} ({} x {} px at {} um/px, top-left at stage ({}, {}) um)",
+                    path.getFileName(),
+                    (int) image.getWidth(),
+                    (int) image.getHeight(),
+                    pixelSizeUm,
+                    xMinUm,
+                    yMinUm);
+        } catch (Exception e) {
+            logger.warn("Could not load the Stage Map overview image: {}", e.getMessage());
+        }
     }
 
     private void loadInsertConfigurations() {

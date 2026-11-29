@@ -120,6 +120,12 @@ public class StageMapCanvas extends StackPane {
 
     // ========== Macro Overlay Layer ==========
     private ImageView macroOverlayView;
+    /** The microscope's own picture of the slide area, in stage coordinates; see {@link #setOverviewImage}. */
+    private ImageView overviewView;
+
+    private double overviewXMinUm;
+    private double overviewYMinUm;
+    private double overviewPixelSizeUm;
     private AffineTransform macroTransform;
     /** Told the macro's baseline sign {sX, sY} whenever the overlay is placed (Stage Map captions). */
     private java.util.function.Consumer<double[]> macroSignListener;
@@ -380,6 +386,13 @@ public class StageMapCanvas extends StackPane {
         acquisitionOverlayView.setVisible(false);
         acquisitionOverlayView.setMouseTransparent(true);
 
+        // Overview image: under everything, so acquisitions and the macro draw over it.
+        overviewView = new ImageView();
+        overviewView.setPreserveRatio(false);
+        overviewView.setSmooth(true);
+        overviewView.setVisible(false);
+        overviewView.setMouseTransparent(true);
+
         // Create macro overlay ImageView (behind shapes but above acquisitions)
         macroOverlayView = new ImageView();
         macroOverlayView.setOpacity(MACRO_OVERLAY_OPACITY);
@@ -400,7 +413,8 @@ public class StageMapCanvas extends StackPane {
         overlayPane
                 .getChildren()
                 .addAll(
-                        acquisitionOverlayView, // Behind everything
+                        overviewView, // The configured overview image, behind everything
+                        acquisitionOverlayView, // Behind everything but the overview
                         macroOverlayView, // Behind shapes but above acquisitions
                         slotPreviewView, // Multi-slot orientation preview, above single macro
                         boundingBoxPreviewRect, // Above macro, below indicators
@@ -1156,6 +1170,7 @@ public class StageMapCanvas extends StackPane {
         if (macroOverlayVisible) {
             updateMacroOverlayPosition();
         }
+        updateOverviewPosition();
         repositionSlotPreviews();
     }
 
@@ -1758,6 +1773,57 @@ public class StageMapCanvas extends StackPane {
             slotPreviewView.setImage(null);
             slotPreviewView.setVisible(false);
         }
+    }
+
+    // ========== Overview Image ==========
+
+    /**
+     * Shows an image of the slide area placed by its own stage geometry: pixel column {@code c}
+     * covers stage X from {@code xMinUm + c * pixelSizeUm}, row {@code r} stage Y from
+     * {@code yMinUm + r * pixelSizeUm}. Columns run along +X and rows along +Y in stage
+     * coordinates; {@link #stageToScreen} then applies the insert's axis directions, as for every
+     * other stage-space shape. Unlike the macro overlay it needs no scanner preset or alignment.
+     *
+     * @param image the overview, or null to remove it
+     */
+    public void setOverviewImage(javafx.scene.image.Image image, double xMinUm, double yMinUm, double pixelSizeUm) {
+        if (image == null || !(pixelSizeUm > 0)) {
+            clearOverviewImage();
+            return;
+        }
+        overviewXMinUm = xMinUm;
+        overviewYMinUm = yMinUm;
+        overviewPixelSizeUm = pixelSizeUm;
+        overviewView.setImage(image);
+        overviewView.setVisible(true);
+        updateOverviewPosition();
+    }
+
+    /** Removes the overview image. */
+    public void clearOverviewImage() {
+        overviewView.setImage(null);
+        overviewView.setVisible(false);
+    }
+
+    private void updateOverviewPosition() {
+        javafx.scene.image.Image image = overviewView.getImage();
+        if (image == null || currentInsert == null) {
+            return;
+        }
+        double xMax = overviewXMinUm + image.getWidth() * overviewPixelSizeUm;
+        double yMax = overviewYMinUm + image.getHeight() * overviewPixelSizeUm;
+        double[] a = stageToScreen(overviewXMinUm, overviewYMinUm);
+        double[] b = stageToScreen(xMax, yMax);
+        if (a == null || b == null) {
+            return;
+        }
+        overviewView.setX(Math.min(a[0], b[0]));
+        overviewView.setY(Math.min(a[1], b[1]));
+        overviewView.setFitWidth(Math.abs(b[0] - a[0]));
+        overviewView.setFitHeight(Math.abs(b[1] - a[1]));
+        // An inverted insert axis maps +stage to -screen: mirror the image in place.
+        overviewView.setScaleX(b[0] < a[0] ? -1.0 : 1.0);
+        overviewView.setScaleY(b[1] < a[1] ? -1.0 : 1.0);
     }
 
     // ========== Macro Overlay Methods ==========

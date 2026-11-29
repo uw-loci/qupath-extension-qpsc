@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The Stage Map can show an overview image of the slide area.** A microscope config can name one under `stage_map.overview_image` (`file`, relative to the config's folder; `pixel_size_um`; `x_min_um` and `y_min_um`, the stage position of the image's top-left corner, with columns along +X and rows along +Y). The Stage Map draws it under the slide outline at that geometry, so it needs no scanner preset or alignment; **Reload** re-reads it. The demo microscope ships one: its virtual slide rendered in focus at 20 um/px, which lines up with the Live Viewer exactly. Connecting to the demo microscope replaces an older demo bundle (version 4) with this one; the old files are kept in a `previous-<date>` folder beside it.
+
 ### Fixed
 
 - **Bounded Acquisition no longer freezes QuPath when the stitching settings are incompatible.** With OME-ZARR output and J2K compression, the warning that asks you to fix them was posted to QuPath's display thread while that same thread waited for the answer, so the warning never appeared and every window stopped responding. The warning now shows, and **Retry** and **Cancel Acquisition** work.
