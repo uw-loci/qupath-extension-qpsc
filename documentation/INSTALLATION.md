@@ -268,6 +268,8 @@ channels, DAPI to Cy5) and **lcpolscope** (five LC-PolScope states, with retarda
 orientation reconstructed from them) on a 640 x 512 monochrome camera (0.586 um/px); see
 [Connect to a Demo Microscope](UTILITIES.md#connect-to-a-demo-microscope). The slide pattern is fixed, so the
 same stage position always shows the same tissue, and each frame adds simulated read noise.
+The Stage Map also draws the virtual slide as an overview image under the slide outline, so you can
+see where the tissue lies relative to the stage.
 What the simulation leaves out is listed in the
 [server README](https://github.com/uw-loci/microscope_command_server#demo-mode---demo).
 
