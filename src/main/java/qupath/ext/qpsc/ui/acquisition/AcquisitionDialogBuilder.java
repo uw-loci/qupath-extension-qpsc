@@ -762,7 +762,9 @@ abstract class AcquisitionDialogBuilder<R> {
             // Wire the "Save as MicroManager MDA..." button on the panel
             // so it can build an export context from this dialog's live state.
             java.util.function.Supplier<MdaExportContext> supplier = this::buildMdaExportContext;
-            modalityUI.installMdaExportContext(supplier);
+            if (modalityUI instanceof qupath.ext.qpsc.service.mda.MdaExportable exportable) {
+                exportable.installMdaExportContext(supplier);
+            }
             // Live "what will be used" readout, for the panels that have one.
             modalityUI.installReadoutContext(this::currentReadoutContext);
         } else {

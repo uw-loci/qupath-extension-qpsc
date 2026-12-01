@@ -738,13 +738,6 @@ public interface ModalityHandler {
         default void refreshReadout() {}
 
         /**
-         * Gives the panel's "Save as MicroManager MDA..." button the dialog's live state. The
-         * default does nothing: a panel without that button ignores it.
-         */
-        default void installMdaExportContext(
-                java.util.function.Supplier<qupath.ext.qpsc.service.mda.MdaExportContext> supplier) {}
-
-        /**
          * True while more than one channel is selected, for a panel that lets the user pick
          * channels; null for a panel with no channel choice.
          */

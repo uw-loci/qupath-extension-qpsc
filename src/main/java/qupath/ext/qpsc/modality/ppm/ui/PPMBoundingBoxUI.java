@@ -33,7 +33,7 @@ import qupath.ext.qpsc.ui.UserErrors;
 /**
  * UI component allowing per-acquisition override of PPM angles.
  */
-public class PPMBoundingBoxUI implements ModalityHandler.BoundingBoxUI {
+public class PPMBoundingBoxUI implements ModalityHandler.BoundingBoxUI, qupath.ext.qpsc.service.mda.MdaExportable {
 
     private static final Logger logger = LoggerFactory.getLogger(PPMBoundingBoxUI.class);
 

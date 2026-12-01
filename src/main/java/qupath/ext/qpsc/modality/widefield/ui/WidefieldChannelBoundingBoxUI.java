@@ -79,7 +79,8 @@ import qupath.ext.qpsc.utilities.MinorFunctions;
  *       channels; caller must refuse to start the acquisition.</li>
  * </ul>
  */
-public class WidefieldChannelBoundingBoxUI implements ModalityHandler.BoundingBoxUI {
+public class WidefieldChannelBoundingBoxUI
+        implements ModalityHandler.BoundingBoxUI, qupath.ext.qpsc.service.mda.MdaExportable {
 
     private static final Logger logger = LoggerFactory.getLogger(WidefieldChannelBoundingBoxUI.class);
 
