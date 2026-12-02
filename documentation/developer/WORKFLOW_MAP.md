@@ -1946,7 +1946,7 @@ fields_examples:
   tissueDetectionMethod, tissueMinRegionSize, tissuePercentile, tissueFixedThreshold, tissueEosinThreshold, tissueHematoxylinThreshold
   tissueSaturationThreshold, tissueBrightnessMin/Max, tissueArtifactFilterEnabled, tissueTwoPassRefine
   tissueMedianKernel, tissueMorphCloseKernel/Iter
-  macroImagePixelSizeInMicrons, restitchPixelSize, restitchParallelAngles
+  macroImagePixelSizeInMicrons, restitchParallelAngles
   metadataPropagationPrefix, classList, modalityForAutomation
   activeBackgroundProfile (BackgroundProfiles.activeId), flatfieldMethod (NONE / BACKGROUND / BASIC), flatfieldProfileFolder
   LastDetector (lastDetectorProperty) -- the camera in use on a multi-detector config; set by ActiveDetectorSync from GETCAM after each CONFIG and by the detector choice in AcquisitionDialogBuilder, SampleSetupController, AcquisitionWizardDialog, MultiSlideAssignmentDialog, BackgroundCollectionController/Workflow and WhiteBalanceDialog; persists across sessions; watched by MicroscopeConfigManager (a change reloads the config with that camera's per_detector values)
