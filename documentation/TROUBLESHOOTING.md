@@ -1135,7 +1135,7 @@ If you have *old* stitched files with black upper levels from before this fix, r
 1. Open the QuPath project where you want the stitched images
 2. Go to **Extensions > QPSC > Utilities > Project Tools > Re-stitch Tiles**
 3. Browse to your tile directory (the folder containing angle or channel subdirectories or TileConfiguration.txt)
-4. Verify the pixel size (auto-populated from your microscope config)
+4. Verify the pixel size (filled in from the tile folder's records once you choose it, or from the microscope config; if none is found the field stays empty and you enter it, see [UTILITIES](UTILITIES.md#re-stitch-tiles))
 5. Select **Output format**: OME_TIFF (standard, single file) or OME_ZARR (faster, directory format)
 6. Select **Compression**: available options are filtered by format. TIFF allows all compression types (LZW, JPEG, J2K, zstd, etc.), while ZARR-based formats are restricted to LZW, ZLIB, Uncompressed, and Default
 7. For **Matching String**: leave it empty (the default), or enter `"."`, to stitch every sub-folder that holds a `TileConfiguration.txt`, including PPM angle folders (`0.0`, `90.0`), channel folders and LC-PolScope folders. Otherwise, sub-folders are selected when their name *contains* this text; for a single channel, enter its name (e.g. `"DAPI"`)
