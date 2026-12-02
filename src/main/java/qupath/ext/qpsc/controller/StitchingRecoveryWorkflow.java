@@ -119,21 +119,17 @@ public class StitchingRecoveryWorkflow {
         folderField.setPrefWidth(400);
         Button browseButton = new Button("Browse...");
 
-        // Pixel size - initialize from saved preference, then update from tile metadata on folder selection
+        // Pixel size: empty until a folder is chosen, then that folder's recorded value (or the operator's)
         Label pixelLabel = new Label("Pixel size (um):");
         TextField pixelField = new TextField();
         Label pixelSourceLabel = new Label();
         pixelSourceLabel.setStyle("-fx-font-size: 0.85em; -fx-text-fill: " + ThemeColors.MUTED + ";");
 
-        // Initial value: saved preference > microscope config > 0.5 fallback
-        String savedPixelSize = PersistentPreferences.getRestitchPixelSize();
-        if (savedPixelSize != null && !savedPixelSize.isEmpty()) {
-            pixelField.setText(savedPixelSize);
-            pixelSourceLabel.setText("(last used)");
-        } else {
-            pixelField.setText("0.5");
-            pixelSourceLabel.setText("(default -- select folder to auto-detect)");
-        }
+        // No remembered or default value: a pixel size is a property of the objective and camera the
+        // tiles were taken with, so it comes from that folder's records or from the operator. A
+        // value left from another camera's run stitches at the wrong scale (2026-12-01).
+        pixelField.setPromptText("select a folder");
+        pixelSourceLabel.setText("");
         pixelField.setPrefWidth(100);
 
         // Metadata status label (updated when folder is selected)
@@ -142,14 +138,22 @@ public class StitchingRecoveryWorkflow {
         metadataLabel.setStyle("-fx-font-size: 0.85em;");
 
         // What choosing a folder does, by browsing or when the dialog opens on a held folder.
+        String[] lastResolvedFolder = {null};
         java.util.function.Consumer<File> applyFolder = selected -> {
+            lastResolvedFolder[0] = selected.getAbsolutePath();
             folderField.setText(selected.getAbsolutePath());
-            // Resolve pixel size: acquisition_info.txt -> microscope config -> tile metadata.
+            // Resolve pixel size: acquisition_info.txt -> microscope config -> acquisition_metadata.json
+            // -> tile metadata; nothing found leaves the field empty for the operator.
             PixelSizeResolution ps = resolveRecoveryPixelSize(selected);
             if (ps != null) {
                 pixelField.setText(String.valueOf(ps.micronsPerPixel()));
                 pixelSourceLabel.setText(ps.source());
                 logger.info("Resolved recovery pixel size: {} um {}", ps.micronsPerPixel(), ps.source());
+            } else {
+                pixelField.setText("");
+                pixelField.setPromptText("enter it");
+                pixelSourceLabel.setText("(not found in this folder's records -- enter it)");
+                logger.info("No recorded pixel size for {}; the operator must enter it", selected);
             }
             // Show acquisition metadata status
             Properties info = readAcquisitionInfo(selected);
@@ -280,10 +284,24 @@ public class StitchingRecoveryWorkflow {
         okButton.setText("Stitch & Import");
         okButton.setDisable(true);
 
+        // Stitch & Import needs a folder and a positive pixel size; a typed folder path is resolved
+        // like a browsed one, so its recorded pixel size replaces whatever the field held.
+        Runnable updateOk = () -> {
+            String folder = folderField.getText();
+            boolean folderOk = folder != null && !folder.isBlank() && new File(folder.trim()).isDirectory();
+            okButton.setDisable(!folderOk || parsePositive(pixelField.getText()) == null);
+        };
         folderField.textProperty().addListener((obs, old, val) -> {
-            boolean valid = val != null && !val.trim().isEmpty() && new File(val.trim()).isDirectory();
-            okButton.setDisable(!valid);
+            if (val != null && !val.isBlank() && new File(val.trim()).isDirectory()) {
+                File typed = new File(val.trim());
+                if (!typed.getAbsolutePath().equals(lastResolvedFolder[0])) {
+                    lastResolvedFolder[0] = typed.getAbsolutePath();
+                    applyFolder.accept(typed);
+                }
+            }
+            updateOk.run();
         });
+        pixelField.textProperty().addListener((obs, old, val) -> updateOk.run());
 
         if (prefillFolder != null && prefillFolder.isDirectory()) {
             applyFolder.accept(prefillFolder);
@@ -297,16 +315,13 @@ public class StitchingRecoveryWorkflow {
         answer.ifPresent(result -> {
             if (result == ButtonType.OK) {
                 String tileFolder = folderField.getText().trim();
-                double pixelSize;
-                try {
-                    pixelSize = Double.parseDouble(pixelField.getText().trim());
-                } catch (NumberFormatException e) {
-                    UserErrors.show(logger, "Invalid Pixel Size", "Please enter a valid number for pixel size.");
+                Double parsed = parsePositive(pixelField.getText());
+                if (parsed == null) {
+                    UserErrors.show(logger, "Invalid Pixel Size", "Enter the pixel size in microns per pixel.");
                     onFinished.accept(false);
                     return;
                 }
-                // Remember for next time
-                PersistentPreferences.setRestitchPixelSize(pixelField.getText().trim());
+                double pixelSize = parsed;
                 PersistentPreferences.setRestitchParallelAngles(parallelCheck.isSelected());
                 // Compression must be passed as the enum's name() so
                 // UtilityFunctions.getCompressionType(...) can map it back via
@@ -341,6 +356,7 @@ public class StitchingRecoveryWorkflow {
      * Resolves the best available pixel size for a selected tile folder, in
      * priority order: the {@code pixel_size} recorded in acquisition_info.txt;
      * then the objective + detector resolved against the microscope config;
+     * then {@code acquisition.pixel_size_um} in acquisition_metadata.json;
      * then the tiles' own TIFF resolution metadata.
      *
      * @return the resolved pixel size and its source label, or null if none apply
@@ -376,12 +392,65 @@ public class StitchingRecoveryWorkflow {
                 }
             }
         }
-        // 3. The tiles' own TIFF resolution metadata.
+        // 3. The pixel size the acquisition was planned with, which the microscope server records in
+        // acquisition_metadata.json beside the tile folders (the only record a Bounded Acquisition
+        // leaves; acquisition_info.txt is written by the annotation workflows).
+        Double planned = acquisitionMetadataPixelSize(folder);
+        if (planned != null) {
+            return new PixelSizeResolution(planned, "(from acquisition_metadata.json)");
+        }
+        // 4. The tiles' own TIFF resolution metadata.
         double detected = TileFolderInspector.detectPixelSizeFromFolder(folder);
         if (detected > 0) {
             return new PixelSizeResolution(detected, "(from tile metadata)");
         }
         return null;
+    }
+
+    /**
+     * {@code acquisition.pixel_size_um} from the {@code acquisition_metadata.json} in {@code folder}
+     * or its parent, or null when there is none or it is not a positive number.
+     */
+    static Double acquisitionMetadataPixelSize(File folder) {
+        for (File dir = folder; dir != null; dir = dir == folder ? folder.getParentFile() : null) {
+            File json = new File(dir, "acquisition_metadata.json");
+            if (!json.isFile()) {
+                continue;
+            }
+            try (BufferedReader r = Files.newBufferedReader(json.toPath(), StandardCharsets.UTF_8)) {
+                com.google.gson.JsonElement root = com.google.gson.JsonParser.parseReader(r);
+                com.google.gson.JsonElement acq =
+                        root.isJsonObject() ? root.getAsJsonObject().get("acquisition") : null;
+                com.google.gson.JsonElement ps = acq != null && acq.isJsonObject()
+                        ? acq.getAsJsonObject().get("pixel_size_um")
+                        : null;
+                if (ps != null
+                        && ps.isJsonPrimitive()
+                        && ps.getAsJsonPrimitive().isNumber()) {
+                    double v = ps.getAsDouble();
+                    if (v > 0 && Double.isFinite(v)) {
+                        return v;
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                logger.debug("Could not read the pixel size from {}: {}", json, e.toString());
+            }
+            return null;
+        }
+        return null;
+    }
+
+    /** The text as a positive finite number, or null. */
+    static Double parsePositive(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        try {
+            double v = Double.parseDouble(text.trim());
+            return v > 0 && Double.isFinite(v) ? v : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /** @return true when every angle stitched and imported */
