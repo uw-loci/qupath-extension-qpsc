@@ -197,6 +197,8 @@ Real-time preview showing calculated acquisition details:
 
 All configuration is presented in a single screen with collapsible sections. Fill in sample name, select hardware configuration, define the acquisition region, and review the acquisition preview.
 
+To save the set-up instead of acquiring, click **Save Workflow**. It writes a `workflow_step.json` beside each region's acquisition command, and nothing is acquired. Run saved steps later from **Acquisition controls > Workflow Chain...** (see [UTILITIES](../UTILITIES.md)). Replayed steps are not stitched automatically; use Re-stitch on the new folder.
+
 ### Step 2: Acquisition Progress
 
 After clicking **Start Acquisition**, the progress monitor appears showing:
