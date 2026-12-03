@@ -1,0 +1,310 @@
+package qupath.ext.qpsc.ui.chain;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import qupath.ext.qpsc.controller.chain.WorkflowChainRunner;
+import qupath.ext.qpsc.controller.chain.WorkflowStep;
+import qupath.ext.qpsc.ui.QpscWindows;
+import qupath.ext.qpsc.ui.UserErrors;
+import qupath.lib.gui.QuPathGUI;
+
+/**
+ * Lists saved workflow steps and runs them in order, each when the previous one has finished.
+ * Steps come from the {@code workflow_step.json} files that acquisitions and "Save Workflow"
+ * write, or from a saved chain; the list can be saved as a chain (one pipeline JSON).
+ */
+public final class WorkflowChainWindow {
+
+    private static final Logger logger = LoggerFactory.getLogger(WorkflowChainWindow.class);
+    private static WorkflowChainWindow instance;
+
+    private final Stage stage = new Stage();
+    private final ObservableList<Row> rows = FXCollections.observableArrayList();
+    private final ListView<Row> list = new ListView<>(rows);
+    private final Label status =
+            new Label("Add saved steps (workflow_step.json), drop them on the list, or load a saved chain.");
+    private final Button runButton = new Button("Run");
+    private final Button stopButton = new Button("Stop");
+    private final List<Button> editButtons = new ArrayList<>();
+    private volatile WorkflowChainRunner runner;
+    private File lastFolder;
+
+    /** One step in the list, with what happened to it in the current run. */
+    private static final class Row {
+        final WorkflowStep step;
+        String state = "";
+
+        Row(WorkflowStep step) {
+            this.step = step;
+        }
+    }
+
+    /** Opens the window, or brings it to the front. FX thread. */
+    public static void show() {
+        if (instance == null) {
+            instance = new WorkflowChainWindow();
+        }
+        instance.stage.show();
+        instance.stage.toFront();
+    }
+
+    private WorkflowChainWindow() {
+        stage.setTitle("Workflow Chain");
+        QpscWindows.track(stage);
+        QuPathGUI gui = QuPathGUI.getInstance();
+        if (gui != null && gui.getStage() != null) {
+            stage.initOwner(gui.getStage());
+        }
+
+        list.setCellFactory(v -> new ListCell<>() {
+            @Override
+            protected void updateItem(Row row, boolean empty) {
+                super.updateItem(row, empty);
+                if (empty || row == null) {
+                    setText(null);
+                } else {
+                    int n = getIndex() + 1;
+                    setText(n + ". " + row.step.summary() + (row.state.isEmpty() ? "" : "   [" + row.state + "]"));
+                }
+            }
+        });
+        list.setPrefHeight(260);
+        // Drop workflow_step.json or chain files onto the list to add them.
+        list.setOnDragOver(e -> {
+            if (e.getDragboard().hasFiles() && runner == null) {
+                e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
+            }
+            e.consume();
+        });
+        list.setOnDragDropped(e -> {
+            boolean added = false;
+            if (e.getDragboard().hasFiles()) {
+                addFiles(e.getDragboard().getFiles());
+                added = true;
+            }
+            e.setDropCompleted(added);
+            e.consume();
+        });
+        VBox.setVgrow(list, Priority.ALWAYS);
+
+        Button add = button("Add steps...", this::addSteps);
+        Button remove = button("Remove", this::removeSelected);
+        Button up = button("Up", () -> move(-1));
+        Button down = button("Down", () -> move(1));
+        Button load = button("Load chain...", this::loadChain);
+        Button save = button("Save chain...", this::saveChain);
+        Button check = button("Check", this::checkOnly);
+        editButtons.addAll(List.of(add, remove, up, down, load, save, check));
+
+        runButton.setOnAction(e -> run());
+        runButton.setDefaultButton(false);
+        stopButton.setOnAction(e -> {
+            WorkflowChainRunner r = runner;
+            if (r != null) {
+                r.requestStop();
+                status.setText("Stopping: the running step is being canceled...");
+            }
+        });
+        stopButton.setDisable(true);
+
+        HBox editRow = new HBox(6, add, remove, up, down);
+        HBox fileRow = new HBox(6, load, save);
+        HBox runRow = new HBox(6, check, runButton, stopButton);
+        status.setWrapText(true);
+        status.setMaxWidth(560);
+        VBox root = new VBox(8, list, editRow, fileRow, runRow, status);
+        root.setPadding(new Insets(10));
+        stage.setScene(new Scene(root, 600, 440));
+    }
+
+    private Button button(String text, Runnable action) {
+        Button b = new Button(text);
+        b.setOnAction(e -> action.run());
+        return b;
+    }
+
+    private void addSteps() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Add saved workflow steps");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Workflow JSON", "*.json"));
+        if (lastFolder != null && lastFolder.isDirectory()) {
+            chooser.setInitialDirectory(lastFolder);
+        }
+        List<File> files = chooser.showOpenMultipleDialog(stage);
+        if (files != null) {
+            addFiles(files);
+        }
+    }
+
+    private void addFiles(List<File> files) {
+        for (File f : files) {
+            lastFolder = f.getParentFile();
+            try {
+                WorkflowStep.readPipeline(f.toPath()).forEach(s -> rows.add(new Row(s)));
+            } catch (IOException e) {
+                UserErrors.show(logger, "Workflow Chain - Error", "Could not read " + f + ":\n" + e.getMessage());
+            }
+        }
+        status.setText(rows.size() + " step(s) in the chain.");
+    }
+
+    private void removeSelected() {
+        int i = list.getSelectionModel().getSelectedIndex();
+        if (i >= 0) {
+            rows.remove(i);
+        }
+    }
+
+    private void move(int delta) {
+        int i = list.getSelectionModel().getSelectedIndex();
+        int j = i + delta;
+        if (i < 0 || j < 0 || j >= rows.size()) {
+            return;
+        }
+        Row r = rows.remove(i);
+        rows.add(j, r);
+        list.getSelectionModel().select(j);
+    }
+
+    private void loadChain() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Load a workflow chain");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Workflow JSON", "*.json"));
+        File f = chooser.showOpenDialog(stage);
+        if (f == null) {
+            return;
+        }
+        try {
+            List<WorkflowStep> steps = WorkflowStep.readPipeline(f.toPath());
+            rows.clear();
+            steps.forEach(s -> rows.add(new Row(s)));
+            status.setText("Loaded " + steps.size() + " step(s) from " + f.getName() + ".");
+        } catch (IOException e) {
+            UserErrors.show(logger, "Workflow Chain - Error", "Could not read " + f + ":\n" + e.getMessage());
+        }
+    }
+
+    private void saveChain() {
+        if (rows.isEmpty()) {
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save the workflow chain");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Workflow JSON", "*.json"));
+        chooser.setInitialFileName("workflow_chain.json");
+        File f = chooser.showSaveDialog(stage);
+        if (f == null) {
+            return;
+        }
+        try {
+            Path file = f.toPath();
+            String name = file.getFileName().toString().replaceFirst("\\.json$", "");
+            WorkflowStep.writePipeline(file, name, steps());
+            status.setText("Saved the chain to " + file + ".");
+        } catch (IOException e) {
+            UserErrors.show(logger, "Workflow Chain - Error", "Could not save " + f + ":\n" + e.getMessage());
+        }
+    }
+
+    private List<WorkflowStep> steps() {
+        List<WorkflowStep> steps = new ArrayList<>();
+        rows.forEach(r -> steps.add(r.step));
+        return steps;
+    }
+
+    private void checkOnly() {
+        List<WorkflowStep> steps = steps();
+        if (steps.isEmpty()) {
+            return;
+        }
+        status.setText("Checking...");
+        Thread t = new Thread(
+                () -> {
+                    List<String> problems = WorkflowChainRunner.check(steps);
+                    Platform.runLater(() -> status.setText(
+                            problems.isEmpty()
+                                    ? "All " + steps.size() + " step(s) can run on this microscope as it is now."
+                                    : String.join("\n", problems)));
+                },
+                "WorkflowChain-Check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void run() {
+        List<WorkflowStep> steps = steps();
+        if (steps.isEmpty() || runner != null) {
+            return;
+        }
+        rows.forEach(r -> r.state = "");
+        list.refresh();
+        setRunning(true);
+        WorkflowChainRunner r = new WorkflowChainRunner();
+        runner = r;
+        Thread t = new Thread(
+                () -> r.run(steps, new WorkflowChainRunner.Listener() {
+                    @Override
+                    public void stepStarted(int index, String folder) {
+                        ui(() -> {
+                            rows.get(index).state = "running";
+                            status.setText(
+                                    "Step " + (index + 1) + " of " + steps.size() + ": acquiring into " + folder);
+                        });
+                    }
+
+                    @Override
+                    public void stepProgress(int index, int current, int total) {
+                        ui(() -> rows.get(index).state = "running " + current + "/" + total);
+                    }
+
+                    @Override
+                    public void stepFinished(int index, boolean ok, String message) {
+                        ui(() -> rows.get(index).state = ok ? "done" : "stopped: " + message);
+                    }
+
+                    @Override
+                    public void chainFinished(boolean allOk, String message) {
+                        ui(() -> {
+                            status.setText(message);
+                            runner = null;
+                            setRunning(false);
+                        });
+                    }
+                }),
+                "WorkflowChain-Run");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void ui(Runnable r) {
+        Platform.runLater(() -> {
+            r.run();
+            list.refresh();
+        });
+    }
+
+    private void setRunning(boolean running) {
+        runButton.setDisable(running);
+        stopButton.setDisable(!running);
+        editButtons.forEach(b -> b.setDisable(running));
+    }
+}

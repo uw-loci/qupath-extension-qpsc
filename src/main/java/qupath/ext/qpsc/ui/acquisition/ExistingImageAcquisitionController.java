@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.acquisition.AcquisitionConfigurationBuilder;
 import qupath.ext.qpsc.config.MicroscopeConfigManager;
 import qupath.ext.qpsc.config.ObjectiveUtils;
+import qupath.ext.qpsc.controller.chain.SaveWorkflowRequest;
 import qupath.ext.qpsc.controller.workflow.AlignmentHelper;
 import qupath.ext.qpsc.geometry.TransformationFunctions;
 import qupath.ext.qpsc.model.SampleSetupResult;
@@ -554,7 +555,15 @@ public class ExistingImageAcquisitionController {
                     setupOnly ? "Set Up This Slide..." : "Align and Acquire...", ButtonBar.ButtonData.OK_DONE);
             ButtonType saveMdaType = new ButtonType("Save MDA...", ButtonBar.ButtonData.LEFT);
             ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
-            dialog.getDialogPane().getButtonTypes().addAll(saveMdaType, startType, cancelType);
+            // "Save Workflow": the same alignment, refinement and tiling, then a runnable
+            // workflow step is written where the command would be sent. Not offered in a
+            // multi-slide set-up pass.
+            ButtonType saveWorkflowType = new ButtonType("Align and Save Workflow...", ButtonBar.ButtonData.OTHER);
+            if (setupOnly) {
+                dialog.getDialogPane().getButtonTypes().addAll(saveMdaType, startType, cancelType);
+            } else {
+                dialog.getDialogPane().getButtonTypes().addAll(saveMdaType, saveWorkflowType, startType, cancelType);
+            }
             UIFunctions.neverDefaultButton(dialog.getDialogPane().lookupButton(startType));
 
             startButton = (Button) dialog.getDialogPane().lookupButton(startType);
@@ -629,10 +638,19 @@ public class ExistingImageAcquisitionController {
             Platform.runLater(this::validateAll);
 
             // Result converter
+            if (!setupOnly) {
+                Button saveWorkflowButton = (Button) dialog.getDialogPane().lookupButton(saveWorkflowType);
+                saveWorkflowButton.disableProperty().bind(startButton.disableProperty());
+                saveWorkflowButton.setTooltip(new Tooltip("Go through alignment, refinement and tiling as for an\n"
+                        + "acquisition, then save the result as a workflow step\n"
+                        + "(workflow_step.json in each region's folder) instead of\n"
+                        + "acquiring. Run saved steps from Workflow Chain..."));
+            }
             dialog.setResultConverter(button -> {
-                if (button != startType) {
+                if (button != startType && button != saveWorkflowType) {
                     return null;
                 }
+                SaveWorkflowRequest.set(button == saveWorkflowType);
                 return createResult();
             });
 

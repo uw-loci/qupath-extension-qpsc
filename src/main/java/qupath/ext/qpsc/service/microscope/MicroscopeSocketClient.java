@@ -1624,7 +1624,19 @@ public class MicroscopeSocketClient implements AutoCloseable {
      * @throws IOException if communication fails
      */
     public void startAcquisition(AcquisitionCommandBuilder builder) throws IOException {
-        String message = builder.buildSocketMessage() + " " + END_MARKER;
+        startAcquisition(builder.buildSocketMessage());
+    }
+
+    /**
+     * Starts an acquisition from an already built ACQUIRE message (as
+     * {@link AcquisitionCommandBuilder#buildSocketMessage()} returns it, without the end
+     * marker). Used to send a saved workflow step again.
+     *
+     * @param socketMessage the message
+     * @throws IOException if communication fails or the server refuses
+     */
+    public void startAcquisition(String socketMessage) throws IOException {
+        String message = socketMessage + " " + END_MARKER;
         byte[] messageBytes = message.getBytes(StandardCharsets.UTF_8);
 
         logger.info("Sending acquisition command:");

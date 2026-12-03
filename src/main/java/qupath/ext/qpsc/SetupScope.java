@@ -45,6 +45,7 @@ import qupath.ext.qpsc.ui.acquisition.SinglePointAcquisitionController;
 import qupath.ext.qpsc.ui.acquisition.StitchingQueueWindow;
 import qupath.ext.qpsc.ui.alignment.LightPathSetupDialog;
 import qupath.ext.qpsc.ui.background.FlatfieldFitDialog;
+import qupath.ext.qpsc.ui.chain.WorkflowChainWindow;
 import qupath.ext.qpsc.ui.connection.BugReportDialog;
 import qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow;
 import qupath.ext.qpsc.ui.stagemap.StageInsert;
@@ -439,6 +440,15 @@ public class SetupScope implements QuPathExtension, GitHubProject {
                 throw new RuntimeException(ex);
             }
         });
+
+        // Workflow Chain - run saved acquisition steps one after another
+        MenuItem workflowChainOption = new MenuItem("Workflow Chain...");
+        workflowChainOption.setDisable(!configValid || offlineScope);
+        setMenuItemTooltip(
+                workflowChainOption,
+                "Run saved acquisitions (workflow_step.json, written by every acquisition and by "
+                        + "\"Save Workflow\") one after another, each starting when the previous one has finished.");
+        workflowChainOption.setOnAction(e -> WorkflowChainWindow.show());
 
         // 2) Existing Image Acquisition - acquire from annotations on an existing image
         MenuItem existingImageOption = new MenuItem(res.getString("menu.existingimage"));
@@ -976,6 +986,7 @@ public class SetupScope implements QuPathExtension, GitHubProject {
                 .addAll(
                         boundedAcquisitionOption,
                         existingImageOption,
+                        workflowChainOption,
                         new SeparatorMenuItem(),
                         liveViewerOption,
                         cameraControlOption,

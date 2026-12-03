@@ -259,7 +259,10 @@ public class UnifiedAcquisitionController {
             // Add buttons
             ButtonType okType = new ButtonType("Start Acquisition", ButtonBar.ButtonData.OK_DONE);
             ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
-            dialog.getDialogPane().getButtonTypes().addAll(okType, cancelType);
+            // Same set-up, then a runnable workflow step is written where the command would
+            // be sent, and nothing is acquired.
+            ButtonType saveWorkflowType = new ButtonType("Save Workflow", ButtonBar.ButtonData.OTHER);
+            dialog.getDialogPane().getButtonTypes().addAll(saveWorkflowType, okType, cancelType);
             UIFunctions.neverDefaultButton(dialog.getDialogPane().lookupButton(okType));
 
             startButton = (Button) dialog.getDialogPane().lookupButton(okType);
@@ -313,10 +316,16 @@ public class UnifiedAcquisitionController {
             Platform.runLater(this::validateAll);
 
             // Result converter
+            Button saveWorkflowButton = (Button) dialog.getDialogPane().lookupButton(saveWorkflowType);
+            saveWorkflowButton.disableProperty().bind(startButton.disableProperty());
+            saveWorkflowButton.setTooltip(new Tooltip("Set up this acquisition and save it as a workflow step\n"
+                    + "(workflow_step.json in the region's folder) instead of acquiring.\n"
+                    + "Run saved steps from Workflow Chain..."));
             dialog.setResultConverter(button -> {
-                if (button != okType) {
+                if (button != okType && button != saveWorkflowType) {
                     return null;
                 }
+                qupath.ext.qpsc.controller.chain.SaveWorkflowRequest.set(button == saveWorkflowType);
                 return createResult();
             });
 

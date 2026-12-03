@@ -952,6 +952,13 @@ public class AcquisitionManager {
 
                 return performSingleAnnotationAcquisition(annotation, angleExposures, progressDialog, cancelGate)
                         .thenApply(success -> {
+                            if (success && state.saveWorkflowOnly) {
+                                // Saved, not acquired: no focus to record and nothing to stitch.
+                                if (progressDialog != null) {
+                                    Platform.runLater(() -> progressDialog.completeCurrentAnnotation());
+                                }
+                                return true;
+                            }
                             if (success) {
                                 // Capture final Z for tilt correction model
                                 try {
@@ -1512,6 +1519,19 @@ public class AcquisitionManager {
                     }
                 }
 
+                // The command is final here (hint, autofocus tiles and survey applied): save it
+                // as a runnable workflow step, and with "Save Workflow" stop at that.
+                Path stepFile = recordWorkflowStep(
+                        config, configFileLocation, actualSampleName, acquisitionFolder, annotation.getName());
+                if (state.saveWorkflowOnly) {
+                    if (stepFile == null) {
+                        throw new IOException("Could not save the workflow step for " + annotation.getName()
+                                + " (see the log); nothing was acquired");
+                    }
+                    logger.info("Saved workflow step for {} without acquiring: {}", annotation.getName(), stepFile);
+                    return true;
+                }
+
                 // Watch the stage position stream against this region's own stage bounds
                 // for the length of the acquisition. StagePositionManager was already
                 // polling twice a second for the Live Viewer and discarding every reading;
@@ -1590,6 +1610,39 @@ public class AcquisitionManager {
      * @param annotation the region about to be acquired
      * @param bgFolder   the run's background folder, or null
      */
+    /**
+     * Writes this region's acquisition as a runnable workflow step beside its command file.
+     *
+     * @return the step file, or null if it could not be written (logged; an acquisition goes on)
+     */
+    private Path recordWorkflowStep(
+            AcquisitionConfigurationBuilder.AcquisitionConfiguration config,
+            String configFileLocation,
+            String sampleName,
+            String scanType,
+            String region) {
+        try {
+            Path file = qupath.ext.qpsc.controller.chain.WorkflowStep.record(
+                    "existing_image",
+                    config.commandBuilder().buildSocketMessage(),
+                    state.sample.projectsFolder().getAbsolutePath(),
+                    sampleName,
+                    scanType,
+                    region,
+                    configFileLocation,
+                    state.sample.modality(),
+                    config.objective(),
+                    config.detector(),
+                    config.WSI_pixelSize_um(),
+                    config.bgEnabled() ? config.bgFolder() : null);
+            logger.info("Workflow step written: {}", file);
+            return file;
+        } catch (IOException | RuntimeException e) {
+            logger.warn("Could not write the workflow step for {}: {}", region, e.getMessage());
+            return null;
+        }
+    }
+
     private void armStageFrameWatchdog(PathObject annotation, String bgFolder) {
         if (state.transform == null || annotation == null || annotation.getROI() == null) {
             logger.debug("Stage frame watchdog not armed: no transform or no region ROI");
@@ -2229,7 +2282,7 @@ public class AcquisitionManager {
      * @param errorMessage The hardware error details
      * @return User's choice: "retry", "skip", or "cancel"
      */
-    private static String showHardwareErrorDialog(String errorMessage, javafx.stage.Window owner) {
+    public static String showHardwareErrorDialog(String errorMessage, javafx.stage.Window owner) {
         // System beep
         try {
             java.awt.Toolkit.getDefaultToolkit().beep();
@@ -2302,7 +2355,7 @@ public class AcquisitionManager {
      * @param saturationMessage The saturation-abort reason from the server
      * @return User's choice: "continue" (acquire anyway) or "cancel"
      */
-    private static String showSaturationDecisionDialog(String saturationMessage, javafx.stage.Window owner) {
+    public static String showSaturationDecisionDialog(String saturationMessage, javafx.stage.Window owner) {
         try {
             java.awt.Toolkit.getDefaultToolkit().beep();
         } catch (Exception e) {

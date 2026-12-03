@@ -1616,6 +1616,7 @@ public class ExistingImageWorkflowV2 {
             state.dedicatedFocusChannel = config.dedicatedFocusChannel();
             state.afStrategy = config.afStrategy();
             state.innerAxis = config.innerAxis();
+            state.saveWorkflowOnly = qupath.ext.qpsc.controller.chain.SaveWorkflowRequest.take();
 
             // Store whether this is an existing project
             state.isExistingProject = config.isExistingProject();
@@ -3820,6 +3821,9 @@ public class ExistingImageWorkflowV2 {
 
         public String afStrategy;
         public String innerAxis;
+        /** True when the dialog's "Save Workflow" was pressed: write each step, acquire nothing. */
+        public boolean saveWorkflowOnly;
+
         public PathObject refinementTile;
 
         // V2-specific fields

@@ -1,0 +1,301 @@
+package qupath.ext.qpsc.controller.chain;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import javafx.application.Platform;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import qupath.ext.qpsc.config.MicroscopeConfigManager;
+import qupath.ext.qpsc.controller.workflow.AcquisitionManager;
+import qupath.ext.qpsc.preferences.QPPreferenceDialog;
+import qupath.ext.qpsc.service.ManualFocusHandler;
+import qupath.ext.qpsc.service.microscope.MicroscopeController;
+import qupath.ext.qpsc.service.microscope.MicroscopeSocketClient;
+import qupath.ext.qpsc.service.microscope.MicroscopeSocketClient.AcquisitionState;
+import qupath.ext.qpsc.service.microscope.MountedHardware;
+import qupath.ext.qpsc.ui.components.WorkflowDialogs;
+import qupath.ext.qpsc.utilities.MinorFunctions;
+
+/**
+ * Runs saved workflow steps one after another, each starting when the server reports the
+ * previous one COMPLETED. Every step is checked before anything is sent; a failed or canceled
+ * step stops the chain, and later steps are not run.
+ *
+ * <p>Each step is acquired into a new scan-type folder (the next free index for its sample),
+ * holding the saved TileConfiguration.txt and acquisition_info.txt, so earlier runs of the same
+ * step are left alone. The saved command is sent with only its {@code --scan-type} changed.
+ * Stitching is not run here: use Re-stitch on the new folder.
+ */
+public final class WorkflowChainRunner {
+
+    private static final Logger logger = LoggerFactory.getLogger(WorkflowChainRunner.class);
+
+    /** How long to wait for the server to finish a previous acquisition before refusing. */
+    private static final long SERVER_IDLE_WAIT_MS = 60_000;
+
+    /** What the window shows while a chain runs. */
+    public interface Listener {
+        /** A step started; {@code folder} is where it acquires. */
+        void stepStarted(int index, String folder);
+
+        /** Progress of the running step. */
+        void stepProgress(int index, int current, int total);
+
+        /** A step ended; {@code ok} false means the chain stops. */
+        void stepFinished(int index, boolean ok, String message);
+
+        /** The chain ended, after the last step or the first that did not complete. */
+        void chainFinished(boolean allOk, String message);
+    }
+
+    private final AtomicBoolean stopRequested = new AtomicBoolean(false);
+
+    /** Asks the running step to stop (sends CANCEL) and the chain not to start another. */
+    public void requestStop() {
+        if (stopRequested.compareAndSet(false, true)) {
+            logger.info("Workflow chain: stop requested");
+            AcquisitionManager.sendCancelOnWorker();
+        }
+    }
+
+    /**
+     * Checks every step against the microscope as it is now. Nothing is sent by this.
+     *
+     * @return one line per problem; empty when every step can run
+     */
+    public static List<String> check(List<WorkflowStep> steps) {
+        List<String> problems = new ArrayList<>();
+        String currentConfig = QPPreferenceDialog.getMicroscopeConfigFileProperty();
+        Optional<MicroscopeConfigManager.HardwareSelection> mounted = MountedHardware.detect();
+        MicroscopeController mc = MicroscopeController.getInstance();
+        if (mc == null || !mc.isConnected()) {
+            problems.add("The microscope server is not connected.");
+        }
+        for (int i = 0; i < steps.size(); i++) {
+            WorkflowStep s = steps.get(i);
+            String p = "Step " + (i + 1) + " (" + s.name() + "): ";
+            if (s.command() == null || s.command().isBlank()) {
+                problems.add(p + "the saved command is empty.");
+            }
+            if (s.tileConfiguration() == null || s.tileConfiguration().isBlank()) {
+                problems.add(p + "no tile positions were saved.");
+            }
+            if (!samePath(s.microscopeConfig(), currentConfig)) {
+                problems.add(p + "saved with microscope config " + s.microscopeConfig() + ", but QPSC is using "
+                        + currentConfig + ".");
+            }
+            if (mounted.isEmpty()) {
+                problems.add(p + "the microscope cannot say which objective and camera are mounted, "
+                        + "so the step cannot be checked against them.");
+            } else {
+                if (!mounted.get().objectiveId().equals(s.objective())) {
+                    problems.add(p + "set up for objective " + s.objective() + ", but "
+                            + mounted.get().objectiveId() + " is mounted.");
+                }
+                if (s.detector() != null && !mounted.get().detectorId().equals(s.detector())) {
+                    problems.add(p + "set up for camera " + s.detector() + ", but "
+                            + mounted.get().detectorId() + " is in use.");
+                }
+            }
+            if (s.backgroundFolder() != null && !Files.isDirectory(Path.of(s.backgroundFolder()))) {
+                problems.add(p + "its background folder no longer exists: " + s.backgroundFolder());
+            }
+            if (s.projectsFolder() == null || !Files.isDirectory(Path.of(s.projectsFolder(), s.sample()))) {
+                problems.add(p + "its sample folder does not exist: "
+                        + Path.of(String.valueOf(s.projectsFolder()), String.valueOf(s.sample())));
+            }
+        }
+        return problems;
+    }
+
+    /**
+     * Runs the steps in order on the calling thread (not the FX thread). Checks them all first
+     * and runs none if any check fails.
+     */
+    public void run(List<WorkflowStep> steps, Listener listener) {
+        List<String> problems = check(steps);
+        if (!problems.isEmpty()) {
+            String msg = "Nothing was sent:\n" + String.join("\n", problems);
+            logger.warn("Workflow chain refused. {}", msg);
+            listener.chainFinished(false, msg);
+            return;
+        }
+        MicroscopeController mc = MicroscopeController.getInstance();
+        mc.setAcquisitionActive(true);
+        MicroscopeController.LiveViewState liveState = mc.stopAllLiveViewing();
+        try {
+            for (int i = 0; i < steps.size(); i++) {
+                if (stopRequested.get()) {
+                    listener.chainFinished(false, "Stopped before step " + (i + 1) + ".");
+                    return;
+                }
+                String outcome = runStep(i, steps.get(i), listener);
+                if (outcome != null) {
+                    listener.stepFinished(i, false, outcome);
+                    listener.chainFinished(
+                            false,
+                            "Step " + (i + 1) + " did not complete: " + outcome
+                                    + "\nLater steps were not run. The stage and hardware are left where"
+                                    + " that step stopped.");
+                    return;
+                }
+                listener.stepFinished(i, true, "Completed");
+            }
+            listener.chainFinished(true, "All " + steps.size() + " steps completed.");
+        } finally {
+            mc.restoreLiveViewState(liveState);
+            mc.setAcquisitionActive(false);
+        }
+    }
+
+    /** Runs one step; returns null when it completed, otherwise why not. */
+    private String runStep(int index, WorkflowStep step, Listener listener) {
+        String scanType;
+        try {
+            scanType = prepareFolder(step);
+        } catch (IOException | RuntimeException e) {
+            logger.error("Workflow step {}: could not prepare its folder", index + 1, e);
+            return "could not prepare its folder: " + e.getMessage();
+        }
+        String folder = Path.of(step.projectsFolder(), step.sample(), scanType).toString();
+        listener.stepStarted(index, folder);
+        String command = step.commandForScanType(scanType);
+        MinorFunctions.saveAcquisitionCommand(command, step.projectsFolder(), step.sample(), scanType, step.region());
+        logger.info("Workflow step {} ({}): acquiring into {}", index + 1, step.name(), folder);
+        try {
+            MicroscopeController mc = MicroscopeController.getInstance();
+            if (!mc.awaitServerIdle(SERVER_IDLE_WAIT_MS)) {
+                return "the microscope server was still busy with a previous acquisition after "
+                        + SERVER_IDLE_WAIT_MS / 1000 + " s";
+            }
+            if (stopRequested.get()) {
+                return "stopped before it was sent";
+            }
+            MicroscopeSocketClient client = mc.getSocketClient();
+            client.startAcquisition(command);
+            AcquisitionState end = client.monitorAcquisition(
+                    progress -> listener.stepProgress(index, progress.current, progress.total),
+                    retries -> ManualFocusHandler.handle(
+                            client, retries, null, null, WorkflowDialogs::showManualFocusDialog),
+                    error -> answerOnFxThread(
+                            () -> AcquisitionManager.showHardwareErrorDialog(error, null),
+                            client::acknowledgeHardwareError),
+                    warning -> logger.warn("Workflow step {}: {}", index + 1, warning),
+                    saturation -> answerOnFxThread(
+                            () -> AcquisitionManager.showSaturationDecisionDialog(saturation, null),
+                            client::acknowledgeSaturation),
+                    notice -> logger.info("Workflow step {}: {}", index + 1, notice),
+                    500,
+                    300_000);
+            logger.info("Workflow step {} ended: {}", index + 1, end);
+            if (end == AcquisitionState.COMPLETED) {
+                return null;
+            }
+            if (end == AcquisitionState.CANCELLED || stopRequested.get()) {
+                return "canceled";
+            }
+            String why = client.getLastFailureMessage();
+            return "the server reported " + end + (why != null ? ": " + why : "");
+        } catch (IOException e) {
+            logger.error("Workflow step {} failed", index + 1, e);
+            return e.getMessage();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "interrupted";
+        }
+    }
+
+    /**
+     * Creates the step's new scan-type folder and region folder, and writes the saved
+     * TileConfiguration.txt, acquisition_info.txt and a copy of the step into it.
+     *
+     * @return the new scan-type folder name
+     */
+    static String prepareFolder(WorkflowStep step) throws IOException {
+        String scanType = step.nextScanType();
+        Path scanTypeDir = Path.of(step.projectsFolder(), step.sample(), scanType);
+        Path regionDir = scanTypeDir.resolve(step.region());
+        Files.createDirectories(regionDir);
+        Files.writeString(regionDir.resolve("TileConfiguration.txt"), step.tileConfiguration(), StandardCharsets.UTF_8);
+        if (step.acquisitionInfo() != null) {
+            Files.writeString(
+                    scanTypeDir.resolve(WorkflowStep.ACQUISITION_INFO_FILE),
+                    step.acquisitionInfo(),
+                    StandardCharsets.UTF_8);
+        }
+        WorkflowStep.writePipeline(regionDir.resolve(WorkflowStep.STEP_FILE_NAME), step.name(), List.of(step));
+        return scanType;
+    }
+
+    /** A dialog answer the server is waiting for: asked on the FX thread, sent from this one. */
+    private interface Answer {
+        void send(String choice) throws IOException;
+    }
+
+    private static void answerOnFxThread(java.util.function.Supplier<String> ask, Answer answer) {
+        String[] choice = {"cancel"};
+        CountDownLatch latch = new CountDownLatch(1);
+        Platform.runLater(() -> {
+            try {
+                choice[0] = ask.get();
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            answer.send(choice[0]);
+        } catch (IOException e) {
+            logger.error("Could not send the answer '{}' to the server", choice[0], e);
+        }
+    }
+
+    private static boolean samePath(String a, String b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        try {
+            return Path.of(a)
+                    .toAbsolutePath()
+                    .normalize()
+                    .equals(Path.of(b).toAbsolutePath().normalize());
+        } catch (RuntimeException e) {
+            return a.equals(b);
+        }
+    }
+
+    /** A listener that writes one line per event to {@code sink} (for scripts and tests). */
+    static Listener logging(Consumer<String> sink) {
+        return new Listener() {
+            @Override
+            public void stepStarted(int index, String folder) {
+                sink.accept("start " + index + " " + folder);
+            }
+
+            @Override
+            public void stepProgress(int index, int current, int total) {}
+
+            @Override
+            public void stepFinished(int index, boolean ok, String message) {
+                sink.accept("end " + index + " " + ok + " " + message);
+            }
+
+            @Override
+            public void chainFinished(boolean allOk, String message) {
+                sink.accept("chain " + allOk + " " + message);
+            }
+        };
+    }
+}

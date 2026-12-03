@@ -68,6 +68,9 @@ public class BoundedAcquisitionWorkflow {
 
     private static final Logger logger = LoggerFactory.getLogger(BoundedAcquisitionWorkflow.class);
 
+    /** Message of the cancellation that ends a "Save Workflow" run after the step is written. */
+    private static final String WORKFLOW_SAVED = "Saved as a workflow step; nothing acquired";
+
     /**
      * Executor for running stitching jobs.
      * Daemon threads so they won't block JVM shutdown.
@@ -105,6 +108,7 @@ public class BoundedAcquisitionWorkflow {
                 logger.info("Unified acquisition dialog canceled");
                 return;
             }
+            final boolean saveWorkflowOnly = qupath.ext.qpsc.controller.chain.SaveWorkflowRequest.take();
 
             logger.info(
                     "Starting bounded acquisition: sample={}, modality={}, " + "bounds=({},{}) to ({},{})",
@@ -494,6 +498,39 @@ public class BoundedAcquisitionWorkflow {
                                         modeWithIndex,
                                         boundsMode);
 
+                                // Save the set-up acquisition as a runnable workflow step; with
+                                // "Save Workflow" stop here without acquiring.
+                                java.nio.file.Path stepFile = null;
+                                try {
+                                    stepFile = qupath.ext.qpsc.controller.chain.WorkflowStep.record(
+                                            "bounded",
+                                            commandString,
+                                            actualProjectsFolder,
+                                            actualSampleName,
+                                            modeWithIndex,
+                                            boundsMode,
+                                            configFileLocation,
+                                            result.modality(),
+                                            result.objective(),
+                                            result.detector(),
+                                            finalWSI_pixelSize_um,
+                                            config.bgEnabled() ? config.bgFolder() : null);
+                                    logger.info("Workflow step written: {}", stepFile);
+                                } catch (IOException | RuntimeException stepEx) {
+                                    logger.warn("Could not write the workflow step: {}", stepEx.getMessage());
+                                }
+                                if (saveWorkflowOnly) {
+                                    if (stepFile == null) {
+                                        throw new IOException("Could not save the workflow step (see the log); "
+                                                + "nothing was acquired");
+                                    }
+                                    final String saved = stepFile.toString();
+                                    Platform.runLater(() -> qupath.fx.dialogs.Dialogs.showInfoNotification(
+                                            "Workflow saved", "Saved without acquiring:\n" + saved));
+                                    // Ends the run the way a cancel does: no monitor, no stitching.
+                                    throw new java.util.concurrent.CancellationException(WORKFLOW_SAVED);
+                                }
+
                                 MicroscopeController.getInstance().startAcquisition(config.commandBuilder());
 
                                 // Monitor acquisition
@@ -713,7 +750,10 @@ public class BoundedAcquisitionWorkflow {
                                 })
                                 .exceptionally(ex -> {
                                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                                    if (cause instanceof java.util.concurrent.CancellationException) {
+                                    if (cause instanceof java.util.concurrent.CancellationException
+                                            && WORKFLOW_SAVED.equals(cause.getMessage())) {
+                                        logger.info("Saved as a workflow step; nothing was acquired");
+                                    } else if (cause instanceof java.util.concurrent.CancellationException) {
                                         logger.info("Acquisition workflow canceled by user");
                                     } else {
                                         logger.error("Workflow failed", ex);
