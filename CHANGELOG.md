@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bug reports now hide a Windows user name with accented or other non-English letters even when its letter case differs.** A path such as `C:\USERS\MÜLLER` for the account `Müller` was left unredacted.
+
 - **Re-stitch Tiles no longer starts from a pixel size left from an earlier run.** The field started at the last value used (or 0.5) and kept it whenever the folder's records had no pixel size, so an LC-PolScope Flash4 region could be stitched at a pixel size from another camera. It is now empty until a folder is chosen, filled only from that folder's records (now including `acquisition_metadata.json`, the one record a Bounded Acquisition leaves), and **Stitch & Import** stays disabled until it holds a positive number.
 
 - **Bounded Acquisition no longer freezes QuPath when the stitching settings are incompatible.** With OME-ZARR output and J2K compression, the warning that asks you to fix them was posted to QuPath's display thread while that same thread waited for the answer, so the warning never appeared and every window stopped responding. The warning now shows, and **Retry** and **Cancel Acquisition** work.
