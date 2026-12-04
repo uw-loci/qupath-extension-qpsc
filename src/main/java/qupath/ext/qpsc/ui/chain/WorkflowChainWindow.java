@@ -42,10 +42,21 @@ public final class WorkflowChainWindow {
     private final ListView<Row> list = new ListView<>(rows);
     private final Label status =
             new Label("Add saved steps (workflow_step.json), drop them on the list, or load a saved chain.");
+    private final javafx.scene.control.ProgressBar chainBar = new javafx.scene.control.ProgressBar(0);
+    private final javafx.scene.control.ProgressBar stepBar = new javafx.scene.control.ProgressBar(0);
+    private final Label chainLabel = new Label();
+    private final Label stepLabel = new Label();
     private final Button runButton = new Button("Run");
     private final Button stopButton = new Button("Stop");
     private final List<Button> editButtons = new ArrayList<>();
     private volatile WorkflowChainRunner runner;
+    private VBox progressBox;
+    /** When the running step's first tile was reported, for the time-left estimate; 0 before. */
+    private long stepTimerStart;
+
+    private int stepTimerFirstTile;
+    private int stitchesDone;
+    private int stitchesStarted;
     private File lastFolder;
 
     /** Folder of the step saved most recently in this session; where the file choosers open. */
@@ -61,6 +72,7 @@ public final class WorkflowChainWindow {
     private static final class Row {
         final WorkflowStep step;
         String state = "";
+        String stitch = "";
 
         Row(WorkflowStep step) {
             this.step = step;
@@ -100,6 +112,7 @@ public final class WorkflowChainWindow {
         header.setWrapText(true);
         savedList = new javafx.scene.control.TextArea();
         savedList.setEditable(false);
+        savedList.setWrapText(true);
         savedList.setPrefRowCount(6);
         VBox.setVgrow(savedList, Priority.ALWAYS);
         Button add = new Button("Add to Workflow Chain");
@@ -176,7 +189,8 @@ public final class WorkflowChainWindow {
                     setText(null);
                 } else {
                     int n = getIndex() + 1;
-                    setText(n + ". " + row.step.summary() + (row.state.isEmpty() ? "" : "   [" + row.state + "]"));
+                    String states = row.state + (row.stitch.isEmpty() ? "" : ", " + row.stitch);
+                    setText(n + ". " + (states.isEmpty() ? "" : "[" + states + "]  ") + row.step.summary());
                 }
             }
         });
@@ -224,9 +238,15 @@ public final class WorkflowChainWindow {
         HBox runRow = new HBox(6, check, runButton, stopButton);
         status.setWrapText(true);
         status.setMaxWidth(560);
-        VBox root = new VBox(8, list, editRow, fileRow, runRow, status);
+        chainBar.setMaxWidth(Double.MAX_VALUE);
+        stepBar.setMaxWidth(Double.MAX_VALUE);
+        VBox progress = new VBox(4, chainLabel, chainBar, stepLabel, stepBar);
+        progress.setVisible(false);
+        progress.setManaged(false);
+        progressBox = progress;
+        VBox root = new VBox(8, list, editRow, fileRow, runRow, progress, status);
         root.setPadding(new Insets(10));
-        stage.setScene(new Scene(root, 600, 440));
+        stage.setScene(new Scene(root, 640, 540));
     }
 
     private Button button(String text, Runnable action) {
@@ -351,9 +371,21 @@ public final class WorkflowChainWindow {
         if (steps.isEmpty() || runner != null) {
             return;
         }
-        rows.forEach(r -> r.state = "");
+        rows.forEach(r -> {
+            r.state = "";
+            r.stitch = "";
+        });
         list.refresh();
         setRunning(true);
+        int n = steps.size();
+        stitchesDone = 0;
+        stitchesStarted = 0;
+        progressBox.setVisible(true);
+        progressBox.setManaged(true);
+        chainBar.setProgress(0);
+        stepBar.setProgress(0);
+        chainLabel.setText("Chain: step 1 of " + n);
+        stepLabel.setText("Checking the steps against the microscope...");
         WorkflowChainRunner r = new WorkflowChainRunner();
         runner = r;
         Thread t = new Thread(
@@ -361,26 +393,68 @@ public final class WorkflowChainWindow {
                     @Override
                     public void stepStarted(int index, String folder) {
                         ui(() -> {
-                            rows.get(index).state = "running";
-                            status.setText(
-                                    "Step " + (index + 1) + " of " + steps.size() + ": acquiring into " + folder);
+                            rows.get(index).state = "acquiring";
+                            stepTimerStart = 0;
+                            chainBar.setProgress((double) index / n);
+                            chainLabel.setText(chainText(index, n));
+                            stepBar.setProgress(-1);
+                            stepLabel.setText("Step " + (index + 1) + ": starting, into " + folder);
+                            status.setText("Step " + (index + 1) + " of " + n + ": acquiring into " + folder);
                         });
                     }
 
                     @Override
                     public void stepProgress(int index, int current, int total) {
-                        ui(() -> rows.get(index).state = "running " + current + "/" + total);
+                        ui(() -> {
+                            rows.get(index).state = "acquiring " + current + "/" + total;
+                            if (total <= 0) {
+                                return;
+                            }
+                            double fraction = Math.min(1.0, (double) current / total);
+                            stepBar.setProgress(fraction);
+                            chainBar.setProgress((index + fraction) / n);
+                            stepLabel.setText("Step " + (index + 1) + ": tile " + current + " of " + total
+                                    + timeLeft(current, total));
+                        });
                     }
 
                     @Override
                     public void stepFinished(int index, boolean ok, String message) {
-                        ui(() -> rows.get(index).state = ok ? "done" : "stopped: " + message);
+                        ui(() -> {
+                            rows.get(index).state = ok ? "acquired" : "stopped: " + message;
+                            if (ok) {
+                                stepBar.setProgress(1);
+                                chainBar.setProgress((index + 1.0) / n);
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void stitchStarted(int index) {
+                        ui(() -> {
+                            rows.get(index).stitch = "stitching";
+                            stitchesStarted++;
+                            chainLabel.setText(chainText(-1, n));
+                        });
+                    }
+
+                    @Override
+                    public void stitchFinished(int index, String error) {
+                        ui(() -> {
+                            rows.get(index).stitch = error == null ? "stitched" : "not stitched: " + error;
+                            stitchesDone++;
+                            chainLabel.setText(chainText(-1, n));
+                        });
                     }
 
                     @Override
                     public void chainFinished(boolean allOk, String message) {
                         ui(() -> {
                             status.setText(message);
+                            stepLabel.setText(allOk ? "Done." : "Stopped.");
+                            if (allOk) {
+                                chainBar.setProgress(1);
+                            }
                             runner = null;
                             setRunning(false);
                         });
@@ -389,6 +463,36 @@ public final class WorkflowChainWindow {
                 "WorkflowChain-Run");
         t.setDaemon(true);
         t.start();
+        stage.toFront();
+    }
+
+    /** "Chain: step 2 of 3 - stitched 1, stitching 1"; {@code index} -1 keeps the step text. */
+    private String chainText(int index, int n) {
+        String stepPart = index >= 0
+                ? "Chain: step " + (index + 1) + " of " + n
+                : chainLabel.getText().replaceFirst(" - .*$", "");
+        int running = stitchesStarted - stitchesDone;
+        String stitchPart = stitchesStarted == 0
+                ? ""
+                : " - stitched " + stitchesDone + (running > 0 ? ", stitching " + running : "");
+        return stepPart + stitchPart;
+    }
+
+    /** ", about N min left" from the rate since the step's first reported tile; "" until known. */
+    private String timeLeft(int current, int total) {
+        long now = System.currentTimeMillis();
+        if (stepTimerStart == 0) {
+            stepTimerStart = now;
+            stepTimerFirstTile = current;
+            return "";
+        }
+        int done = current - stepTimerFirstTile;
+        if (done <= 0) {
+            return "";
+        }
+        double msPerTile = (now - stepTimerStart) / (double) done;
+        long leftS = Math.round(msPerTile * (total - current) / 1000.0);
+        return leftS < 60 ? ", under a minute left" : ", about " + Math.round(leftS / 60.0) + " min left";
     }
 
     private void ui(Runnable r) {

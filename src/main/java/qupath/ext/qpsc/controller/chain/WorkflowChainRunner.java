@@ -32,7 +32,10 @@ import qupath.ext.qpsc.utilities.MinorFunctions;
  * <p>Each step is acquired into a new scan-type folder (the next free index for its sample),
  * holding the saved TileConfiguration.txt and acquisition_info.txt, so earlier runs of the same
  * step are left alone. The saved command is sent with only its {@code --scan-type} changed.
- * Stitching is not run here: use Re-stitch on the new folder.
+ *
+ * <p>Each completed step is stitched and added to the open project in the background, one at a
+ * time in step order, while the next step acquires (as Re-stitch would with its default
+ * settings). The chain reports finished once every stitch has ended.
  */
 public final class WorkflowChainRunner {
 
@@ -52,7 +55,13 @@ public final class WorkflowChainRunner {
         /** A step ended; {@code ok} false means the chain stops. */
         void stepFinished(int index, boolean ok, String message);
 
-        /** The chain ended, after the last step or the first that did not complete. */
+        /** A completed step's stitching started. */
+        default void stitchStarted(int index) {}
+
+        /** A step's stitching ended; {@code error} is null when it stitched and was imported. */
+        default void stitchFinished(int index, String error) {}
+
+        /** The chain ended: the last step, or the first that did not complete, and every stitch. */
         void chainFinished(boolean allOk, String message);
     }
 
@@ -128,36 +137,86 @@ public final class WorkflowChainRunner {
             listener.chainFinished(false, msg);
             return;
         }
+        java.util.concurrent.ExecutorService stitcher = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "WorkflowChain-Stitch");
+            t.setDaemon(true);
+            return t;
+        });
+        List<java.util.concurrent.Future<String>> stitches = new ArrayList<>();
+        String acquireOutcome = null;
+        int completed = 0;
         MicroscopeController mc = MicroscopeController.getInstance();
         mc.setAcquisitionActive(true);
         MicroscopeController.LiveViewState liveState = mc.stopAllLiveViewing();
         try {
             for (int i = 0; i < steps.size(); i++) {
                 if (stopRequested.get()) {
-                    listener.chainFinished(false, "Stopped before step " + (i + 1) + ".");
-                    return;
+                    acquireOutcome = "Stopped before step " + (i + 1) + ".";
+                    break;
                 }
-                String outcome = runStep(i, steps.get(i), listener);
+                String[] folder = new String[1];
+                String outcome = runStep(i, steps.get(i), listener, folder);
                 if (outcome != null) {
                     listener.stepFinished(i, false, outcome);
-                    listener.chainFinished(
-                            false,
-                            "Step " + (i + 1) + " did not complete: " + outcome
-                                    + "\nLater steps were not run. The stage and hardware are left where"
-                                    + " that step stopped.");
-                    return;
+                    acquireOutcome = "Step " + (i + 1) + " did not complete: " + outcome
+                            + "\nLater steps were not run. The stage and hardware are left where that step stopped.";
+                    break;
                 }
                 listener.stepFinished(i, true, "Completed");
+                completed++;
+                int index = i;
+                java.io.File regionDir =
+                        Path.of(folder[0], steps.get(i).region()).toFile();
+                stitches.add(stitcher.submit(() -> {
+                    listener.stitchStarted(index);
+                    String error;
+                    try {
+                        error = qupath.ext.qpsc.controller.StitchingRecoveryWorkflow.stitchWithoutDialog(regionDir);
+                    } catch (RuntimeException e) {
+                        logger.error("Workflow step {}: stitching failed", index + 1, e);
+                        error = e.getMessage();
+                    }
+                    listener.stitchFinished(index, error);
+                    return error;
+                }));
             }
-            listener.chainFinished(true, "All " + steps.size() + " steps completed.");
         } finally {
             mc.restoreLiveViewState(liveState);
             mc.setAcquisitionActive(false);
+            stitcher.shutdown();
+        }
+        int stitchFailures = 0;
+        for (java.util.concurrent.Future<String> f : stitches) {
+            try {
+                if (f.get() != null) {
+                    stitchFailures++;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                stitchFailures++;
+            } catch (java.util.concurrent.ExecutionException e) {
+                stitchFailures++;
+            }
+        }
+        String stitchText = stitches.isEmpty()
+                ? ""
+                : stitchFailures == 0
+                        ? " All " + stitches.size() + " stitched and added to the project."
+                        : " " + stitchFailures + " of " + stitches.size()
+                                + " did not stitch; use Re-stitch on their folders.";
+        if (acquireOutcome != null) {
+            listener.chainFinished(false, acquireOutcome + "\n" + completed + " step(s) completed." + stitchText);
+        } else {
+            listener.chainFinished(stitchFailures == 0, "All " + steps.size() + " steps completed." + stitchText);
         }
     }
 
-    /** Runs one step; returns null when it completed, otherwise why not. */
-    private String runStep(int index, WorkflowStep step, Listener listener) {
+    /**
+     * Runs one step; returns null when it completed, otherwise why not.
+     *
+     * @param folderOut receives the step's new scan-type folder in element 0
+     */
+    private String runStep(int index, WorkflowStep step, Listener listener, String[] folderOut) {
         String scanType;
         try {
             scanType = prepareFolder(step);
@@ -166,6 +225,7 @@ public final class WorkflowChainRunner {
             return "could not prepare its folder: " + e.getMessage();
         }
         String folder = Path.of(step.projectsFolder(), step.sample(), scanType).toString();
+        folderOut[0] = folder;
         listener.stepStarted(index, folder);
         String command = step.commandForScanType(scanType);
         MinorFunctions.saveAcquisitionCommand(command, step.projectsFolder(), step.sample(), scanType, step.region());

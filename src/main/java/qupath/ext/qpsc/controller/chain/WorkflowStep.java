@@ -339,6 +339,6 @@ public record WorkflowStep(
 
     /** A one-line description for lists and logs. */
     public String summary() {
-        return String.format(Locale.ROOT, "%s | %s / %s | %s %s", name, sample, region, modality, objective);
+        return String.format(Locale.ROOT, "%s / %s / %s | %s %s", sample, scanType, region, modality, objective);
     }
 }
