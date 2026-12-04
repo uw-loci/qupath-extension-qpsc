@@ -781,10 +781,12 @@ public class StageMapWindow {
         // reference points, written straight back to the YAML.
         Button calibrateButton = new Button("Calibrate...");
         calibrateButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
-        calibrateButton.setTooltip(new Tooltip("Calibrate the selected insert's reference points.\n"
-                + "Drive the stage to each point (e.g. a petri-dish well edge)\n"
-                + "in Live View and capture the position; values are saved\n"
-                + "back to the microscope YAML and the map reloads."));
+        calibrateButton.setTooltip(
+                new Tooltip("Calibrate the selected insert's reference points; for the single slide\n"
+                        + "drawn from the stage limits, set those limits from stage positions.\n"
+                        + "Drive the stage to each point (e.g. a petri-dish well edge)\n"
+                        + "in Live View and capture the position; values are saved\n"
+                        + "back to the microscope YAML and the map reloads."));
         calibrateButton.setOnAction(e -> calibrateSelectedInsert());
 
         // Reload button - re-reads YAML config and updates display
@@ -982,6 +984,42 @@ public class StageMapWindow {
                         resetViewButton,
                         helpButton);
         return topBar;
+    }
+
+    /**
+     * Opens {@link SingleSlideCalibrationDialog} for the insert drawn from {@code stage.limits}.
+     */
+    private void openSingleSlideCalibration(
+            StageInsert selected, String configPath, MicroscopeConfigManager configManager) {
+        Double xLow = configManager.getDouble("stage", "limits", "x_um", "low");
+        Double xHigh = configManager.getDouble("stage", "limits", "x_um", "high");
+        Double yLow = configManager.getDouble("stage", "limits", "y_um", "low");
+        Double yHigh = configManager.getDouble("stage", "limits", "y_um", "high");
+        if (xLow == null || xHigh == null || yLow == null || yHigh == null) {
+            showWarning(
+                    "Not Calibratable",
+                    "The microscope configuration has no stage.limits x_um / y_um block to calibrate.");
+            return;
+        }
+        int[] slide = configManager.getSlideSize();
+        String captionA = insertCombo != null && !insertCombo.getItems().isEmpty()
+                ? insertCombo.getItems().get(0)
+                : null;
+        SingleSlideCalibrationDialog.show(
+                stage,
+                new SingleSlideCalibrationDialog.Context(
+                        java.nio.file.Paths.get(configPath),
+                        new SingleSlideCalibrationDialog.Limits(xLow, xHigh, yLow, yHigh),
+                        slide != null ? slide[0] : 0,
+                        slide != null ? slide[1] : 0,
+                        selected.isXAxisInverted(),
+                        selected.isYAxisInverted(),
+                        captionA,
+                        () -> {
+                            reloadConfiguration();
+                            statusLabel.setText("Stage limits saved");
+                            statusLabel.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                        }));
     }
 
     /**
@@ -1196,12 +1234,8 @@ public class StageMapWindow {
                 }
             }
             if (insertConfig == null) {
-                showWarning(
-                        "Not Calibratable",
-                        "Insert '" + selected.getId() + "' is synthesized from stage limits and has no\n"
-                                + "editable reference points in the config.\n\n"
-                                + "Only inserts declared under stage.inserts.configurations\n"
-                                + "(e.g. the petri-dish carriers) can be calibrated here.");
+                // The single slide drawn from the stage limits: calibrate the limits themselves.
+                openSingleSlideCalibration(selected, configPath, configManager);
                 return;
             }
 

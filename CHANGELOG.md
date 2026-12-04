@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Stage Map: calibrate the single slide's stage limits with buttons.** With **Single Slide (from stage limits)** selected, **Calibrate...** opens **Calibrate Single Slide**: a sketch of the stage from the front naming each edge's limit and showing which way the slide goes in, the live stage position, and **Use current X/Y** for each of the four XY limits (or type a value where driving there is unsafe for the objective). Save checks the values, writes `stage.limits`, reloads the map and has the server re-read the configuration.
+
 - **Stage Map: Correct Alignment... moves the scanner alignment from one click.** Center the stage on a spot you can find on the slide overview, Shift+click it on the map, and press **Correct alignment**: the preset for that scanner on this microscope moves by the difference, so every slide from it lands right again after the stage's zero moved. Rotation and scale stay as aligned. Optionally moves the open slide's own alignment too. Refused in slide placement B. The previous presets are kept in `saved_transforms.json.before-shift-<time>`.
 
 - **Background from several positions, for dirty slides.** The Background Collection dialog has a **Positions** choice (1, 5 or 9) and a **Spacing** (blank = one field of view), remembered per modality. With 5 or 9 the background is collected around the current spot and each pixel keeps the median across positions, so dust and fibers on the slide drop out while dust on the optics stays. A position on tissue or the label is dropped and named in the completion notification. Needs the command server and microscope_imageprocessing from 2026-12-03 or later.

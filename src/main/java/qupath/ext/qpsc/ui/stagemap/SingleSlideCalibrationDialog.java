@@ -1,0 +1,470 @@
+package qupath.ext.qpsc.ui.stagemap;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.geometry.VPos;
+import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.text.TextAlignment;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import qupath.ext.qpsc.config.ConfigYamlEditor;
+import qupath.ext.qpsc.service.microscope.MicroscopeController;
+import qupath.ext.qpsc.ui.QpscWindows;
+import qupath.ext.qpsc.ui.ThemeColors;
+import qupath.ext.qpsc.ui.UserErrors;
+
+/**
+ * Calibrates the single-slide stage insert, whose outline is the stage's travel limits
+ * ({@code stage.limits.x_um/y_um}) with the slide drawn in the middle. A sketch shows the stage as
+ * seen from the front of the microscope, which edge is which limit, and which way round the slide
+ * goes in (placement A, as scanned). Each limit is taken from the stage position with a button,
+ * or typed where the stage cannot be driven there safely (the objective could touch the holder at
+ * an end of travel). Non-modal, so the Live Viewer can drive the stage while it is open.
+ */
+public final class SingleSlideCalibrationDialog {
+
+    private static final Logger logger = LoggerFactory.getLogger(SingleSlideCalibrationDialog.class);
+    private static Stage open;
+
+    /** The four XY travel limits in stage um (Micro-Manager's coordinates). */
+    public record Limits(double xLow, double xHigh, double yLow, double yHigh) {}
+
+    /** What the Stage Map knows when the window opens. */
+    public record Context(
+            Path configPath,
+            Limits current,
+            double slideWidthUm,
+            double slideHeightUm,
+            boolean xInverted,
+            boolean yInverted,
+            String placementACaption,
+            Runnable onSaved) {}
+
+    /** The result of checking new limits: problems that block a save, and warnings to confirm. */
+    record Check(List<String> errors, List<String> warnings) {}
+
+    private SingleSlideCalibrationDialog() {}
+
+    /**
+     * Checks new limits before they are saved (pure; tested).
+     *
+     * @param old the saved limits
+     * @param nw the new limits
+     * @param stage the stage position now, or null when unknown
+     * @param slideW slide width in um (0 = unknown)
+     * @param slideH slide height in um (0 = unknown)
+     */
+    static Check check(Limits old, Limits nw, double[] stage, double slideW, double slideH) {
+        List<String> errors = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        if (nw.xLow() >= nw.xHigh()) {
+            errors.add(
+                    String.format(Locale.ROOT, "X low (%.0f) must be less than X high (%.0f).", nw.xLow(), nw.xHigh()));
+        }
+        if (nw.yLow() >= nw.yHigh()) {
+            errors.add(
+                    String.format(Locale.ROOT, "Y low (%.0f) must be less than Y high (%.0f).", nw.yLow(), nw.yHigh()));
+        }
+        if (!errors.isEmpty()) {
+            return new Check(errors, warnings);
+        }
+        if (stage != null
+                && (stage[0] < nw.xLow() || stage[0] > nw.xHigh() || stage[1] < nw.yLow() || stage[1] > nw.yHigh())) {
+            warnings.add(String.format(
+                    Locale.ROOT,
+                    "The stage is at (%.0f, %.0f) um, outside the new limits: the server would refuse to move"
+                            + " anywhere near here.",
+                    stage[0],
+                    stage[1]));
+        }
+        if (slideW > 0 && slideH > 0 && (nw.xHigh() - nw.xLow() < slideW || nw.yHigh() - nw.yLow() < slideH)) {
+            warnings.add(String.format(
+                    Locale.ROOT,
+                    "The new travel (%.1f x %.1f mm) is smaller than a slide (%.1f x %.1f mm), so not all of a"
+                            + " slide can be reached.",
+                    (nw.xHigh() - nw.xLow()) / 1000.0,
+                    (nw.yHigh() - nw.yLow()) / 1000.0,
+                    slideW / 1000.0,
+                    slideH / 1000.0));
+        }
+        if (old != null
+                && (signFlip(old.xLow(), old.xHigh(), nw.xLow(), nw.xHigh())
+                        || signFlip(old.yLow(), old.yHigh(), nw.yLow(), nw.yHigh()))) {
+            warnings.add("An axis's range has changed sign. That is right when the old limits were copied from a"
+                    + " controller display that shows the opposite sign; otherwise check the captures.");
+        }
+        return new Check(errors, warnings);
+    }
+
+    /** True when the new range sits on the other side of zero from the old one. */
+    private static boolean signFlip(double oldLow, double oldHigh, double newLow, double newHigh) {
+        double oldMid = (oldLow + oldHigh) / 2;
+        double newMid = (newLow + newHigh) / 2;
+        return Math.abs(oldMid) > 1000 && Math.abs(newMid) > 1000 && Math.signum(oldMid) != Math.signum(newMid);
+    }
+
+    /** Opens the window, or brings an open one to the front. FX thread. */
+    public static void show(Stage owner, Context ctx) {
+        if (open != null && open.isShowing()) {
+            open.toFront();
+            return;
+        }
+        Stage stage = new Stage();
+        QpscWindows.track(stage);
+        open = stage;
+        stage.setTitle("Calibrate Single Slide");
+        stage.initModality(Modality.NONE);
+        if (owner != null) {
+            stage.initOwner(owner);
+        }
+
+        TextField xLow = field(ctx.current().xLow());
+        TextField xHigh = field(ctx.current().xHigh());
+        TextField yLow = field(ctx.current().yLow());
+        TextField yHigh = field(ctx.current().yHigh());
+
+        Sketch sketch = new Sketch(ctx);
+        Runnable redraw = () -> sketch.draw(parse(xLow), parse(xHigh), parse(yLow), parse(yHigh));
+        for (TextField f : List.of(xLow, xHigh, yLow, yHigh)) {
+            f.textProperty().addListener((o, a, b) -> redraw.run());
+        }
+
+        Label orientation = new Label(orientationText(ctx));
+        orientation.setWrapText(true);
+        orientation.setMinHeight(Region.USE_PREF_SIZE);
+        Label position = new Label("Stage: reading...");
+        position.setStyle("-fx-font-family: monospace;");
+
+        GridPane grid = new GridPane();
+        grid.setHgap(8);
+        grid.setVgap(6);
+        grid.add(bold("Limit"), 0, 0);
+        grid.add(bold("Saved"), 1, 0);
+        grid.add(bold("New (um)"), 2, 0);
+        addRow(grid, 1, "X low", ctx.current().xLow(), xLow, true, position);
+        addRow(grid, 2, "X high", ctx.current().xHigh(), xHigh, true, position);
+        addRow(grid, 3, "Y low", ctx.current().yLow(), yLow, false, position);
+        addRow(grid, 4, "Y high", ctx.current().yHigh(), yHigh, false, position);
+
+        Label how = new Label("Drive the stage with the Live Viewer or the Stage Map to each end of travel you can"
+                + " reach safely, then press its Use current button. Where the objective could touch the"
+                + " stage, the holder or the slide clips, do not drive there: keep the saved value or type"
+                + " one. The values are Micro-Manager's, the numbers QPSC shows; some stage controllers'"
+                + " own displays show X or Y with the opposite sign, so do not copy them from there.");
+        how.setWrapText(true);
+        how.setMinHeight(Region.USE_PREF_SIZE);
+        how.setStyle("-fx-font-size: 11px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+
+        Label status = new Label();
+        status.setWrapText(true);
+        status.setMinHeight(Region.USE_PREF_SIZE);
+        Button save = new Button("Save to config");
+        Button close = new Button("Close");
+        HBox buttons = new HBox(8, save, close);
+        buttons.setAlignment(Pos.CENTER_LEFT);
+
+        VBox root = new VBox(10, sketch.canvas, orientation, position, grid, how, buttons, status);
+        root.setPadding(new Insets(12));
+        root.setPrefWidth(Sketch.W + 24);
+        stage.setScene(new Scene(root));
+
+        // Keep the stage readout current while the window is open.
+        Timeline poll = new Timeline(new KeyFrame(Duration.seconds(1), e -> readStage(position, null)));
+        poll.setCycleCount(Timeline.INDEFINITE);
+        poll.play();
+        stage.setOnHidden(e -> {
+            poll.stop();
+            open = null;
+        });
+        close.setOnAction(e -> stage.close());
+        save.setOnAction(e -> {
+            Double[] v = {parse(xLow), parse(xHigh), parse(yLow), parse(yHigh)};
+            for (Double d : v) {
+                if (d == null) {
+                    status.setText("Every limit needs a number.");
+                    status.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                    return;
+                }
+            }
+            Limits nw = new Limits(v[0], v[1], v[2], v[3]);
+            readStage(position, stagePos -> save(stage, ctx, nw, stagePos, status));
+        });
+
+        redraw.run();
+        readStage(position, null);
+        stage.show();
+        Platform.runLater(() -> {
+            stage.sizeToScene();
+            stage.setMinWidth(stage.getWidth());
+            stage.setMinHeight(stage.getHeight());
+        });
+    }
+
+    private static void save(Stage stage, Context ctx, Limits nw, double[] stagePos, Label status) {
+        Check c = check(ctx.current(), nw, stagePos, ctx.slideWidthUm(), ctx.slideHeightUm());
+        if (!c.errors().isEmpty()) {
+            status.setText("Not saved: " + String.join(" ", c.errors()));
+            status.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+            return;
+        }
+        if (!c.warnings().isEmpty()) {
+            Alert confirm = new Alert(
+                    Alert.AlertType.WARNING,
+                    String.join("\n\n", c.warnings()) + "\n\nSave these limits anyway?",
+                    ButtonType.CANCEL,
+                    ButtonType.OK);
+            confirm.setTitle("Calibrate Single Slide - Check");
+            confirm.setHeaderText(null);
+            confirm.initOwner(stage);
+            Optional<ButtonType> answer = confirm.showAndWait();
+            if (answer.isEmpty() || answer.get() != ButtonType.OK) {
+                status.setText("Not saved.");
+                status.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
+                return;
+            }
+        }
+        try {
+            write(ctx.configPath(), "x_um", "low", nw.xLow());
+            write(ctx.configPath(), "x_um", "high", nw.xHigh());
+            write(ctx.configPath(), "y_um", "low", nw.yLow());
+            write(ctx.configPath(), "y_um", "high", nw.yHigh());
+        } catch (Exception ex) {
+            UserErrors.show(
+                    logger, "Calibrate Single Slide - Error", "The stage limits were not saved: " + ex.getMessage());
+            return;
+        }
+        logger.info(
+                "Stage limits saved: X [{} .. {}] (was [{} .. {}]), Y [{} .. {}] (was [{} .. {}]) um",
+                fmt(nw.xLow()),
+                fmt(nw.xHigh()),
+                fmt(ctx.current().xLow()),
+                fmt(ctx.current().xHigh()),
+                fmt(nw.yLow()),
+                fmt(nw.yHigh()),
+                fmt(ctx.current().yLow()),
+                fmt(ctx.current().yHigh()));
+        status.setText("Saved. The Stage Map and the server now use the new limits.");
+        status.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS + ";");
+        if (ctx.onSaved() != null) {
+            ctx.onSaved().run();
+        }
+        stage.close();
+    }
+
+    private static void write(Path config, String axis, String end, double value) throws java.io.IOException {
+        ConfigYamlEditor.Result r = ConfigYamlEditor.setNestedChildScalar(
+                config, new String[] {"stage", "limits", axis}, end, String.format(Locale.ROOT, "%.1f", value));
+        if (!r.changed && r.message != null && r.message.contains("not found")) {
+            throw new java.io.IOException("stage.limits." + axis + " is not in " + config.getFileName());
+        }
+    }
+
+    private static void addRow(
+            GridPane grid, int row, String name, double saved, TextField field, boolean isX, Label position) {
+        Button use = new Button("Use current " + (isX ? "X" : "Y"));
+        use.setOnAction(e -> {
+            use.setDisable(true);
+            readStage(position, xy -> {
+                use.setDisable(false);
+                if (xy != null) {
+                    field.setText(String.format(Locale.ROOT, "%.1f", isX ? xy[0] : xy[1]));
+                }
+            });
+        });
+        grid.add(new Label(name), 0, row);
+        grid.add(new Label(fmt(saved)), 1, row);
+        grid.add(field, 2, row);
+        grid.add(use, 3, row);
+    }
+
+    /**
+     * Reads the stage off the FX thread, shows it in {@code position}, and hands it (or null when
+     * it could not be read) to {@code then} on the FX thread.
+     */
+    private static void readStage(Label position, java.util.function.Consumer<double[]> then) {
+        Thread t = new Thread(
+                () -> {
+                    double[] xy = null;
+                    String text;
+                    try {
+                        MicroscopeController mc = MicroscopeController.getInstance();
+                        if (mc == null || !mc.isConnected()) {
+                            text = "Stage: not connected";
+                        } else {
+                            xy = mc.getStagePositionXY();
+                            text = String.format(Locale.ROOT, "Stage: X = %.1f   Y = %.1f um", xy[0], xy[1]);
+                        }
+                    } catch (Exception ex) {
+                        text = "Stage: unavailable (" + ex.getMessage() + ")";
+                    }
+                    double[] result = xy;
+                    String shown = text;
+                    Platform.runLater(() -> {
+                        position.setText(shown);
+                        if (then != null) {
+                            then.accept(result);
+                        }
+                    });
+                },
+                "qpsc-single-slide-calibration");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** What the sketch shows, in words (pure; tested). */
+    static String orientationText(Context ctx) {
+        String placement =
+                ctx.placementACaption() == null || ctx.placementACaption().isBlank()
+                        ? "Placement A (as scanned)"
+                        : ctx.placementACaption();
+        return "The stage as seen from the front of the microscope (Stage View). Put the slide in as it was"
+                + " scanned: " + placement + ". Left and right edges: X "
+                + (ctx.xInverted() ? "high, low" : "low, high")
+                + "; top and bottom: Y " + (ctx.yInverted() ? "high, low" : "low, high") + ".";
+    }
+
+    /** Which side the label is on for placement A, from the caption: "right", "left" or null. */
+    static String labelSide(String caption) {
+        if (caption == null) {
+            return null;
+        }
+        String c = caption.toLowerCase(Locale.ROOT);
+        if (c.contains("right")) {
+            return "right";
+        }
+        if (c.contains("left")) {
+            return "left";
+        }
+        return null;
+    }
+
+    private static TextField field(double value) {
+        TextField f = new TextField(String.format(Locale.ROOT, "%.1f", value));
+        f.setPrefColumnCount(9);
+        return f;
+    }
+
+    private static Double parse(TextField f) {
+        try {
+            return Double.parseDouble(f.getText().trim());
+        } catch (NumberFormatException | NullPointerException e) {
+            return null;
+        }
+    }
+
+    private static Label bold(String s) {
+        Label l = new Label(s);
+        l.setStyle("-fx-font-weight: bold;");
+        return l;
+    }
+
+    private static String fmt(double v) {
+        return String.format(Locale.ROOT, "%.1f", v);
+    }
+
+    /** The stage travel as a box, the slide in its middle, the label end and the edge names. */
+    private static final class Sketch {
+        static final double W = 460;
+        static final double H = 230;
+        final Canvas canvas = new Canvas(W, H);
+        final Context ctx;
+
+        Sketch(Context ctx) {
+            this.ctx = ctx;
+        }
+
+        void draw(Double xLow, Double xHigh, Double yLow, Double yHigh) {
+            GraphicsContext g = canvas.getGraphicsContext2D();
+            g.clearRect(0, 0, W, H);
+            double margin = 40;
+            double boxW = W - 2 * margin;
+            double boxH = H - 2 * margin;
+            double travelW = xLow != null && xHigh != null ? Math.abs(xHigh - xLow) : 0;
+            double travelH = yLow != null && yHigh != null ? Math.abs(yHigh - yLow) : 0;
+            // Keep the travel's aspect ratio when it is known.
+            if (travelW > 0 && travelH > 0) {
+                double s = Math.min(boxW / travelW, boxH / travelH);
+                boxW = travelW * s;
+                boxH = travelH * s;
+            }
+            double bx = (W - boxW) / 2;
+            double by = (H - boxH) / 2;
+            g.setStroke(Color.GRAY);
+            g.setLineWidth(1.5);
+            g.strokeRect(bx, by, boxW, boxH);
+
+            // The slide, centered, at its size relative to the travel when both are known.
+            double sw = boxW * 0.8;
+            double sh = boxH * 0.35;
+            if (travelW > 0 && travelH > 0 && ctx.slideWidthUm() > 0 && ctx.slideHeightUm() > 0) {
+                sw = Math.min(boxW, boxW * ctx.slideWidthUm() / travelW);
+                sh = Math.min(boxH, boxH * ctx.slideHeightUm() / travelH);
+            }
+            double sx = bx + (boxW - sw) / 2;
+            double sy = by + (boxH - sh) / 2;
+            g.setFill(Color.web("#dfe9f5"));
+            g.fillRect(sx, sy, sw, sh);
+            g.setStroke(Color.web("#3a6ea5"));
+            g.strokeRect(sx, sy, sw, sh);
+            String side = labelSide(ctx.placementACaption());
+            if (side != null) {
+                double lw = sw * 0.28;
+                double lx = "right".equals(side) ? sx + sw - lw : sx;
+                g.setFill(Color.web("#c9b27c"));
+                g.fillRect(lx, sy, lw, sh);
+                g.setFill(Color.BLACK);
+                g.setTextAlign(TextAlignment.CENTER);
+                g.setTextBaseline(VPos.CENTER);
+                g.fillText("label", lx + lw / 2, sy + sh / 2);
+            }
+
+            // Edge names with the values they will get.
+            g.setFill(Color.BLACK);
+            g.setTextBaseline(VPos.CENTER);
+            String left = ctx.xInverted() ? edge("X high", xHigh) : edge("X low", xLow);
+            String right = ctx.xInverted() ? edge("X low", xLow) : edge("X high", xHigh);
+            String top = ctx.yInverted() ? edge("Y high", yHigh) : edge("Y low", yLow);
+            String bottom = ctx.yInverted() ? edge("Y low", yLow) : edge("Y high", yHigh);
+            g.setTextAlign(TextAlignment.CENTER);
+            g.fillText(top, W / 2, by - 12);
+            g.fillText(bottom, W / 2, by + boxH + 12);
+            g.save();
+            g.translate(bx - 12, H / 2);
+            g.rotate(-90);
+            g.fillText(left, 0, 0);
+            g.restore();
+            g.save();
+            g.translate(bx + boxW + 12, H / 2);
+            g.rotate(90);
+            g.fillText(right, 0, 0);
+            g.restore();
+        }
+
+        private static String edge(String name, Double v) {
+            return v == null ? name + " ?" : String.format(Locale.ROOT, "%s %.0f", name, v);
+        }
+    }
+}
