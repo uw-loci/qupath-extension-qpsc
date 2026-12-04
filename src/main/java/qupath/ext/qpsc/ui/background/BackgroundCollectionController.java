@@ -787,7 +787,8 @@ public class BackgroundCollectionController {
                     "Spacing must be a positive number of micrometers, or blank for one field" + " of view.");
             return;
         }
-        positionsHint.setText("Takes about " + n + " times as long as one position. The glass within " + reach
+        positionsHint.setText("Each pixel keeps the median of the " + n + " backgrounds, so dust on the slide drops"
+                + " out. Takes about " + n + " times as long as one position. The glass within " + reach
                 + (n == 9 ? " (and diagonally)" : "") + " of this spot in X and Y must be clear of tissue"
                 + " and label; the stage returns here at the end.");
     }
