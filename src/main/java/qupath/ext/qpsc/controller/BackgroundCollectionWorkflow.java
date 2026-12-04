@@ -168,7 +168,8 @@ public class BackgroundCollectionWorkflow {
                                             result.wbMode(),
                                             result.targetIntensity(),
                                             result.profileKey(),
-                                            result.exposureMode());
+                                            result.exposureMode(),
+                                            result.positions());
                                 })
                                 .exceptionally(ex -> {
                                     logger.error("Background acquisition failed", ex);
@@ -208,7 +209,8 @@ public class BackgroundCollectionWorkflow {
             String wbMode,
             double targetIntensity,
             String profileKey,
-            String exposureMode) {
+            String exposureMode,
+            MicroscopeSocketClient.BackgroundPositions positions) {
         executeBackgroundAcquisition(
                 modality,
                 objective,
@@ -219,7 +221,8 @@ public class BackgroundCollectionWorkflow {
                 wbMode,
                 targetIntensity,
                 profileKey,
-                exposureMode);
+                exposureMode,
+                positions);
     }
 
     /**
@@ -233,6 +236,7 @@ public class BackgroundCollectionWorkflow {
      * @param backgroundProfile the background profile (id) to collect into; required
      * @param wbMode White balance mode: "camera_awb", "simple", "per_angle", or "off"
      * @param targetIntensity Target median intensity for adaptive exposure (0 = use server default)
+     * @param positions where to collect: the current position, or several combined (null = current)
      */
     private static void executeBackgroundAcquisition(
             String modality,
@@ -244,7 +248,8 @@ public class BackgroundCollectionWorkflow {
             String wbMode,
             double targetIntensity,
             String profileKey,
-            String exposureMode) {
+            String exposureMode,
+            MicroscopeSocketClient.BackgroundPositions positions) {
         logger.info(
                 "Executing background acquisition for modality '{}' with {} angles, "
                         + "wbMode={}, detector={}, profile={}, exposureMode={}, backgroundProfile={}",
@@ -375,7 +380,8 @@ public class BackgroundCollectionWorkflow {
                         backgroundProfile,
                         effectiveProfileKey,
                         profileIllumination,
-                        profileChannels);
+                        profileChannels,
+                        positions);
                 return;
             }
 
@@ -461,7 +467,8 @@ public class BackgroundCollectionWorkflow {
                     detector,
                     targetIntensity,
                     effectiveProfileKey,
-                    wbFolder);
+                    wbFolder,
+                    positions);
             Map<Double, Double> finalExposures = bgResult.finalExposures();
 
             logger.info(
@@ -521,7 +528,8 @@ public class BackgroundCollectionWorkflow {
                             finalOutputPath,
                             finalExposures,
                             bgResult.appliedLampIntensity(),
-                            bgResult.lampDeviceLabel());
+                            bgResult.lampDeviceLabel())
+                    + positionsLine(bgResult);
             Platform.runLater(() -> Dialogs.showInfoNotification("Background Collection Complete", summary));
             qupath.ext.qpsc.ui.acquisition.AcquisitionWizardDialog.notifyCalibrationChanged();
 
@@ -561,7 +569,8 @@ public class BackgroundCollectionWorkflow {
             String backgroundProfile,
             String profileKey,
             Double profileIllumination,
-            List<Channel> profileChannels) {
+            List<Channel> profileChannels,
+            MicroscopeSocketClient.BackgroundPositions positions) {
         try {
             // Apply the unused-channel rule: collect only channels in use.
             List<Channel> inUse =
@@ -590,7 +599,14 @@ public class BackgroundCollectionWorkflow {
 
             MicroscopeSocketClient.BackgroundAcquisitionResult bgResult =
                     socketClient.startChannelBackgroundAcquisition(
-                            configFileLocation, channelFolder, modality, objective, detector, profileKey, inUseIds);
+                            configFileLocation,
+                            channelFolder,
+                            modality,
+                            objective,
+                            detector,
+                            profileKey,
+                            inUseIds,
+                            positions);
 
             saveChannelBackgroundDefaults(
                     channelFolder,
@@ -622,7 +638,8 @@ public class BackgroundCollectionWorkflow {
                             channelFolder,
                             inUse,
                             bgResult.channelExposures(),
-                            bgResult.channelIntensities());
+                            bgResult.channelIntensities())
+                    + positionsLine(bgResult);
             Platform.runLater(() -> Dialogs.showInfoNotification("Background Collection Complete", summary));
             qupath.ext.qpsc.ui.acquisition.AcquisitionWizardDialog.notifyCalibrationChanged();
         } catch (Exception e) {
@@ -747,7 +764,8 @@ public class BackgroundCollectionWorkflow {
             double targetIntensity,
             String profileKey,
             String exposureMode,
-            String backgroundProfile) {}
+            String backgroundProfile,
+            MicroscopeSocketClient.BackgroundPositions positions) {}
 
     /**
      * Records the background base folder and enables the modality in the imageprocessing YAML
@@ -889,6 +907,15 @@ public class BackgroundCollectionWorkflow {
      * @param finalExposures The final exposures actually used by Python server (from adaptive exposure)
      * @throws IOException if file writing fails
      */
+    /** "\nCombined from 5 of 5 positions" for a consensus background, logged; "" otherwise. */
+    private static String positionsLine(MicroscopeSocketClient.BackgroundAcquisitionResult result) {
+        if (result.positionsSummary() == null) {
+            return "";
+        }
+        logger.info("Background: {}", result.positionsSummary());
+        return "\n" + result.positionsSummary();
+    }
+
     private static void saveBackgroundDefaults(
             String outputPath,
             String modality,

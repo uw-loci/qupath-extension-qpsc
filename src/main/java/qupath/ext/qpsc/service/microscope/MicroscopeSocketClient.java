@@ -1712,7 +1712,8 @@ public class MicroscopeSocketClient implements AutoCloseable {
             String lampDeviceLabel,
             String resolvedProfileKey,
             Map<String, Double> channelExposures,
-            Map<String, Double> channelIntensities) {}
+            Map<String, Double> channelIntensities,
+            String positionsSummary) {}
 
     /**
      * Starts a background acquisition workflow on the server for flat field correction.
@@ -1756,12 +1757,37 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 detector,
                 targetIntensity,
                 profileKey,
-                null);
+                null,
+                BackgroundPositions.ONE);
+    }
+
+    /**
+     * Where a background is collected: at the current stage position alone ({@link #ONE}), or at
+     * {@code count} positions about the current one, {@code spacingUm} apart, combined into one
+     * consensus background in which debris on the slide drops out.
+     *
+     * @param count 1, 5 (the spot and its four neighbors) or 9 (a 3 x 3 grid)
+     * @param spacingUm distance between neighboring positions; 0 lets the server use one field
+     *     of view
+     */
+    public record BackgroundPositions(int count, double spacingUm) {
+        /** The current stage position only. */
+        public static final BackgroundPositions ONE = new BackgroundPositions(1, 0);
+
+        /** The BGACQUIRE flags, or "" for a single position. */
+        String flags() {
+            if (count <= 1) {
+                return "";
+            }
+            return " --positions " + count + " --spacing-um "
+                    + String.format(Locale.ROOT, "%.1f", Math.max(0, spacingUm));
+        }
     }
 
     /**
      * As above, applying the white balance stored in {@code wbFolder} (a background profile's
      * {@code white_balance.yml}) before collecting; null uses the scope-wide calibration.
+     * {@code positions} says where it is collected (null = the current position only).
      */
     public BackgroundAcquisitionResult startBackgroundAcquisition(
             String yamlPath,
@@ -1774,7 +1800,8 @@ public class MicroscopeSocketClient implements AutoCloseable {
             String detector,
             double targetIntensity,
             String profileKey,
-            String wbFolder)
+            String wbFolder,
+            BackgroundPositions positions)
             throws IOException {
 
         // Build BGACQUIRE-specific command message
@@ -1803,8 +1830,9 @@ public class MicroscopeSocketClient implements AutoCloseable {
         // Last: the server reads each value up to the next flag it knows, and --wb-folder is
         // the last one it lists.
         String wbFolderFlag = wbFolder != null && !wbFolder.isEmpty() ? " --wb-folder " + wbFolder : "";
+        String positionFlags = positions != null ? positions.flags() : "";
         String message = String.format(
-                "--yaml %s --output %s --modality %s --angles %s --exposures %s%s%s%s%s%s %s",
+                "--yaml %s --output %s --modality %s --angles %s --exposures %s%s%s%s%s%s%s %s",
                 yamlPath,
                 outputPath,
                 modality,
@@ -1814,6 +1842,7 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 hwFlags,
                 targetFlag,
                 profileFlag,
+                positionFlags,
                 wbFolderFlag,
                 END_MARKER);
         String finalResponse = sendBgAcquireCommand(message);
@@ -1842,7 +1871,13 @@ public class MicroscopeSocketClient implements AutoCloseable {
         }
         SuccessMeta meta = parseSuccessMeta(parts.length > 2 ? parts[2] : null);
         return new BackgroundAcquisitionResult(
-                finalExposures, meta.lampIntensity(), meta.deviceLabel(), meta.profileKey(), Map.of(), Map.of());
+                finalExposures,
+                meta.lampIntensity(),
+                meta.deviceLabel(),
+                meta.profileKey(),
+                Map.of(),
+                Map.of(),
+                meta.positionsSummary());
     }
 
     /**
@@ -1859,6 +1894,7 @@ public class MicroscopeSocketClient implements AutoCloseable {
      * @param detector   detector ID
      * @param profileKey acquisition profile key
      * @param channelIds the in-use channel ids to collect
+     * @param positions  where to collect (null = the current position only)
      * @return parsed result; {@code channelExposures}/{@code channelIntensities} carry
      *         the per-channel values
      * @throws IOException if communication fails
@@ -1870,7 +1906,8 @@ public class MicroscopeSocketClient implements AutoCloseable {
             String objective,
             String detector,
             String profileKey,
-            java.util.List<String> channelIds)
+            java.util.List<String> channelIds,
+            BackgroundPositions positions)
             throws IOException {
 
         StringBuilder flags = new StringBuilder();
@@ -1885,6 +1922,9 @@ public class MicroscopeSocketClient implements AutoCloseable {
         }
         if (channelIds != null && !channelIds.isEmpty()) {
             flags.append(" --channels ").append(String.join(",", channelIds));
+        }
+        if (positions != null) {
+            flags.append(positions.flags());
         }
         String message = String.format(
                 "--yaml %s --output %s --modality %s --angles () --exposures ()%s %s",
@@ -1915,23 +1955,30 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 meta.deviceLabel(),
                 meta.profileKey(),
                 channelExposures,
-                meta.channelIntensities());
+                meta.channelIntensities(),
+                meta.positionsSummary());
     }
 
     /** Parsed third pipe-field of a BGACQUIRE SUCCESS response. */
-    private record SuccessMeta(
-            Double lampIntensity, String deviceLabel, String profileKey, Map<String, Double> channelIntensities) {}
+    record SuccessMeta(
+            Double lampIntensity,
+            String deviceLabel,
+            String profileKey,
+            Map<String, Double> channelIntensities,
+            String positionsSummary) {}
 
     /**
      * Parses the optional third pipe-field of a BGACQUIRE SUCCESS response --
      * {@code lamp=<n|none>;device=<label|none>;profile=<key|none>;chint=<id:val,...>}.
      * Tolerates a null/empty field (old server) by returning all-null/empty.
      */
-    private static SuccessMeta parseSuccessMeta(String metaField) {
+    static SuccessMeta parseSuccessMeta(String metaField) {
         Double lamp = null;
         String device = null;
         String profile = null;
         Map<String, Double> chint = new HashMap<>();
+        String positions = null;
+        String dropped = null;
         if (metaField != null && !metaField.trim().isEmpty()) {
             for (String tok : metaField.trim().split(";")) {
                 int eq = tok.indexOf('=');
@@ -1976,11 +2023,21 @@ public class MicroscopeSocketClient implements AutoCloseable {
                             }
                         }
                     }
+                    case "positions" -> positions = none ? null : v;
+                    case "dropped" -> dropped = none ? null : v;
                     default -> {}
                 }
             }
         }
-        return new SuccessMeta(lamp, device, profile, chint);
+        String summary = null;
+        if (positions != null) {
+            summary = "Combined from " + positions.replace("/", " of ") + " positions";
+            if (dropped != null) {
+                summary += "; dropped (disagreed with the rest) at stage "
+                        + dropped.replace(":", ", ").replace("+", "; ") + " um";
+            }
+        }
+        return new SuccessMeta(lamp, device, profile, chint, summary);
     }
 
     /**

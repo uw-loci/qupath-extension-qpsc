@@ -69,6 +69,12 @@ public class BackgroundCollectionController {
     private List<TextField> exposureFields = new ArrayList<>();
     private List<TextField> angleFields = new ArrayList<>(); // Track angle fields for PPM
     private TextField targetIntensityField;
+    /** 1, 5 or 9 positions; see {@link #buildPositionsRow()}. */
+    private ComboBox<Integer> positionsCombo;
+    /** Spacing between positions in um; blank = one field of view. */
+    private TextField spacingField;
+
+    private Label positionsHint;
     private HBox targetIntensityRow;
     private HBox wbModeRow;
     private BackgroundSettingsReader.BackgroundSettings existingBackgroundSettings;
@@ -345,7 +351,8 @@ public class BackgroundCollectionController {
                                                 result.wbMode(),
                                                 result.targetIntensity(),
                                                 result.profileKey(),
-                                                result.exposureMode());
+                                                result.exposureMode(),
+                                                result.positions());
                             })
                             .thenRun(() -> {
                                 Platform.runLater(() -> {
@@ -658,6 +665,7 @@ public class BackgroundCollectionController {
                         wbValidityPanel,
                         targetIntensityRow,
                         bgExposureModeBox,
+                        buildPositionsRow(),
                         new Separator(),
                         exposurePaneRoot);
 
@@ -669,6 +677,143 @@ public class BackgroundCollectionController {
         applyExposureMode();
 
         return content;
+    }
+
+    /**
+     * Builds the "Positions" row: collect at this spot only, or at 5 or 9 positions around it
+     * combined into one background in which dust and debris on the slide drop out. The choice
+     * and spacing are remembered per modality.
+     */
+    private VBox buildPositionsRow() {
+        positionsCombo = new ComboBox<>();
+        positionsCombo.getItems().addAll(1, 5, 9);
+        positionsCombo.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(Integer n) {
+                if (n == null) {
+                    return "";
+                }
+                return switch (n) {
+                    case 1 -> "1 - this spot only";
+                    case 5 -> "5 - this spot and its 4 neighbors";
+                    case 9 -> "9 - a 3 x 3 grid around this spot";
+                    default -> n + " positions";
+                };
+            }
+
+            @Override
+            public Integer fromString(String text) {
+                return null;
+            }
+        });
+        positionsCombo.setTooltip(new Tooltip("Collect the background at several nearby positions and keep each"
+                + " pixel's median.\nDust, fibers and bubbles on the slide sit somewhere else in each image and"
+                + " drop out;\ndust on the optics or the camera is in every image, and in every tile, so it"
+                + " stays.\nPositions outside the stage limits are skipped; one that lands on tissue or the"
+                + " label is dropped."));
+        spacingField = new TextField();
+        spacingField.setPrefWidth(80);
+        spacingField.setPromptText("1 FOV");
+        spacingField.setTooltip(new Tooltip(
+                "Distance between neighboring positions in micrometers." + "\nLeave blank for one field of view."));
+        positionsHint = new Label();
+        positionsHint.setWrapText(true);
+        positionsHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        HBox row = new HBox(
+                10, new Label("Positions:"), positionsCombo, new Label("Spacing:"), spacingField, new Label("um"));
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        loadPositionsForModality(modalityComboBox.getValue());
+        modalityComboBox.valueProperty().addListener((obs, o, n) -> loadPositionsForModality(n));
+        positionsCombo.valueProperty().addListener((obs, o, n) -> {
+            savePositionsForModality();
+            updatePositionsHint();
+        });
+        spacingField.textProperty().addListener((obs, o, n) -> {
+            savePositionsForModality();
+            updatePositionsHint();
+        });
+        updatePositionsHint();
+        return new VBox(4, row, positionsHint);
+    }
+
+    private static javafx.beans.property.IntegerProperty positionsPref(String modality) {
+        return qupath.lib.gui.prefs.PathPrefs.createPersistentPreference("qpsc.backgroundPositions." + modality, 1);
+    }
+
+    private static javafx.beans.property.StringProperty spacingPref(String modality) {
+        return qupath.lib.gui.prefs.PathPrefs.createPersistentPreference("qpsc.backgroundSpacingUm." + modality, "");
+    }
+
+    private boolean loadingPositions;
+
+    private void loadPositionsForModality(String modality) {
+        if (positionsCombo == null || modality == null) {
+            return;
+        }
+        loadingPositions = true;
+        try {
+            int n = positionsPref(modality).get();
+            positionsCombo.setValue(positionsCombo.getItems().contains(n) ? n : 1);
+            spacingField.setText(spacingPref(modality).get());
+        } finally {
+            loadingPositions = false;
+        }
+        updatePositionsHint();
+    }
+
+    private void savePositionsForModality() {
+        String modality = modalityComboBox.getValue();
+        if (loadingPositions || modality == null || positionsCombo.getValue() == null) {
+            return;
+        }
+        positionsPref(modality).set(positionsCombo.getValue());
+        spacingPref(modality).set(spacingField.getText().trim());
+    }
+
+    private void updatePositionsHint() {
+        if (positionsHint == null || positionsCombo.getValue() == null) {
+            return;
+        }
+        int n = positionsCombo.getValue();
+        if (n <= 1) {
+            positionsHint.setText("One background at the current stage position.");
+            return;
+        }
+        Double spacing = parsedSpacing();
+        String reach = spacing == null ? "one field of view" : String.format(java.util.Locale.ROOT, "%.0f um", spacing);
+        if (spacing != null && spacing <= 0) {
+            positionsHint.setText(
+                    "Spacing must be a positive number of micrometers, or blank for one field" + " of view.");
+            return;
+        }
+        positionsHint.setText("Takes about " + n + " times as long as one position. The glass within " + reach
+                + (n == 9 ? " (and diagonally)" : "") + " of this spot in X and Y must be clear of tissue"
+                + " and label; the stage returns here at the end.");
+    }
+
+    /** The spacing typed, or null when blank (one field of view); non-numbers read as 0. */
+    private Double parsedSpacing() {
+        String t = spacingField == null ? "" : spacingField.getText().trim();
+        if (t.isEmpty()) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(t);
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
+    }
+
+    /** Where to collect, from the Positions row. */
+    private qupath.ext.qpsc.service.microscope.MicroscopeSocketClient.BackgroundPositions selectedPositions() {
+        int n = positionsCombo == null || positionsCombo.getValue() == null ? 1 : positionsCombo.getValue();
+        if (n <= 1) {
+            return qupath.ext.qpsc.service.microscope.MicroscopeSocketClient.BackgroundPositions.ONE;
+        }
+        Double spacing = parsedSpacing();
+        return new qupath.ext.qpsc.service.microscope.MicroscopeSocketClient.BackgroundPositions(
+                n, spacing == null ? 0 : spacing);
     }
 
     /**
@@ -1728,6 +1873,18 @@ public class BackgroundCollectionController {
             if (modality == null || objective == null || outputPath.isEmpty()) {
                 return null;
             }
+            Double spacing = parsedSpacing();
+            if (positionsCombo != null
+                    && positionsCombo.getValue() != null
+                    && positionsCombo.getValue() > 1
+                    && spacing != null
+                    && spacing <= 0) {
+                UserErrors.show(
+                        logger,
+                        "Background Collection - Error",
+                        "Spacing must be a positive number of micrometers, or blank for one field of view.");
+                return null;
+            }
             String backgroundProfile = backgroundProfileSelector.selectedId();
             if (backgroundProfile == null) {
                 UserErrors.show(
@@ -1898,7 +2055,8 @@ public class BackgroundCollectionController {
                     effectiveTarget,
                     effectiveProfileKey,
                     exposureMode,
-                    backgroundProfile);
+                    backgroundProfile,
+                    selectedPositions());
 
         } catch (Exception e) {
             logger.error("Error creating result", e);

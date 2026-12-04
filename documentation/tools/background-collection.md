@@ -44,6 +44,8 @@ Sets collected before the calibration are stale in every background profile, and
 | Background profile | ComboBox + Manage... | The active profile | **Required.** The [background profile](background-profiles.md) this set is for: the slide carrier or insert, slide source, orientation and mounting medium on the stage now. The combo is the QuPath-wide active profile, so choosing here changes it for the acquisition dialogs too. **Manage...** creates one. Without a profile, Start refuses. |
 | Use Per-Channel WB | CheckBox | OFF | Use per-channel white balance calibration (JAI cameras) |
 | White Balance Mode | ComboBox | From profile | The WB regime backgrounds will be collected for (Off / Camera AWB / Simple / Per-angle PPM). Drives which set of `background_*.tif` files is written so the right backgrounds are picked up at acquisition time. |
+| Positions | ComboBox | 1, remembered per modality | **1 - this spot only**, **5 - this spot and its 4 neighbors**, or **9 - a 3 x 3 grid around this spot**. With 5 or 9, see [Several positions (dirty slides)](#several-positions-dirty-slides). |
+| Spacing | Text (um) | Blank = one field of view, remembered per modality | Distance between neighboring positions. Start refuses a value that is not a positive number. |
 
 ### Background Status Per WB Mode
 
@@ -143,6 +145,15 @@ For each in-use channel in the selected profile:
 3. Exposure may be adjusted if adaptive exposure is enabled
 4. The final background image is saved as `<channelId>.tif` in a profile-keyed folder
 5. The process repeats for all in-use channels (channels with 0 intensity are skipped)
+
+### Several positions (dirty slides)
+
+A background taken at one spot carries any dust, fiber or bubble in that field into every tile it corrects. With **Positions** set to 5 or 9, the background is collected at that many positions around the current one and each pixel keeps the median across them: debris on the slide sits somewhere else in each image and drops out, while dust on the optics or the camera is in every image (and in every tile), so it stays in the background where it belongs.
+
+- The glass within one spacing of the current spot in X and Y (and diagonally, for 9) must be clear of tissue and the label. A position whose images disagree with the rest is dropped and named in the completion notification, for example *Combined from 4 of 5 positions; dropped (disagreed with the rest) at stage 1500, 2000 um*, unless fewer than 3 positions would remain.
+- Positions outside the stage limits in the microscope configuration are skipped.
+- The current spot is collected last and the stage ends there; the exposures recorded are that spot's. It takes about 5 or 9 times as long as one position.
+- `background_positions.json` beside the images records the positions used and dropped and the spacing. A later single-position collection into the same folder removes it.
 
 ## Output
 

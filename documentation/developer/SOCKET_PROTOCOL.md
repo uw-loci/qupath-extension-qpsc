@@ -248,9 +248,13 @@ flag-based string ending in `ENDOFSTR`:
 --target-intensity 51200
 --profile Brightfield_10x
 --channels DAPI,FITC,TRITC
+--positions 5
+--spacing-um 0.0
 --wb-folder /path/to/backgrounds/profiles/carrier4/LOCI_DETECTOR_JAI_001/ppm/20x/per_angle
 ENDOFSTR
 ```
+
+`--positions` and `--spacing-um` (both optional; QPSC sends them only for more than one position) collect a consensus background: the server runs the normal collection at each of `n` positions about the current one (5 = the spot and its four neighbors, 9 = a 3 x 3 grid), `spacing-um` apart (0 = one field of view, the larger side of the camera's FOV), with the current spot last so the stage ends there and its exposures are the ones reported. Each background image is then the per-pixel median across the positions, after scaling each to that spot's exposure; a position whose images disagree with the rest (tissue, the label) is dropped unless fewer than 3 would remain, and positions outside the stage XY limits are skipped. The server writes `background_positions.json` beside the images (positions used and dropped, spacing, each position's deviation) and removes it on a single-position collection. The SUCCESS reply's third field adds `positions=<used>/<requested>` and, when any were dropped, `dropped=<x>:<y>+...`; QPSC shows them in the completion notification. Implementation: `acquisition/consensus_background.py` (server) and `correction/consensus.py` (microscope_imageprocessing).
 
 `--wb-folder` (see ACQUIRE above) is sent last: the server reads each BGACQUIRE value up to the next flag it knows, and lists this one last.
 
