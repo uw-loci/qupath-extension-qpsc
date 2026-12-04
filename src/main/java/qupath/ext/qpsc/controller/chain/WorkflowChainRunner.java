@@ -35,7 +35,8 @@ import qupath.ext.qpsc.utilities.MinorFunctions;
  *
  * <p>Each completed step is stitched and added to the open project in the background, one at a
  * time in step order, while the next step acquires (as Re-stitch would with its default
- * settings). The chain reports finished once every stitch has ended.
+ * settings). After a successful stitch the step's tiles are deleted, zipped or kept as the tile
+ * handling preference says. The chain reports finished once every stitch has ended.
  */
 public final class WorkflowChainRunner {
 
@@ -165,8 +166,9 @@ public final class WorkflowChainRunner {
                 listener.stepFinished(i, true, "Completed");
                 completed++;
                 int index = i;
+                String scanTypeDir = folder[0];
                 java.io.File regionDir =
-                        Path.of(folder[0], steps.get(i).region()).toFile();
+                        Path.of(scanTypeDir, steps.get(i).region()).toFile();
                 stitches.add(stitcher.submit(() -> {
                     listener.stitchStarted(index);
                     String error;
@@ -175,6 +177,12 @@ public final class WorkflowChainRunner {
                     } catch (RuntimeException e) {
                         logger.error("Workflow step {}: stitching failed", index + 1, e);
                         error = e.getMessage();
+                    }
+                    // The tiles go as the operator's tile handling setting says (delete, zip or
+                    // keep), as after a normal acquisition; a step that did not stitch keeps them
+                    // for Re-stitch.
+                    if (error == null) {
+                        qupath.ext.qpsc.controller.workflow.TileCleanupHelper.performCleanup(scanTypeDir);
                     }
                     listener.stitchFinished(index, error);
                     return error;
@@ -241,8 +249,19 @@ public final class WorkflowChainRunner {
             }
             MicroscopeSocketClient client = mc.getSocketClient();
             client.startAcquisition(command);
+            String tileDir = Path.of(folder, step.region()).toString();
+            int[] lastShown = {0};
             AcquisitionState end = client.monitorAcquisition(
-                    progress -> listener.stepProgress(index, progress.current, progress.total),
+                    progress -> {
+                        listener.stepProgress(index, progress.current, progress.total);
+                        // The newest tile in the Live Viewer when its Show Tiles box is ticked,
+                        // as a normal acquisition does.
+                        if (qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow.isShowTilesEnabled()
+                                && progress.current > lastShown[0]) {
+                            lastShown[0] = progress.current;
+                            qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow.scanAndShowLatestTile(tileDir);
+                        }
+                    },
                     retries -> ManualFocusHandler.handle(
                             client, retries, null, null, WorkflowDialogs::showManualFocusDialog),
                     error -> answerOnFxThread(
