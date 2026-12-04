@@ -34,8 +34,8 @@ import qupath.ext.qpsc.utilities.MinorFunctions;
  * step are left alone. The saved command is sent with only its {@code --scan-type} changed.
  *
  * <p>Each completed step is stitched and added to the open project in the background, one at a
- * time in step order, while the next step acquires (as Re-stitch would with its default
- * settings). After a successful stitch the step's tiles are deleted, zipped or kept as the tile
+ * time in step order, while the next step acquires, by the acquisition's own stitching
+ * ({@link ChainStitcher}). After a successful stitch the step's tiles are deleted, zipped or kept as the tile
  * handling preference says. The chain reports finished once every stitch has ended.
  */
 public final class WorkflowChainRunner {
@@ -167,13 +167,13 @@ public final class WorkflowChainRunner {
                 completed++;
                 int index = i;
                 String scanTypeDir = folder[0];
-                java.io.File regionDir =
-                        Path.of(scanTypeDir, steps.get(i).region()).toFile();
+                WorkflowStep step = steps.get(i);
+                String scanType = Path.of(scanTypeDir).getFileName().toString();
                 stitches.add(stitcher.submit(() -> {
                     listener.stitchStarted(index);
                     String error;
                     try {
-                        error = qupath.ext.qpsc.controller.StitchingRecoveryWorkflow.stitchWithoutDialog(regionDir);
+                        error = ChainStitcher.stitch(step, scanType);
                     } catch (RuntimeException e) {
                         logger.error("Workflow step {}: stitching failed", index + 1, e);
                         error = e.getMessage();

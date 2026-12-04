@@ -98,59 +98,6 @@ public class StitchingRecoveryWorkflow {
         Platform.runLater(() -> showRecoveryDialog(gui, project, tileFolder, done));
     }
 
-    /**
-     * Stitches a tile folder and adds the result to the open project with no dialog, using what
-     * the Re-stitch dialog would open with: the folder's recorded pixel size, the stitching format
-     * and compression preferences, every tile folder, and the parallel preference. Runs on the
-     * calling thread, which must not be the FX thread.
-     *
-     * @param tileFolder the region folder holding TileConfiguration.txt (or its angle folders)
-     * @return null when every image stitched and was imported, otherwise why not
-     */
-    public static String stitchWithoutDialog(File tileFolder) {
-        QuPathGUI gui = QuPathGUI.getInstance();
-        Project<BufferedImage> project = gui != null ? gui.getProject() : null;
-        if (project == null) {
-            return "no QuPath project is open";
-        }
-        PixelSizeResolution pixel = resolveRecoveryPixelSize(tileFolder);
-        if (pixel == null) {
-            return "no pixel size is recorded for " + tileFolder;
-        }
-        StitchingConfig.OutputFormat format;
-        try {
-            format = StitchingFormatPreference.get();
-        } catch (Exception e) {
-            format = StitchingConfig.OutputFormat.OME_TIFF;
-        }
-        OMEPyramidWriter.CompressionType compression;
-        try {
-            compression = QPPreferenceDialog.getCompressionTypeProperty();
-        } catch (Exception e) {
-            compression = OMEPyramidWriter.CompressionType.LZW;
-        }
-        if (!StitchingFormatPreference.compressionTypesFor(format).contains(compression)) {
-            compression = OMEPyramidWriter.CompressionType.LZW;
-        }
-        logger.info(
-                "Stitching {} without a dialog: pixel size {} um {}, {}, {}",
-                tileFolder,
-                pixel.micronsPerPixel(),
-                pixel.source(),
-                format,
-                compression);
-        boolean ok = executeRecoveryStitching(
-                tileFolder.getAbsolutePath(),
-                pixel.micronsPerPixel(),
-                compression.name(),
-                "",
-                format,
-                PersistentPreferences.getRestitchParallelAngles(),
-                gui,
-                project);
-        return ok ? null : "stitching or import failed (see the log)";
-    }
-
     private static void showRecoveryDialog(
             QuPathGUI gui,
             Project<BufferedImage> project,
