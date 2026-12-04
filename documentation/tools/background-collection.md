@@ -45,7 +45,7 @@ Sets collected before the calibration are stale in every background profile, and
 | Use Per-Channel WB | CheckBox | OFF | Use per-channel white balance calibration (JAI cameras) |
 | White Balance Mode | ComboBox | From profile | The WB regime backgrounds will be collected for (Off / Camera AWB / Simple / Per-angle PPM). Drives which set of `background_*.tif` files is written so the right backgrounds are picked up at acquisition time. |
 | Positions | ComboBox | 1, remembered per modality | **1 - this spot only**, **5 - this spot and its 4 neighbors**, or **9 - a 3 x 3 grid around this spot**. With 5 or 9, see [Several positions (dirty slides)](#several-positions-dirty-slides). |
-| Spacing | Text (um) | Blank = one field of view, remembered per modality | Distance between neighboring positions. Start refuses a value that is not a positive number. |
+| Spacing | Text (um) | Blank = one field of view, remembered per modality | Distance between neighboring positions. With 5 or 9 positions, Start refuses a value that is not a positive number. |
 
 ### Background Status Per WB Mode
 
