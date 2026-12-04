@@ -204,6 +204,41 @@ public class AffineTransformManager {
             this(name, microscope, mountingMethod, transform, notes, greenBoxParams, zScale, zOffset, null, null, null);
         }
 
+        /**
+         * This preset moved by {@code (dx, dy)} um in stage: the same macro pixel now maps
+         * {@code (dx, dy)} further along, as after the stage's zero moved. The transform gets the
+         * translation in front of it and the stage anchor moves with it, so the Stage Map overlay
+         * moves by exactly that much; scale, rotation, flips and the rest are kept.
+         *
+         * @param note appended to the notes, saying why
+         * @return a new preset with the same name
+         */
+        public TransformPreset shiftedBy(double dx, double dy, String note) {
+            AffineTransform moved = AffineTransform.getTranslateInstance(dx, dy);
+            moved.concatenate(transform);
+            TransformPreset copy = new TransformPreset(
+                    name,
+                    microscope,
+                    mountingMethod,
+                    moved,
+                    notes == null || notes.isBlank() ? note : notes + "\n" + note,
+                    greenBoxParams,
+                    getZScale(),
+                    getZOffset(),
+                    flipMacroX,
+                    flipMacroY,
+                    sourceScanner,
+                    greenBoxDisplayCenterX,
+                    greenBoxDisplayCenterY,
+                    stageAnchorX == null ? null : stageAnchorX + dx,
+                    stageAnchorY == null ? null : stageAnchorY + dy,
+                    macroDisplayWidth,
+                    macroDisplayHeight,
+                    macroPixelSizeUm);
+            copy.detector = detector;
+            return copy;
+        }
+
         // Getters
         public String getName() {
             return name;
@@ -445,6 +480,36 @@ public class AffineTransformManager {
         persistTransforms();
         logger.info("Saved transform preset: {}", preset.getName());
     }
+    /**
+     * Moves a saved preset by {@code (dx, dy)} um ({@link TransformPreset#shiftedBy}) and saves
+     * it under the same name. The transforms file is first copied to
+     * {@code saved_transforms.json.before-shift-<time>}, so the previous preset can be put back.
+     *
+     * @return the moved preset
+     * @throws IOException when the backup cannot be written (nothing is changed then)
+     * @throws IllegalArgumentException when no preset has that name
+     */
+    public TransformPreset shiftPreset(String presetName, double dx, double dy, String note) throws IOException {
+        TransformPreset old = transforms.get(presetName);
+        if (old == null) {
+            throw new IllegalArgumentException("No saved alignment preset named " + presetName);
+        }
+        if (Files.exists(transformsPath)) {
+            String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new Date());
+            Files.copy(transformsPath, transformsPath.resolveSibling(TRANSFORMS_FILE + ".before-shift-" + stamp));
+        }
+        TransformPreset moved = old.shiftedBy(dx, dy, note);
+        transforms.put(presetName, moved);
+        persistTransforms();
+        logger.info(
+                "Moved alignment preset '{}' by ({}, {}) um: {}",
+                presetName,
+                String.format(java.util.Locale.ROOT, "%.1f", dx),
+                String.format(java.util.Locale.ROOT, "%.1f", dy),
+                note);
+        return moved;
+    }
+
     /**
      * Writes all transforms to the JSON file.
      * This is called automatically when presets are added or removed.
@@ -1320,6 +1385,56 @@ public class AffineTransformManager {
                 sampleName,
                 old instanceof Number n ? String.format(java.util.Locale.ROOT, "%.2f", n.doubleValue()) : "(none)",
                 String.format(java.util.Locale.ROOT, "%.2f", focusZUm));
+        return true;
+    }
+
+    /**
+     * Moves one slide's saved alignment by {@code (dx, dy)} um in stage, as after the stage's
+     * zero moved: the transform, the slide center and the recorded focus points move; a fitted
+     * focus surface is removed, so it is fitted again from the moved points.
+     *
+     * @return true when the record was found and written
+     */
+    public static boolean shiftSlideAlignment(Project<BufferedImage> project, String sampleName, double dx, double dy) {
+        File file = resolveAlignmentFile(project, sampleName);
+        Map<String, Object> data = readAlignmentJson(file);
+        if (data == null || !(data.get("transform") instanceof List<?> t) || t.size() != 6) {
+            logger.warn("No alignment record with a transform for '{}' to move", sampleName);
+            return false;
+        }
+        List<Object> moved = new ArrayList<>(t);
+        moved.set(4, ((Number) t.get(4)).doubleValue() + dx);
+        moved.set(5, ((Number) t.get(5)).doubleValue() + dy);
+        data.put("transform", moved);
+        double[] centre = parsePoint(data.get(SLIDE_CENTRE_STAGE_KEY));
+        if (centre != null) {
+            data.put(SLIDE_CENTRE_STAGE_KEY, List.of(centre[0] + dx, centre[1] + dy));
+        }
+        if (data.get("focusPoints") instanceof Map<?, ?> record && record.get("points") instanceof List<?> pts) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            record.forEach((k, v) -> copy.put(String.valueOf(k), v));
+            List<List<Double>> shifted = new ArrayList<>();
+            for (Object o : pts) {
+                if (o instanceof List<?> p && p.size() >= 3) {
+                    shifted.add(List.of(
+                            ((Number) p.get(0)).doubleValue() + dx,
+                            ((Number) p.get(1)).doubleValue() + dy,
+                            ((Number) p.get(2)).doubleValue()));
+                }
+            }
+            copy.put("points", shifted);
+            data.put("focusPoints", copy);
+        }
+        boolean droppedSurface = data.remove("focusSurface") != null;
+        if (!writeAlignmentJson(file, sampleName, data)) {
+            return false;
+        }
+        logger.info(
+                "Moved the alignment of '{}' by ({}, {}) um{}",
+                sampleName,
+                String.format(java.util.Locale.ROOT, "%.1f", dx),
+                String.format(java.util.Locale.ROOT, "%.1f", dy),
+                droppedSurface ? "; its focus surface will be fitted again" : "");
         return true;
     }
 

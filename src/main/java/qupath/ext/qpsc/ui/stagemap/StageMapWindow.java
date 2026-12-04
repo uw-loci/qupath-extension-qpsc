@@ -796,6 +796,14 @@ public class StageMapWindow {
                 + "Use this after editing the config file."));
         reloadButton.setOnAction(e -> reloadConfiguration());
 
+        Button correctAlignmentButton = new Button("Correct Alignment...");
+        correctAlignmentButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
+        correctAlignmentButton.setTooltip(new Tooltip("Correct the scanner alignment for the selected Source from one"
+                + " click:\ncenter the stage on a spot you can find on the slide overview, then\nShift+click it"
+                + " there. Fixes every slide from that scanner after the\nstage's zero moved (power cycle,"
+                + " re-home)."));
+        correctAlignmentButton.setOnAction(e -> openAlignmentCorrection());
+
         // Reset View button - undo zoom/pan back to the fit-to-insert view.
         // Same action as right-click on the canvas, surfaced as a button for discoverability.
         Button resetViewButton = new Button("Reset View");
@@ -969,10 +977,66 @@ public class StageMapWindow {
                         macroOverlayCheckbox,
                         configButton,
                         calibrateButton,
+                        correctAlignmentButton,
                         reloadButton,
                         resetViewButton,
                         helpButton);
         return topBar;
+    }
+
+    /**
+     * Opens {@link StageMapAlignmentCorrection} for the preset the map draws the macro with, after
+     * checking that a click can mean something: a preset, a drawn macro, the slide in placement A
+     * (as scanned, which is what the preset describes) and a connected microscope.
+     */
+    private void openAlignmentCorrection() {
+        String title = "Correct Scanner Alignment - Error";
+        if (activePreset == null) {
+            UserErrors.show(
+                    logger,
+                    title,
+                    "There is no scanner alignment for the selected Source on this microscope. Choose the"
+                            + " Source the slide was scanned on, or align the scanner with Microscope Alignment.");
+            return;
+        }
+        if (currentMacroImage == null || macroOverlayCheckbox == null || !macroOverlayCheckbox.isSelected()) {
+            UserErrors.show(
+                    logger,
+                    title,
+                    "Show the slide overview first: open the slide's image in QuPath and tick Overlay Macro.");
+            return;
+        }
+        if (LightPathModel.INSERT_B.equals(svSlideInsertion)) {
+            UserErrors.show(
+                    logger,
+                    title,
+                    "This slide is in placement B, turned 180 degrees from how it was scanned. The scanner"
+                            + " alignment describes placement A: put the slide in as scanned, or align this slide"
+                            + " with Acquire from Existing Image.");
+            return;
+        }
+        MicroscopeController mc = MicroscopeController.getInstance();
+        if (mc == null || !mc.isConnected()) {
+            UserErrors.show(logger, title, "Connect to the microscope first: the correction reads the stage position.");
+            return;
+        }
+        String configDir = StageMapAlignmentCorrection.configDir(QPPreferenceDialog.getMicroscopeConfigFileProperty());
+        QuPathGUI gui = QuPathGUI.getInstance();
+        @SuppressWarnings("unchecked")
+        Project<BufferedImage> project = gui != null ? (Project<BufferedImage>) gui.getProject() : null;
+        String sample = currentMacroSampleName;
+        boolean slideAlignment =
+                project != null && sample != null && AffineTransformManager.loadSlideAlignment(project, sample) != null;
+        MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstanceIfAvailable();
+        String pair = activePreset.getSourceScanner() + " -> " + (mgr != null ? mgr.getMicroscopeName() : "?");
+        StageMapAlignmentCorrection.show(new StageMapAlignmentCorrection.Context(
+                activePreset.getName(),
+                pair,
+                configDir,
+                project,
+                sample,
+                slideAlignment,
+                this::checkMacroOverlayAvailability));
     }
 
     /**
@@ -1002,7 +1066,8 @@ public class StageMapWindow {
                 "The slide image is %.1f mm off the slide outline in %s. The outline comes from the stage "
                         + "limits; the image from %s. If the stage was powered off or re-homed since then, "
                         + "its coordinates have moved and acquisitions from that alignment will miss: "
-                        + "realign the slide, or set the stage's zero back.",
+                        + "use Correct Alignment..., realign the slide, or set the stage's zero back. If the"
+                        + " outline itself is wrong, check the stage limits in the microscope configuration.",
                 gap / 1000.0, axis, source);
         slideFrameWarningLabel.setText(text);
         slideFrameWarningLabel.setVisible(true);
