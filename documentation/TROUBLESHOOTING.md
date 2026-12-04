@@ -302,7 +302,9 @@ relying on the Live view or moving the stage. *The microscope server has not ans
 means a request has waited that long: during a long stage move or autofocus that can be normal,
 and the window says *The microscope server answers again* when it does. If it does not, the Live
 view and stage positions are out of date; restart the server. The window is not modal: **Close**
-hides it, **Clear** empties it.
+hides it, **Clear** empties it. Each distinct error is listed once (repeats are counted in the QuPath log)
+and the window comes forward at most once every 2 minutes, so a part that keeps failing (Micro-Manager
+closed while the server runs, the stage switched off) does not keep pushing it in front of you.
 
 #### Q: How do I start the Python server?
 

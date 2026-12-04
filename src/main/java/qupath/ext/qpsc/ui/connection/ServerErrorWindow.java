@@ -31,6 +31,39 @@ public final class ServerErrorWindow implements ServerStatusMonitor.Listener {
 
     private Stage stage;
     private TextArea text;
+    private final RaisePolicy policy = new RaisePolicy();
+
+    /**
+     * Which errors are shown and when the window comes forward: each distinct error (logger and
+     * message) is listed once, and the window is brought to the front at most once per
+     * {@link #RAISE_INTERVAL_MS}, so a failing poll (Micro-Manager closed, the stage off) cannot
+     * keep pushing it in front of the operator. Every error is in the QuPath log regardless.
+     * Pure; tested.
+     */
+    static final class RaisePolicy {
+        static final long RAISE_INTERVAL_MS = 120_000;
+        private final java.util.Set<String> seen = new java.util.HashSet<>();
+        private long lastRaised = Long.MIN_VALUE / 2;
+
+        /** True the first time an error is seen since the last {@link #clear}. */
+        synchronized boolean isNew(String logger, String message) {
+            return seen.add(logger + "|" + message);
+        }
+
+        /** True when the window may come forward now, and records that it did. */
+        synchronized boolean mayRaise(long nowMs) {
+            if (nowMs - lastRaised < RAISE_INTERVAL_MS) {
+                return false;
+            }
+            lastRaised = nowMs;
+            return true;
+        }
+
+        synchronized void clear() {
+            seen.clear();
+            lastRaised = Long.MIN_VALUE / 2;
+        }
+    }
 
     private ServerErrorWindow() {}
 
@@ -49,13 +82,14 @@ public final class ServerErrorWindow implements ServerStatusMonitor.Listener {
     public void serverErrors(List<ServerStatusMonitor.ServerError> errors) {
         StringBuilder sb = new StringBuilder();
         for (ServerStatusMonitor.ServerError e : errors) {
-            sb.append(time(e.timeEpochS()))
-                    .append("  ")
-                    .append(e.message())
-                    .append(e.repeats() > 1 ? "  (" + e.repeats() + " times)" : "")
-                    .append('\n');
+            if (!policy.isNew(e.logger(), e.message())) {
+                continue; // already listed; repeats are counted in the QuPath log
+            }
+            sb.append(time(e.timeEpochS())).append("  ").append(e.message()).append('\n');
         }
-        append(sb.toString());
+        if (sb.length() > 0) {
+            append(sb.toString());
+        }
     }
 
     @Override
@@ -75,13 +109,16 @@ public final class ServerErrorWindow implements ServerStatusMonitor.Listener {
     }
 
     private void append(String line) {
+        boolean raise = policy.mayRaise(System.currentTimeMillis());
         Platform.runLater(() -> {
             if (stage == null) {
                 build();
             }
             text.appendText(line);
-            stage.show();
-            stage.toFront();
+            if (raise) {
+                stage.show();
+                stage.toFront();
+            }
         });
     }
 
@@ -105,7 +142,10 @@ public final class ServerErrorWindow implements ServerStatusMonitor.Listener {
         text.setPrefRowCount(10);
         VBox.setVgrow(text, Priority.ALWAYS);
         Button clear = new Button("Clear");
-        clear.setOnAction(e -> text.clear());
+        clear.setOnAction(e -> {
+            text.clear();
+            policy.clear();
+        });
         Button close = new Button("Close");
         close.setOnAction(e -> stage.hide());
         HBox buttons = new HBox(8, clear, close);

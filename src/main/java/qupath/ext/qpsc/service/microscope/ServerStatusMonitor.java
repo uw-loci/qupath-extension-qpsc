@@ -135,11 +135,12 @@ public final class ServerStatusMonitor {
             List<ServerError> fresh = tracker.newErrors(report.get());
             if (!fresh.isEmpty()) {
                 for (ServerError e : fresh) {
-                    logger.error(
-                            "Microscope server error{}: {} [{}]",
-                            e.repeats() > 1 ? " (x" + e.repeats() + ")" : "",
-                            e.message(),
-                            e.logger());
+                    if (e.repeats() > 1) {
+                        // Already logged at ERROR when it first came; a failing poll repeats it.
+                        logger.debug("Microscope server error (x{}): {} [{}]", e.repeats(), e.message(), e.logger());
+                    } else {
+                        logger.error("Microscope server error: {} [{}]", e.message(), e.logger());
+                    }
                 }
                 listeners.forEach(l -> l.serverErrors(fresh));
             }
