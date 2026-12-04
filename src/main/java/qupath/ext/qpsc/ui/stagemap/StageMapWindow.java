@@ -798,6 +798,13 @@ public class StageMapWindow {
                 + "Use this after editing the config file."));
         reloadButton.setOnAction(e -> reloadConfiguration());
 
+        Button stageLimitsButton = new Button("Stage Limits...");
+        stageLimitsButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
+        stageLimitsButton.setTooltip(new Tooltip("Set the stage's XY travel limits from stage positions.\n"
+                + "They apply to every insert, and the microscope server refuses moves outside them.\n"
+                + "Update them after the stage controller re-zeros (power cycle, re-home)."));
+        stageLimitsButton.setOnAction(e -> openStageLimits());
+
         Button correctAlignmentButton = new Button("Correct Alignment...");
         correctAlignmentButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
         correctAlignmentButton.setTooltip(new Tooltip("Correct the scanner alignment for the selected Source from one"
@@ -979,11 +986,26 @@ public class StageMapWindow {
                         macroOverlayCheckbox,
                         configButton,
                         calibrateButton,
+                        stageLimitsButton,
                         correctAlignmentButton,
                         reloadButton,
                         resetViewButton,
                         helpButton);
         return topBar;
+    }
+
+    /** Opens the stage limits window, whichever insert is selected. */
+    private void openStageLimits() {
+        String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
+        if (configPath == null || configPath.isEmpty()) {
+            showWarning("No Config File", "No microscope configuration file is set.");
+            return;
+        }
+        StageInsert selected = insertComboBox.getValue();
+        if (selected == null) {
+            selected = StageInsertRegistry.getDefaultInsert();
+        }
+        openSingleSlideCalibration(selected, configPath, MicroscopeConfigManager.getInstance(configPath));
     }
 
     /**

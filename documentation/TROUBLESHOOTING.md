@@ -429,6 +429,10 @@ The line goes away by itself once the part answers again. The server reports onl
 
 ### Coordinate System & Alignment
 
+#### Q: The Stage Map refuses a double-click inside a dish or slide with "Stage Limits Exceeded"
+
+**A:** The target is outside the stage's XY travel limits (`stage.limits` in the microscope configuration), which apply to every insert; the message names the limit, for example *Y 26239.5 is above the Y high limit 25826.0*. The map draws an insert from its own calibration, so a dish can sit partly beyond limits that were measured earlier. When the stage can physically go there (with the controller's joystick, say), the limits are out of date: a controller that re-zeros at power-off (the Prior stage on the PPM does) moves every absolute position measured before. Open **Stage Map > Stage Limits...**, drive the stage to each end of travel that is safe for the objective (past the saved limit only with the controller's joystick or Micro-Manager, since QPSC does not drive past it), press **Use current X/Y** for that limit, and **Save to config**; commit the configuration afterwards.
+
 #### Q: My acquired images don't line up with the QuPath annotations
 
 **A:** This is a coordinate alignment issue. Check:

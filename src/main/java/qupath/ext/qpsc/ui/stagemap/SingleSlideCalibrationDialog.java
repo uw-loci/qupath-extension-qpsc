@@ -37,8 +37,9 @@ import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UserErrors;
 
 /**
- * Calibrates the single-slide stage insert, whose outline is the stage's travel limits
- * ({@code stage.limits.x_um/y_um}) with the slide drawn in the middle. A sketch shows the stage as
+ * Sets the stage's XY travel limits ({@code stage.limits.x_um/y_um}), which apply to every insert
+ * and which the microscope server enforces too; the single-slide insert is drawn from them, with
+ * the slide in the middle. A sketch shows the stage as
  * seen from the front of the microscope, which edge is which limit, and which way round the slide
  * goes in (placement A, as scanned). Each limit is taken from the stage position with a button,
  * or typed where the stage cannot be driven there safely (the objective could touch the holder at
@@ -135,7 +136,7 @@ public final class SingleSlideCalibrationDialog {
         Stage stage = new Stage();
         QpscWindows.track(stage);
         open = stage;
-        stage.setTitle("Calibrate Single Slide");
+        stage.setTitle("Stage Travel Limits");
         stage.initModality(Modality.NONE);
         if (owner != null) {
             stage.initOwner(owner);
@@ -169,8 +170,9 @@ public final class SingleSlideCalibrationDialog {
         addRow(grid, 3, "Y low", ctx.current().yLow(), yLow, false, position);
         addRow(grid, 4, "Y high", ctx.current().yHigh(), yHigh, false, position);
 
-        Label how = new Label("Drive the stage with the Live Viewer or the Stage Map to each end of travel you can"
-                + " reach safely, then press its Use current button. Where the objective could touch the"
+        Label how = new Label("Drive the stage to each end of travel you can reach safely, then press its Use"
+                + " current button. QPSC does not drive past the saved limits, so to move a limit outward use"
+                + " the stage controller's joystick or Micro-Manager. Where the objective could touch the"
                 + " stage, the holder or the slide clips, do not drive there: keep the saved value or type"
                 + " one. The values are Micro-Manager's, the numbers QPSC shows; some stage controllers'"
                 + " own displays show X or Y with the opposite sign, so do not copy them from there.");
@@ -236,7 +238,7 @@ public final class SingleSlideCalibrationDialog {
                     String.join("\n\n", c.warnings()) + "\n\nSave these limits anyway?",
                     ButtonType.CANCEL,
                     ButtonType.OK);
-            confirm.setTitle("Calibrate Single Slide - Check");
+            confirm.setTitle("Stage Travel Limits - Check");
             confirm.setHeaderText(null);
             confirm.initOwner(stage);
             Optional<ButtonType> answer = confirm.showAndWait();
@@ -253,7 +255,7 @@ public final class SingleSlideCalibrationDialog {
             write(ctx.configPath(), "y_um", "high", nw.yHigh());
         } catch (Exception ex) {
             UserErrors.show(
-                    logger, "Calibrate Single Slide - Error", "The stage limits were not saved: " + ex.getMessage());
+                    logger, "Stage Travel Limits - Error", "The stage limits were not saved: " + ex.getMessage());
             return;
         }
         logger.info(
@@ -340,8 +342,10 @@ public final class SingleSlideCalibrationDialog {
                 ctx.placementACaption() == null || ctx.placementACaption().isBlank()
                         ? "Placement A (as scanned)"
                         : ctx.placementACaption();
-        return "The stage as seen from the front of the microscope (Stage View). Put the slide in as it was"
-                + " scanned: " + placement + ". Left and right edges: X "
+        return "The stage's travel limits, used for every insert and by the microscope server: no move outside"
+                + " them is made. Seen from the front of the microscope (Stage View), with a slide in the middle"
+                + " as the single-slide insert draws it; put a slide in as it was scanned: " + placement
+                + ". Left and right edges: X "
                 + (ctx.xInverted() ? "high, low" : "low, high")
                 + "; top and bottom: Y " + (ctx.yInverted() ? "high, low" : "low, high") + ".";
     }

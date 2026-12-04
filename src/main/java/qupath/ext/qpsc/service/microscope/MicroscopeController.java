@@ -510,8 +510,20 @@ public class MicroscopeController implements StagePositionProvider {
         MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstance(configPath);
 
         if (!mgr.isWithinStageBounds(x, y)) {
+            String which = mgr.describeStageBoundsViolation(x, y);
             UIFunctions.notifyUserOfError(
-                    String.format("Target position (%.2f, %.2f) is outside stage limits", x, y),
+                    String.format(
+                                    java.util.Locale.ROOT,
+                                    "Target position (%.1f, %.1f) is outside the stage's travel limits",
+                                    x,
+                                    y)
+                            + (which != null ? ": " + which : "")
+                            + ".\n\nThese limits (stage.limits in "
+                            + new java.io.File(configPath).getName()
+                            + ") apply to every insert, and the microscope server refuses moves outside them"
+                            + " too. If the stage can reach this point, the limit is out of date: a controller"
+                            + " that re-zeros at power-off shifts every position measured before. Update them"
+                            + " with Stage Map > Stage Limits...",
                     "Stage Limits Exceeded");
             return;
         }

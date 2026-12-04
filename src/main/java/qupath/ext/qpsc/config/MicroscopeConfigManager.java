@@ -1964,6 +1964,43 @@ public class MicroscopeConfigManager {
     }
 
     /**
+     * Which travel limit a target XY breaks, in words, or null when it is inside (or the limits
+     * are not configured).
+     */
+    public String describeStageBoundsViolation(double x, double y) {
+        return stageBoundsViolation(
+                x,
+                y,
+                getDouble("stage", "limits", "x_um", "low"),
+                getDouble("stage", "limits", "x_um", "high"),
+                getDouble("stage", "limits", "y_um", "low"),
+                getDouble("stage", "limits", "y_um", "high"));
+    }
+
+    /** {@link #describeStageBoundsViolation} for given limits (pure; tested). */
+    static String stageBoundsViolation(double x, double y, Double xLow, Double xHigh, Double yLow, Double yHigh) {
+        if (xLow == null || xHigh == null || yLow == null || yHigh == null) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        double xMin = Math.min(xLow, xHigh);
+        double xMax = Math.max(xLow, xHigh);
+        double yMin = Math.min(yLow, yHigh);
+        double yMax = Math.max(yLow, yHigh);
+        if (x < xMin) {
+            parts.add(String.format(Locale.ROOT, "X %.1f is below the X low limit %.1f", x, xMin));
+        } else if (x > xMax) {
+            parts.add(String.format(Locale.ROOT, "X %.1f is above the X high limit %.1f", x, xMax));
+        }
+        if (y < yMin) {
+            parts.add(String.format(Locale.ROOT, "Y %.1f is below the Y low limit %.1f", y, yMin));
+        } else if (y > yMax) {
+            parts.add(String.format(Locale.ROOT, "Y %.1f is above the Y high limit %.1f", y, yMax));
+        }
+        return parts.isEmpty() ? null : String.join("; ", parts);
+    }
+
+    /**
      * Check if XYZ coordinates are within stage bounds.
      *
      * @param x X coordinate in microns
