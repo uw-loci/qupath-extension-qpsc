@@ -1976,7 +1976,7 @@ Closing the window without choosing keeps the tiles on disk; **Re-stitch Tiles**
 stitch the folder later. Regions that finished are never touched, and an unfinished region
 with no tile images (only its tile grid) is deleted as before.
 
-#### "Target position is outside stage limits" -- every Stage Map move rejected
+#### "Target position is outside the stage's travel limits" -- every Stage Map move rejected
 
 **Meaning:** The bounds check rejects *every* position, not just out-of-range ones.
 
