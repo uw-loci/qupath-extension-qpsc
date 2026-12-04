@@ -297,15 +297,15 @@ The scanner presets (`saved_transforms.json`) were migrated in `microscope_confi
 
 **A:** The microscope server logged an error, or stopped answering. QPSC asks the server for its
 status every 3 s and shows each distinct error the server logs in this window, with the time it
-happened; each one is also in the QuPath log as *Microscope server error: ...*. Check the microscope before
-relying on the Live view or moving the stage. *The microscope server has not answered for N s*
-means a request has waited that long: during a long stage move or autofocus that can be normal,
-and the window says *The microscope server answers again* when it does. If it does not, the Live
-view and stage positions are out of date; restart the server. The window is not modal: **Close**
-hides it, **Clear** empties it and lets the list start again. Each distinct error is listed once
-(its repeats are logged in the QuPath log at DEBUG level) and the window comes forward at most once every 2 minutes, so a part that
-keeps failing (Micro-Manager closed while the server runs, the stage switched off) does not keep
-pushing it in front of you.
+happened; each one is also in the QuPath log as *Microscope server error: ...*. Check the
+microscope before relying on the Live view or moving the stage. *The microscope server has not
+answered for N s* means a request has waited that long: during a long stage move or autofocus that
+can be normal, and the window says *The microscope server answers again* when it does. If it does
+not, the Live view and stage positions are out of date; restart the server. The window is not
+modal: **Close** hides it, **Clear** empties it and lets the list start again. Each distinct error
+is listed once (its repeats are logged in the QuPath log at DEBUG level), and the window comes
+forward at most once every 2 minutes, so a part that keeps failing (Micro-Manager closed while the
+server runs, the stage switched off) does not keep pushing it in front of you.
 
 #### Q: How do I start the Python server?
 
