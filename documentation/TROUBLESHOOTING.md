@@ -411,7 +411,7 @@ If you still see the symptom:
 
 #### Q: The Live Viewer shows a red line such as "Server connected; Stage not responding since 12:40"
 
-**A:** The server is answering, but one part of the microscope behind it is not. The Live Viewer asks the server every 5 seconds and names the part that is failing, with the time it started (local time of day, no date):
+**A:** The server is answering, but one part of the microscope behind it is not. The Live Viewer asks the server every 3 seconds and names the part that is failing, with the time it started (local time of day, no date):
 
 - **Micro-Manager not answering** -- calls to Micro-Manager timed out. Micro-Manager may be busy with a dialog, frozen, or closed. Bring it to the front, close any dialog, or restart it and reconnect.
 - **Stage not responding** -- the server's last three stage position reads failed (it reads the stage twice a second, so the line appears within a few seconds). The stage controller may be off, unplugged or hung. Check its power and cable, and whether Micro-Manager can move it.

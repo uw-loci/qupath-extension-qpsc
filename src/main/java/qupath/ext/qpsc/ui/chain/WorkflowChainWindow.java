@@ -117,14 +117,30 @@ public final class WorkflowChainWindow {
         savedWindow.setScene(new Scene(root, 640, 260));
     }
 
-    /** Where a file chooser opens: the last folder used here, the last saved step's, or the project's. */
+    /**
+     * Where a file chooser opens: the last folder used here, the last saved step's, the current
+     * project's workflows folder (created if needed), or the project's folder.
+     */
     private File startFolder() {
-        for (File f : new File[] {lastFolder, lastSavedFolder, projectFolder()}) {
+        for (File f : new File[] {lastFolder, lastSavedFolder, projectWorkflowsFolder(), projectFolder()}) {
             if (f != null && f.isDirectory()) {
                 return f;
             }
         }
         return null;
+    }
+
+    /**
+     * {@code <project folder>/workflows}, where saved steps and chains for this sample go, created
+     * if missing; null without a project or if it cannot be created.
+     */
+    private static File projectWorkflowsFolder() {
+        File project = projectFolder();
+        if (project == null) {
+            return null;
+        }
+        File folder = new File(project, WorkflowStep.WORKFLOWS_FOLDER);
+        return folder.isDirectory() || folder.mkdirs() ? folder : null;
     }
 
     private static File projectFolder() {
@@ -269,6 +285,7 @@ public final class WorkflowChainWindow {
         if (f == null) {
             return;
         }
+        lastFolder = f.getParentFile();
         try {
             List<WorkflowStep> steps = WorkflowStep.readPipeline(f.toPath());
             rows.clear();
@@ -287,8 +304,8 @@ public final class WorkflowChainWindow {
         chooser.setTitle("Save the workflow chain");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Workflow JSON", "*.json"));
         chooser.setInitialFileName("workflow_chain.json");
-        File projectDir = projectFolder();
-        chooser.setInitialDirectory(projectDir != null ? projectDir : startFolder());
+        File workflows = projectWorkflowsFolder();
+        chooser.setInitialDirectory(workflows != null ? workflows : startFolder());
         File f = chooser.showSaveDialog(stage);
         if (f == null) {
             return;
@@ -297,6 +314,7 @@ public final class WorkflowChainWindow {
             Path file = f.toPath();
             String name = file.getFileName().toString().replaceFirst("\\.json$", "");
             WorkflowStep.writePipeline(file, name, steps());
+            lastFolder = f.getParentFile();
             status.setText("Saved the chain to " + file + ".");
         } catch (IOException e) {
             UserErrors.show(logger, "Workflow Chain - Error", "Could not save " + f + ":\n" + e.getMessage());
