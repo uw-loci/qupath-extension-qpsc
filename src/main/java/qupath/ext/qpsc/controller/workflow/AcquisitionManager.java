@@ -1529,6 +1529,7 @@ public class AcquisitionManager {
                                 + " (see the log); nothing was acquired");
                     }
                     logger.info("Saved workflow step for {} without acquiring: {}", annotation.getName(), stepFile);
+                    qupath.ext.qpsc.ui.chain.WorkflowChainWindow.stepSaved(stepFile);
                     return true;
                 }
 

@@ -936,7 +936,7 @@ key_invariants:
   - "beginExternalAutofocus/endExternalAutofocus: partial lock for scans started OUTSIDE this window (multi-slide slot-jump AF via SlotJumpAutofocus, W-multislide). Disables stage-movement controls but leaves the Autofocus button live as a Cancel toggle (ABORTAF). Distinct from lockControls, which disables the Autofocus button too."
   - "All control updates MUST go through Platform.runLater (UI conventions)."
   - "isShowTilesEnabled + showAcquiredTile path renders live tiles during acquisition."
-  - "Hardware banner: polls HWSTAT (DS45, primary socket, 3 s timeout) every 5 s while connected and shows HardwareStatusText.describe() in a red label above the status bar; an empty reply (server older than HWSTAT) stops the polling for that window (5dbe9f53)."
+  - "Hardware banner: listens to ServerStatusMonitor (HWSTAT, DS45, auxiliary socket, normal read timeout, every 3 s while connected) and shows HardwareStatusText.describe() in a red label above the status bar, or 'has not answered for N s' while a request waits past 15 s. Server ERROR records from the same reply go to ServerErrorWindow."
 ```
 
 ### W20: ProbeStageAfWorkflow

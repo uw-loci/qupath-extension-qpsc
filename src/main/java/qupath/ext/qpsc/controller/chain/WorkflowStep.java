@@ -62,8 +62,8 @@ public record WorkflowStep(
         String backgroundFolder,
         String recordedAt) {
 
-    /** File name written beside the region's acquisition_command_*.txt. */
-    public static final String STEP_FILE_NAME = "workflow_step.json";
+    /** The folder, inside the sample's folder, that saved steps are written to. */
+    public static final String WORKFLOWS_FOLDER = "workflows";
 
     static final String FORMAT_VERSION = "1.1";
     static final String FORMAT_NAME = "qpsc_workflow_chain";
@@ -107,7 +107,7 @@ public record WorkflowStep(
         Path info = scanTypeDir.resolve(ACQUISITION_INFO_FILE);
         WorkflowStep step = new WorkflowStep(
                 workflow,
-                sample + " - " + region,
+                sample + " - " + scanType + " - " + region,
                 command,
                 projectsFolder,
                 sample,
@@ -122,20 +122,27 @@ public record WorkflowStep(
                 pixelSizeUm,
                 backgroundFolder,
                 OffsetDateTime.now().toString());
-        return step.writeBesideRegion();
+        return step.writeToWorkflowsFolder();
     }
 
     /**
-     * Writes this step as a one-node pipeline into the region folder.
+     * Writes this step as a one-node pipeline to
+     * {@code <projects folder>/<sample>/workflows/<scan type>_<region>.json}, so every step saved
+     * for a sample is in one folder under a name that says which acquisition and region it is.
      *
      * @return the file written
      */
-    public Path writeBesideRegion() throws IOException {
-        Path regionDir = Path.of(projectsFolder, sample, scanType, region);
-        Files.createDirectories(regionDir);
-        Path file = regionDir.resolve(STEP_FILE_NAME);
+    public Path writeToWorkflowsFolder() throws IOException {
+        Path folder = Path.of(projectsFolder, sample, WORKFLOWS_FOLDER);
+        Files.createDirectories(folder);
+        Path file = folder.resolve(fileName());
         writePipeline(file, name, List.of(this));
         return file;
+    }
+
+    /** {@code <scan type>_<region>.json}, with characters a file name cannot hold replaced. */
+    String fileName() {
+        return qupath.ext.qpsc.project.ImageNameGenerator.sanitizeForFilename(scanType + "_" + region) + ".json";
     }
 
     // ---------------------------------------------------------------- replay helpers

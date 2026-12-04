@@ -180,7 +180,7 @@ The dialog remains open after export, so you can still start the run or Cancel a
 
 ### Save as a Workflow Step
 
-**Align and Save Workflow...** goes through the same alignment, refinement and tiling as **Align and Acquire...**, then writes a `workflow_step.json` beside each region's acquisition command instead of acquiring. Run saved steps later from **Extensions -> QP Scope -> Acquisition controls -> Workflow Chain...**, which runs them in order with no dialogs. The button is not offered in a multi-slide set-up pass. Replayed steps are not stitched automatically; use Re-stitch on the new folder.
+**Align and Save Workflow...** goes through the same alignment, refinement and tiling as **Align and Acquire...**, then writes each region's set-up to `<projects folder>/<sample>/workflows/<scan type>_<region>.json` instead of acquiring, and lists the files in a **Workflow Steps Saved** window. Run saved steps later from **Extensions -> QP Scope -> Acquisition controls -> Workflow Chain...**, which runs them in order with no dialogs. The button is not offered in a multi-slide set-up pass. Replayed steps are not stitched automatically; use Re-stitch on the new folder.
 
 The same MDA export action is also available in the per-modality hardware configuration panels (in the modality TitledPane), but the footer button provides a more discoverable entry point.
 

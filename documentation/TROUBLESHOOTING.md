@@ -293,6 +293,17 @@ The scanner presets (`saved_transforms.json`) were migrated in `microscope_confi
 
 ### Python Server
 
+#### Q: A "Microscope Server Errors" window opened
+
+**A:** The microscope server logged an error, or stopped answering. QPSC asks the server for its
+status every 3 s and shows every error the server logs in this window, with the time it happened;
+each one is also in the QuPath log as *Microscope server error: ...*. Check the microscope before
+relying on the Live view or moving the stage. *The microscope server has not answered for N s*
+means a request has waited that long: during a long stage move or autofocus that can be normal,
+and the window says *The microscope server answers again* when it does. If it does not, the Live
+view and stage positions are out of date; restart the server. The window is not modal: **Close**
+hides it, **Clear** empties it.
+
 #### Q: How do I start the Python server?
 
 **A:** Open a command window and run:
@@ -406,7 +417,7 @@ If you still see the symptom:
 - **Stage not responding** -- the server's last three stage position reads failed (it reads the stage twice a second, so the line appears within a few seconds). The stage controller may be off, unplugged or hung. Check its power and cable, and whether Micro-Manager can move it.
 - **Camera snaps failing** -- the last snaps failed. Check the camera's power and cable, and whether Micro-Manager's Snap works.
 
-The line goes away by itself once the part answers again. The server reports only failures it has already seen on snaps and stage reads, so a part nobody has used since it failed can stay listed until something tries it. The check runs on the auxiliary connection, so it does not wait behind an acquisition. When the server leaves the check unanswered three times in a row (a server older than the check, or one that is not responding), that Live Viewer window stops asking, and the log says `The server left hardware status (HWSTAT) unanswered three times; no banner`. Close and reopen the Live Viewer to start it again. When the server answers with an error, the line reads *Server connected; hardware status unavailable:* followed by the server's message.
+The line goes away by itself once the part answers again. The server reports only failures it has already seen on snaps and stage reads, so a part nobody has used since it failed can stay listed until something tries it. The check runs on the auxiliary connection, so it does not wait behind an acquisition. When the server leaves the check unanswered three times in a row (a server older than the check, or one that is not responding), QPSC stops asking, and the log says `The server left status requests (HWSTAT) unanswered three times; not asking again`. Restart QuPath to start it again. When the server answers with an error, the line reads *Server connected; hardware status unavailable:* followed by the server's message.
 
 #### Q: Stage doesn't move even though everything else works
 

@@ -75,6 +75,14 @@ class WorkflowStepTest {
         assertEquals("t_2", scanType);
         assertEquals(s.tileConfiguration(), Files.readString(dir.resolve("S1/t_2/R1/TileConfiguration.txt")));
         assertEquals(s.acquisitionInfo(), Files.readString(dir.resolve("S1/t_2/acquisition_info.txt")));
-        assertTrue(Files.isRegularFile(dir.resolve("S1/t_2/R1/" + WorkflowStep.STEP_FILE_NAME)));
+    }
+
+    @Test
+    void savedStepsGoToTheSamplesWorkflowsFolderUnderTheirOwnNames() throws Exception {
+        Path a = step("a", "t_1", "--scan-type t_1").writeToWorkflowsFolder();
+        Path b = step("b", "t_2", "--scan-type t_2").writeToWorkflowsFolder();
+        assertEquals(dir.resolve("S1/workflows/t_1_R1.json"), a);
+        assertEquals(dir.resolve("S1/workflows/t_2_R1.json"), b);
+        assertEquals(List.of(step("a", "t_1", "--scan-type t_1")), WorkflowStep.readPipeline(a));
     }
 }

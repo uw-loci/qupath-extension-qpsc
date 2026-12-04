@@ -1211,21 +1211,18 @@ public class MicroscopeSocketClient implements AutoCloseable {
      * from failures the server has already seen (it probes nothing, so it answers at once).
      *
      * <p>Sent on the auxiliary socket, which the Live Viewer already polls, so a frequent status
-     * request never sits between a command and its reply on the primary. When no reply comes
-     * within 3 s (a server older than the command, or a stalled one) the auxiliary connection is
-     * closed and reopened, so a late reply cannot be read as the answer to the next command.
+     * request never sits between a command and its reply on the primary. It waits as long as any
+     * auxiliary command (the socket's read timeout): the server answers commands on one connection
+     * in order, so a status request sent during a long stage move is answered only after the move,
+     * and closing the connection sooner made the server stop the Live stream when it reconnected.
+     * {@link ServerStatusMonitor} reports a request that has waited too long.
      *
-     * @return the reply, or empty when the server did not answer in time
+     * @return the reply, or empty when the server did not answer within the read timeout
      */
     public Optional<com.google.gson.JsonObject> getHardwareStatus() throws IOException {
         synchronized (auxSocketLock) {
             ensureAuxConnected();
-            int restoreTimeout = -1;
             try {
-                if (auxSocket != null) {
-                    restoreTimeout = auxSocket.getSoTimeout();
-                    auxSocket.setSoTimeout(3_000);
-                }
                 auxOutput.write(Command.HWSTAT.getValue());
                 auxOutput.flush();
                 int length = auxInput.readInt();
@@ -1238,7 +1235,7 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 return Optional.of(com.google.gson.JsonParser.parseString(new String(body, StandardCharsets.UTF_8))
                         .getAsJsonObject());
             } catch (SocketTimeoutException e) {
-                logger.debug("HWSTAT: no reply within 3 s; reopening the auxiliary connection");
+                logger.warn("HWSTAT: no reply within the read timeout; reopening the auxiliary connection");
                 cleanupAuxiliary();
                 return Optional.empty();
             } catch (JsonSyntaxException | IllegalStateException e) {
@@ -1247,14 +1244,6 @@ public class MicroscopeSocketClient implements AutoCloseable {
             } catch (IOException e) {
                 cleanupAuxiliary();
                 throw e;
-            } finally {
-                if (auxSocket != null && restoreTimeout >= 0) {
-                    try {
-                        auxSocket.setSoTimeout(restoreTimeout);
-                    } catch (IOException e) {
-                        logger.debug("Failed to restore aux socket timeout after HWSTAT", e);
-                    }
-                }
             }
         }
     }

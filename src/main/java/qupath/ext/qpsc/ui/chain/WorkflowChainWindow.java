@@ -48,6 +48,15 @@ public final class WorkflowChainWindow {
     private volatile WorkflowChainRunner runner;
     private File lastFolder;
 
+    /** Folder of the step saved most recently in this session; where the file choosers open. */
+    private static volatile File lastSavedFolder;
+
+    /** Steps saved this session and not yet added to the chain, listed in {@link #savedWindow}. */
+    private static final List<Path> savedSteps = new ArrayList<>();
+
+    private static Stage savedWindow;
+    private static javafx.scene.control.TextArea savedList;
+
     /** One step in the list, with what happened to it in the current run. */
     private static final class Row {
         final WorkflowStep step;
@@ -56,6 +65,74 @@ public final class WorkflowChainWindow {
         Row(WorkflowStep step) {
             this.step = step;
         }
+    }
+
+    /**
+     * Tells the operator where a workflow step was saved: lists it in the "Workflow Steps Saved"
+     * window, which offers to add the listed steps to the chain, and makes its folder the one the
+     * chain's file choosers open in. Any thread.
+     *
+     * @param stepFile the saved {@code workflow_step.json}
+     */
+    public static void stepSaved(Path stepFile) {
+        lastSavedFolder = stepFile.getParent().toFile();
+        Platform.runLater(() -> {
+            savedSteps.add(stepFile);
+            if (savedWindow == null) {
+                buildSavedWindow();
+            }
+            savedList.appendText(stepFile + "\n");
+            savedWindow.show();
+            savedWindow.toFront();
+        });
+    }
+
+    private static void buildSavedWindow() {
+        savedWindow = new Stage();
+        QpscWindows.track(savedWindow);
+        savedWindow.setTitle("Workflow Steps Saved");
+        QuPathGUI gui = QuPathGUI.getInstance();
+        if (gui != null && gui.getStage() != null) {
+            savedWindow.initOwner(gui.getStage());
+        }
+        Label header = new Label("Saved without acquiring. Each file is a step that Extensions > QuPath SCope >"
+                + " Acquisition controls > Workflow Chain... can run; its Add steps... opens this folder.");
+        header.setWrapText(true);
+        savedList = new javafx.scene.control.TextArea();
+        savedList.setEditable(false);
+        savedList.setPrefRowCount(6);
+        VBox.setVgrow(savedList, Priority.ALWAYS);
+        Button add = new Button("Add to Workflow Chain");
+        add.setOnAction(e -> {
+            show();
+            instance.addFiles(savedSteps.stream().map(Path::toFile).toList());
+            savedSteps.clear();
+            savedList.clear();
+            savedWindow.hide();
+        });
+        Button close = new Button("Close");
+        close.setOnAction(e -> savedWindow.hide());
+        VBox root = new VBox(8, header, savedList, new HBox(8, add, close));
+        root.setPadding(new Insets(10));
+        savedWindow.setScene(new Scene(root, 640, 260));
+    }
+
+    /** Where a file chooser opens: the last folder used here, the last saved step's, or the project's. */
+    private File startFolder() {
+        for (File f : new File[] {lastFolder, lastSavedFolder, projectFolder()}) {
+            if (f != null && f.isDirectory()) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    private static File projectFolder() {
+        QuPathGUI gui = QuPathGUI.getInstance();
+        if (gui == null || gui.getProject() == null || gui.getProject().getPath() == null) {
+            return null;
+        }
+        return gui.getProject().getPath().getParent().toFile();
     }
 
     /** Opens the window, or brings it to the front. FX thread. */
@@ -146,9 +223,7 @@ public final class WorkflowChainWindow {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Add saved workflow steps");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Workflow JSON", "*.json"));
-        if (lastFolder != null && lastFolder.isDirectory()) {
-            chooser.setInitialDirectory(lastFolder);
-        }
+        chooser.setInitialDirectory(startFolder());
         List<File> files = chooser.showOpenMultipleDialog(stage);
         if (files != null) {
             addFiles(files);
@@ -189,6 +264,7 @@ public final class WorkflowChainWindow {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Load a workflow chain");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Workflow JSON", "*.json"));
+        chooser.setInitialDirectory(startFolder());
         File f = chooser.showOpenDialog(stage);
         if (f == null) {
             return;
@@ -211,6 +287,8 @@ public final class WorkflowChainWindow {
         chooser.setTitle("Save the workflow chain");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Workflow JSON", "*.json"));
         chooser.setInitialFileName("workflow_chain.json");
+        File projectDir = projectFolder();
+        chooser.setInitialDirectory(projectDir != null ? projectDir : startFolder());
         File f = chooser.showSaveDialog(stage);
         if (f == null) {
             return;

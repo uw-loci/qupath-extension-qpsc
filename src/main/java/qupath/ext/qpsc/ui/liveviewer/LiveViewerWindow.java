@@ -208,12 +208,11 @@ public class LiveViewerWindow {
 
     // Thread pools
     private ScheduledExecutorService framePoller;
-    private ScheduledExecutorService hardwareStatusPoller;
     private Label hardwareBanner;
-    /** False once the server has left HWSTAT unanswered three times running (one older than the command). */
-    private volatile boolean hardwareStatusSupported = true;
-
-    private int hardwareStatusMisses = 0;
+    /** Puts the server status (ServerStatusMonitor) in the banner while this window is open. */
+    private qupath.ext.qpsc.service.microscope.ServerStatusMonitor.Listener hardwareStatusListener;
+    /** Set while the server leaves a status request unanswered; the banner says so. */
+    private volatile String serverUnansweredText;
 
     private ExecutorService histogramExecutor;
 
@@ -3059,43 +3058,36 @@ public class LiveViewerWindow {
         });
     }
 
-    /** Asks the server every 5 s which part of the microscope is not answering, and shows it. */
+    /** Shows the server's per-part status, and an unanswered server, in the banner. */
     private void startHardwareStatusPolling() {
-        hardwareStatusPoller = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "qpsc-hardware-status");
-            t.setDaemon(true);
-            return t;
-        });
-        hardwareStatusPoller.scheduleWithFixedDelay(this::pollHardwareStatus, 2, 5, TimeUnit.SECONDS);
-    }
-
-    private void pollHardwareStatus() {
-        if (!hardwareStatusSupported) {
-            return;
-        }
-        String text = null;
-        try {
-            MicroscopeController c = MicroscopeController.getInstance();
-            if (c != null && c.isConnected()) {
-                java.util.Optional<com.google.gson.JsonObject> report = c.getHardwareStatus();
+        hardwareStatusListener = new qupath.ext.qpsc.service.microscope.ServerStatusMonitor.Listener() {
+            @Override
+            public void status(java.util.Optional<com.google.gson.JsonObject> report) {
                 if (report.isEmpty()) {
-                    if (++hardwareStatusMisses >= 3) {
-                        hardwareStatusSupported = false;
-                        logger.info("The server left hardware status (HWSTAT) unanswered three times; no banner");
-                    }
                     return;
                 }
-                hardwareStatusMisses = 0;
-                text = report.get().has("error")
-                        ? "Server connected; hardware status unavailable: "
-                                + report.get().get("error").getAsString()
-                        : HardwareStatusText.describe(report.get(), java.time.ZoneId.systemDefault());
+                showBanner(
+                        report.get().has("error")
+                                ? "Server connected; hardware status unavailable: "
+                                        + report.get().get("error").getAsString()
+                                : HardwareStatusText.describe(report.get(), java.time.ZoneId.systemDefault()));
             }
-        } catch (Exception e) {
-            logger.debug("Hardware status not read: {}", e.getMessage());
-            return;
-        }
-        String shown = text;
+
+            @Override
+            public void unanswered(long waitingMs) {
+                serverUnansweredText = waitingMs > 0
+                        ? "The microscope server has not answered for " + waitingMs / 1000
+                                + " s: this image may not be live."
+                        : null;
+                showBanner(null);
+            }
+        };
+        qupath.ext.qpsc.service.microscope.ServerStatusMonitor.getInstance().addListener(hardwareStatusListener);
+    }
+
+    private void showBanner(String statusText) {
+        String unanswered = serverUnansweredText;
+        String shown = unanswered != null ? unanswered : statusText;
         Platform.runLater(() -> {
             if (hardwareBanner == null) {
                 return;
@@ -3108,9 +3100,9 @@ public class LiveViewerWindow {
 
     private void stopAndDispose() {
         polling = false;
-        if (hardwareStatusPoller != null) {
-            hardwareStatusPoller.shutdownNow();
-            hardwareStatusPoller = null;
+        if (hardwareStatusListener != null) {
+            qupath.ext.qpsc.service.microscope.ServerStatusMonitor.getInstance().removeListener(hardwareStatusListener);
+            hardwareStatusListener = null;
         }
         logger.info("Stopping live viewer...");
         if (acquisitionWatch != null) {

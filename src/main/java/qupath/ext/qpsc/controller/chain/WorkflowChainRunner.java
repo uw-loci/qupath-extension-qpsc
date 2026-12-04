@@ -215,7 +215,7 @@ public final class WorkflowChainRunner {
 
     /**
      * Creates the step's new scan-type folder and region folder, and writes the saved
-     * TileConfiguration.txt, acquisition_info.txt and a copy of the step into it.
+     * TileConfiguration.txt and acquisition_info.txt into it.
      *
      * @return the new scan-type folder name
      */
@@ -231,7 +231,6 @@ public final class WorkflowChainRunner {
                     step.acquisitionInfo(),
                     StandardCharsets.UTF_8);
         }
-        WorkflowStep.writePipeline(regionDir.resolve(WorkflowStep.STEP_FILE_NAME), step.name(), List.of(step));
         return scanType;
     }
 

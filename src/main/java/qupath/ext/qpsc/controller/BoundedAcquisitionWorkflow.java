@@ -524,9 +524,7 @@ public class BoundedAcquisitionWorkflow {
                                         throw new IOException("Could not save the workflow step (see the log); "
                                                 + "nothing was acquired");
                                     }
-                                    final String saved = stepFile.toString();
-                                    Platform.runLater(() -> qupath.fx.dialogs.Dialogs.showInfoNotification(
-                                            "Workflow saved", "Saved without acquiring:\n" + saved));
+                                    qupath.ext.qpsc.ui.chain.WorkflowChainWindow.stepSaved(stepFile);
                                     // Ends the run the way a cancel does: no monitor, no stitching.
                                     throw new java.util.concurrent.CancellationException(WORKFLOW_SAVED);
                                 }

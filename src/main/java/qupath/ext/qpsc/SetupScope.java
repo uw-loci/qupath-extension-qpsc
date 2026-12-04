@@ -47,6 +47,7 @@ import qupath.ext.qpsc.ui.alignment.LightPathSetupDialog;
 import qupath.ext.qpsc.ui.background.FlatfieldFitDialog;
 import qupath.ext.qpsc.ui.chain.WorkflowChainWindow;
 import qupath.ext.qpsc.ui.connection.BugReportDialog;
+import qupath.ext.qpsc.ui.connection.ServerErrorWindow;
 import qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow;
 import qupath.ext.qpsc.ui.stagemap.StageInsert;
 import qupath.ext.qpsc.ui.stagemap.StageInsertRegistry;
@@ -143,6 +144,9 @@ public class SetupScope implements QuPathExtension, GitHubProject {
         // (only objectives that declare mm_preset in the microscope YAML).
         ObjectivePresetActuator.ensureRegistered();
         ActiveDetectorSync.ensureRegistered();
+
+        // Every error the microscope server logs is shown to the operator.
+        ServerErrorWindow.install();
 
         // Let the hardware facade pause and resume the Live Viewer around camera operations.
         MicroscopeController.registerLiveStream(new MicroscopeController.LiveStream() {
