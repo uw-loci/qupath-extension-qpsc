@@ -1690,6 +1690,19 @@ The selector is hidden for RGB cameras (where WB mode drives exposure semantics)
 
 No in-app reset; delete the `qpscBgExposureMode.brightfield` and `qpscBgExposureMode.ppm` entries from QuPath's user-preferences XML (same path as the loop-order keys above) and restart QuPath. Both families fall back to their per-modality defaults.
 
+## Background Collection Positions (Persistent Preferences)
+
+The Background Collection dialog's **Positions** (1, 5 or 9) and **Spacing** (um, blank = one field of view) are stored per modality, so the next opening restores them. See [Several positions (dirty slides)](tools/background-collection.md#several-positions-dirty-slides).
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `qpsc.backgroundPositions.<modality>` | Integer | `1` | Number of positions the background is combined from: `1` (this spot only), `5` or `9`. |
+| `qpsc.backgroundSpacingUm.<modality>` | String | `""` | Spacing between neighboring positions in micrometers. Blank means one field of view. |
+
+### Resetting
+
+Delete the `qpsc.backgroundPositions.<modality>` and `qpsc.backgroundSpacingUm.<modality>` entries from QuPath's user-preferences XML and restart QuPath. The modality then falls back to 1 position and a blank spacing.
+
 ---
 
 ## Channel Picker (Persistent Preferences)
