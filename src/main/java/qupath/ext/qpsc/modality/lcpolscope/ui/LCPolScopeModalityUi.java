@@ -79,8 +79,8 @@ public class LCPolScopeModalityUi implements ModalityUi {
     }
 
     @Override
-    public boolean confirmBeforeAcquiring(String modality) {
-        return LCPolScopeSlideReminder.confirmBeforeAcquiring(modality);
+    public boolean confirmBeforeAcquiring(String modality, boolean savingWorkflow) {
+        return LCPolScopeSlideReminder.confirmBeforeAcquiring(modality, savingWorkflow);
     }
 
     @Override

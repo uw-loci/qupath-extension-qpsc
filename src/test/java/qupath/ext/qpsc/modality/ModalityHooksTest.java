@@ -34,7 +34,7 @@ class ModalityHooksTest {
     void otherModalitiesAskNothingBeforeAcquiring() {
         qupath.ext.qpsc.ModalityUis.registerAll();
         for (String other : new String[] {"ppm", "bf", "fl", "shg", null}) {
-            assertTrue(ModalityRegistry.getUi(other).confirmBeforeAcquiring(other));
+            assertTrue(ModalityRegistry.getUi(other).confirmBeforeAcquiring(other, false));
             assertTrue(ModalityRegistry.getUi(other).confirmBatch(3));
         }
     }

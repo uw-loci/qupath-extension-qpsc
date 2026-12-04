@@ -54,15 +54,24 @@ public final class LCPolScopeSlideReminder {
      * Asks before one LC-PolScope acquisition. Returns true to go ahead: at once for any other
      * modality, and inside a multi-slide batch, which asked when it started. Callable from any
      * thread; blocks until answered.
+     *
+     * @param savingWorkflow true when the run only saves a workflow step: the reminder then says
+     *     the calibration and background are needed before the saved step runs, and its button
+     *     reads "Save workflow"
      */
-    public static boolean confirmBeforeAcquiring(String modality) {
+    public static boolean confirmBeforeAcquiring(String modality, boolean savingWorkflow) {
         if (!shouldAsk(modality, SaturationSummaryDialog.isBatchActive())) {
             return true;
         }
         List<String> state = currentState(MicroscopeConfigManager.current(), LocalDateTime.now());
-        Choice choice = onFxThread(
-                () -> ask("Calibrate and collect a background on this slide first", singleBody(state), "Acquire"));
-        return settle(choice, "acquisition");
+        Choice choice = savingWorkflow
+                ? onFxThread(() -> ask(
+                        "Before this workflow runs: calibrate and collect a background on this slide",
+                        singleBody(state),
+                        "Save workflow"))
+                : onFxThread(() ->
+                        ask("Calibrate and collect a background on this slide first", singleBody(state), "Acquire"));
+        return settle(choice, savingWorkflow ? "workflow save" : "acquisition");
     }
 
     /**

@@ -356,7 +356,8 @@ public class BoundedAcquisitionWorkflow {
                                     tempTileDir);
                         }
 
-                        if (!ModalityRegistry.getUi(result.modality()).confirmBeforeAcquiring(result.modality())) {
+                        if (!ModalityRegistry.getUi(result.modality())
+                                .confirmBeforeAcquiring(result.modality(), saveWorkflowOnly)) {
                             return;
                         }
 

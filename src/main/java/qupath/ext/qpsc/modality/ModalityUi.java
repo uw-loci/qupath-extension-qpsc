@@ -48,9 +48,11 @@ public interface ModalityUi {
      * Last check before a single acquisition, for anything the operator must confirm in person.
      *
      * @param modality the modality name
+     * @param savingWorkflow true when the run only saves a workflow step for later, so the
+     *     check is worded for the run that will acquire it
      * @return false to stop the acquisition
      */
-    default boolean confirmBeforeAcquiring(String modality) {
+    default boolean confirmBeforeAcquiring(String modality, boolean savingWorkflow) {
         return true;
     }
 

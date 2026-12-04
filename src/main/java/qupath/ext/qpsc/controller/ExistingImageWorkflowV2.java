@@ -3423,6 +3423,16 @@ public class ExistingImageWorkflowV2 {
          * Shows success notification and plays completion beep.
          */
         private void showSuccessNotification() {
+            if (state.saveWorkflowOnly) {
+                // Nothing was acquired: the Workflow Steps Saved window lists what was written.
+                logger.info(
+                        "Workflow saved: {} region(s), nothing acquired",
+                        state.annotations != null ? state.annotations.size() : 0);
+                Platform.runLater(() -> Dialogs.showInfoNotification(
+                        "Workflow Saved",
+                        "Saved as workflow steps; nothing was acquired. See the Workflow Steps Saved window."));
+                return;
+            }
             WorkflowDialogs.playWorkflowCompletionBeep();
 
             // The stitched images were added to the project but never opened: the viewer

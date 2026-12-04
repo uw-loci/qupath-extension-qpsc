@@ -741,7 +741,7 @@ public class AcquisitionManager {
             String modality = state.sample.modality();
             String objective = state.sample.objective();
             String detector = state.sample.detector();
-            if (!ModalityRegistry.getUi(modality).confirmBeforeAcquiring(modality)) {
+            if (!ModalityRegistry.getUi(modality).confirmBeforeAcquiring(modality, state.saveWorkflowOnly)) {
                 return null;
             }
             // The chosen white-balance mode's own calibration, now that it is known. The
@@ -1123,6 +1123,7 @@ public class AcquisitionManager {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 logger.info("Starting acquisition for annotation: {}", annotation.getName());
+                final long preparedFrom = System.nanoTime();
 
                 // Get configuration file path
                 String configFileLocation = QPPreferenceDialog.getMicroscopeConfigFileProperty();
@@ -1521,6 +1522,12 @@ public class AcquisitionManager {
 
                 // The command is final here (hint, autofocus tiles and survey applied): save it
                 // as a runnable workflow step, and with "Save Workflow" stop at that.
+                logger.info(
+                        "Command for {} prepared in {} ms ({} tile region(s) read from the slide image for tissue"
+                                + " scoring)",
+                        annotation.getName(),
+                        (System.nanoTime() - preparedFrom) / 1_000_000,
+                        afScan != null ? afScan.scores().size() : 0);
                 Path stepFile = recordWorkflowStep(
                         config, configFileLocation, actualSampleName, acquisitionFolder, annotation.getName());
                 if (state.saveWorkflowOnly) {
@@ -2559,6 +2566,12 @@ public class AcquisitionManager {
      */
     private void showProgressNotification(int current, int total, String annotationName) {
         Platform.runLater(() -> {
+            if (state.saveWorkflowOnly) {
+                Dialogs.showInfoNotification(
+                        "Saving Workflow",
+                        String.format("Saving workflow step %d of %d: %s", current, total, annotationName));
+                return;
+            }
             String message = String.format("Acquiring annotation %d of %d: %s", current, total, annotationName);
             Dialogs.showInfoNotification("Acquisition Progress", message);
         });
@@ -3307,7 +3320,18 @@ public class AcquisitionManager {
      * @param sites the annotation's tiles in acquisition order
      */
     private record WsiTileScan(
-            ImageServer<BufferedImage> server, int frameW, int frameH, double downsample, List<TileSite> sites) {}
+            ImageServer<BufferedImage> server,
+            int frameW,
+            int frameH,
+            double downsample,
+            List<TileSite> sites,
+            Map<Integer, Double> scores) {
+        /** A scan with no tile scored yet; each tile's score is read once and kept. */
+        WsiTileScan(
+                ImageServer<BufferedImage> server, int frameW, int frameH, double downsample, List<TileSite> sites) {
+            this(server, frameW, frameH, downsample, sites, new java.util.concurrent.ConcurrentHashMap<>());
+        }
+    }
 
     /**
      * Resolve the macro image and this annotation's tile positions, or null when
@@ -3367,8 +3391,17 @@ public class AcquisitionManager {
         return new WsiTileScan(server, frameW, frameH, downsample, sites);
     }
 
-    /** Tissue fraction of one tile's region in the macro image, or -1 when unreadable. */
+    /**
+     * Tissue fraction of one tile's region in the macro image, or -1 when unreadable. Read once
+     * per scan: the first-autofocus pick, the tissue allow-list and the survey all ask for the
+     * same tiles, and each read costs tens of milliseconds on a large slide image.
+     */
     private double scoreSite(WsiTileScan scan, TileSite site, int whiteThreshold, int darkThreshold) {
+        return scan.scores()
+                .computeIfAbsent(site.index(), i -> readSiteScore(scan, site, whiteThreshold, darkThreshold));
+    }
+
+    private double readSiteScore(WsiTileScan scan, TileSite site, int whiteThreshold, int darkThreshold) {
         var server = scan.server();
         int x = Math.max(0, (int) (site.cx() - scan.frameW() / 2.0));
         int y = Math.max(0, (int) (site.cy() - scan.frameH() / 2.0));
