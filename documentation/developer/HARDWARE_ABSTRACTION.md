@@ -372,7 +372,7 @@ hardware:
 
 ### Hardware health (HWSTAT)
 
-`hardware/health.py` keeps one `HardwareHealth` tracker per server process for three parts: `camera`, `micromanager` and `stage`. It probes nothing. `PycromanagerCamera` records each snap's success or failure (`camera`), and a failure that looks like a Micro-Manager bridge timeout (`is_bridge_timeout`) also marks `micromanager`; the stage position cache does the same for bridge timeouts on its reads. A part is failing from its first failure after a success until its next success, with the time of the first failure, the failure count and the last message. The stage's state comes from the stage cache's own `down_status()` (failing after 3 consecutive failed reads). The command server reports a snapshot as `HWSTAT` (see `SOCKET_PROTOCOL.md`), and QPSC's Live Viewer shows it as a red line.
+`hardware/health.py` keeps one `HardwareHealth` tracker per server process for three parts: `camera`, `micromanager` and `stage`. It probes nothing. `PycromanagerCamera` records each snap's success or failure (`camera`), and a failure that looks like a Micro-Manager bridge timeout (`is_bridge_timeout`) also marks `micromanager`; the stage position cache does the same for bridge timeouts on its reads. A part is failing from its first failure after a success until its next success, with the time of the first failure, the failure count and the last message. The stage's state comes from the stage cache's own `down_status()` (failing after 3 consecutive failed reads). The command server reports a snapshot as `HWSTAT` (see `SOCKET_PROTOCOL.md`), with the server's recent ERROR log records attached (`server/error_feed.py`); QPSC's `ServerStatusMonitor` polls it and the Live Viewer shows it as a red line.
 
 ## Stage
 
