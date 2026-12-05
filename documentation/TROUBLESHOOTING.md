@@ -305,7 +305,9 @@ not, the Live view and stage positions are out of date; restart the server. The 
 modal: **Close** hides it, **Clear** empties it and lets the list start again. Each distinct error
 is listed once (its repeats are logged in the QuPath log at DEBUG level), and the window comes
 forward at most once every 2 minutes, so a part that keeps failing (Micro-Manager closed while the
-server runs, the stage switched off) does not keep pushing it in front of you.
+server runs, the stage switched off) does not keep pushing it in front of you. During an
+acquisition, and for a minute after it ends, the window still lists errors but does not come
+forward: the acquisition shows its own failure dialog instead.
 
 #### Q: How do I start the Python server?
 
