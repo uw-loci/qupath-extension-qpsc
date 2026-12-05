@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Live no longer stops when autofocus starts right after a stage move.** The autofocus progress request (AFTRACE) and the autofocus cancel (ABORTAF) gave up after 2-3 s on the auxiliary connection; during a longer move the server answers only after the move, so QPSC reconnected (or misread the late reply), and the server stopped the Live stream (LC-PolScope, 2026-12-04). They now wait like every auxiliary command, and a build check refuses a shorter wait.
+
 - **"Stage Limits Exceeded" names the limit and the fix.** The message says which limit the target breaks (for example *Y 26239.5 is above the Y high limit 25826.0*), that the limits apply to every insert and to the server, and that limits measured before a controller re-zero are out of date and can be reset with **Stage Map > Stage Limits...**.
 
 - **Saving a workflow no longer says it acquired.** With **Align and Save Workflow...** the progress toast reads *Saving workflow step N of M*, the end shows *Workflow Saved* instead of *Acquisition Complete*, and no "acquisitions finished successfully" notification is sent. On LC-PolScope the slide reminder then says the calibration and background are needed before the workflow runs, and its button reads **Save workflow** instead of **Acquire**.

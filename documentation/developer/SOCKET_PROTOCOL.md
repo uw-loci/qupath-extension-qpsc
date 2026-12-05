@@ -22,6 +22,8 @@ graph LR
 
 The dual-socket design allows the live viewer and stage controls to operate during long-running acquisitions. Each socket gets its own handler thread on the server.
 
+**Every auxiliary command waits the auxiliary socket's normal read timeout.** The server answers one connection's commands in order, and MOVE sends no reply, so a request sent during a stage move is answered only when the move ends. A command that shortened the timeout either reset the connection or left its late reply in the stream for the next command to misread; the reconnect's CONFIG then made the server stop the Live stream as an orphan (HWSTAT 2026-12-03; AFTRACE and ABORTAF 2026-12-04). Only the connection setup and its CONFIG handshake set the timeout, and on any `IOException` a command calls `cleanupAuxiliary()`. `AuxTimeoutRuleTest` fails the build on any other `auxSocket.setSoTimeout(...)`.
+
 See also [Client-side dimension inference (no protocol change)](#client-side-dimension-inference-no-protocol-change) at the end of this document for how the live progress panel infers per-axis counters from the existing tile index without any new socket commands.
 
 ## Protocol Format

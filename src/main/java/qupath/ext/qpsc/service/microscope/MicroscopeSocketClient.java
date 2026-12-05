@@ -762,7 +762,6 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 auxOutput = new DataOutputStream(new BufferedOutputStream(auxSocket.getOutputStream()));
 
                 auxConnected.set(true);
-                afTraceSupported = true;
 
                 logger.info("Auxiliary connection established, sending config...");
 
@@ -2729,16 +2728,11 @@ public class MicroscopeSocketClient implements AutoCloseable {
     public void abortStreamingFocus() throws IOException {
         synchronized (auxSocketLock) {
             ensureAuxConnected();
-            int restoreTimeout = -1;
             try {
-                // Short timeout for the ACK read: an older server without the
-                // ABORTAF handler consumes the 8-byte command and sends no
-                // reply, so a blind readFully would block on the aux socket's
-                // 30s+ timeout -- freezing frame polling for that whole time.
-                if (auxSocket != null) {
-                    restoreTimeout = auxSocket.getSoTimeout();
-                    auxSocket.setSoTimeout(3000);
-                }
+                // The normal auxiliary read timeout, like every auxiliary command: the server
+                // answers one connection's commands in order, so after a MOVE (which sends no
+                // reply) the ACK comes only when the move ends. Giving up sooner left the late
+                // ACK in the stream for the next command to misread.
                 auxOutput.write(Command.ABORTAF.getValue());
                 auxOutput.flush();
                 // Server replies 'ACK' (3 bytes). Read it so the next aux
@@ -2746,25 +2740,9 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 byte[] ack = new byte[3];
                 auxInput.readFully(ack);
                 logger.info("ABORTAF sent; server acknowledged streaming-AF cancellation");
-            } catch (SocketTimeoutException e) {
-                // Older server with no ABORTAF handler: it discarded the
-                // command and sent nothing. The command bytes were fully
-                // consumed server-side, so the aux stream has no leftover
-                // data and the socket stays usable -- the cancel is simply
-                // a no-op and the scan runs to completion.
-                logger.warn("ABORTAF: no ACK within 3s -- server may not support "
-                        + "streaming-AF cancellation; the scan will run to completion");
             } catch (IOException e) {
                 cleanupAuxiliary();
                 throw e;
-            } finally {
-                if (auxSocket != null && restoreTimeout >= 0) {
-                    try {
-                        auxSocket.setSoTimeout(restoreTimeout);
-                    } catch (IOException e) {
-                        logger.warn("Failed to restore aux socket timeout after ABORTAF", e);
-                    }
-                }
             }
         }
     }
@@ -7473,42 +7451,27 @@ public class MicroscopeSocketClient implements AutoCloseable {
         return ByteBuffer.wrap(reply).order(ByteOrder.BIG_ENDIAN).getFloat();
     }
 
-    /** How long to wait for an AFTRACE reply before deciding the server does not know it. */
-    private static final int AFTRACE_TIMEOUT_MS = 2000;
-
-    /**
-     * False once AFTRACE went unanswered on the current auxiliary connection: an older server
-     * reads the command and its payload as two unknown commands and sends nothing. Reset when the
-     * auxiliary socket reconnects, in case the server was upgraded in between.
-     */
-    private volatile boolean afTraceSupported = true;
-
     /**
      * The microscope server's autofocus events after {@code sinceSeq} (AFTRACE), on the auxiliary
      * socket so it answers while a streaming autofocus holds the primary.
      *
+     * <p>Waits the normal auxiliary read timeout: the server answers one connection's commands in
+     * order, so a request sent during a stage move is answered only after the move. A shorter
+     * timeout left the late reply in the stream for the next command to misread, and the
+     * resulting reconnect made the server stop the Live stream (LC-PolScope, 2026-12-04).
+     *
      * @param sinceSeq the last sequence number already seen; 0 for none
-     * @return the reply, or null when the server does not support AFTRACE
+     * @return the reply
      * @throws IOException if the auxiliary socket fails
      */
     public qupath.ext.qpsc.service.autofocus.AutofocusTraceReply getAutofocusEvents(long sinceSeq) throws IOException {
-        if (!afTraceSupported) {
-            return null;
-        }
         synchronized (auxSocketLock) {
             ensureAuxConnected();
-            int restoreTimeout = -1;
-            boolean replyStarted = false;
             try {
-                if (auxSocket != null) {
-                    restoreTimeout = auxSocket.getSoTimeout();
-                    auxSocket.setSoTimeout(AFTRACE_TIMEOUT_MS);
-                }
                 auxOutput.write(Command.AFTRACE.getValue());
                 auxOutput.write(ByteBuffer.allocate(8).putLong(sinceSeq).array());
                 auxOutput.flush();
                 int length = auxInput.readInt();
-                replyStarted = true;
                 if (length < 0 || length > 16 * 1024 * 1024) {
                     throw new IOException("AFTRACE reply length out of range: " + length);
                 }
@@ -7516,28 +7479,11 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 auxInput.readFully(body);
                 return qupath.ext.qpsc.service.autofocus.AutofocusTraceReply.parse(
                         new String(body, StandardCharsets.UTF_8));
-            } catch (SocketTimeoutException e) {
-                if (replyStarted) {
-                    // Cut off mid-reply: the stream is not aligned to a command boundary.
-                    cleanupAuxiliary();
-                    throw e;
-                }
-                afTraceSupported = false;
-                logger.info("AFTRACE unanswered: this microscope server does not publish autofocus progress");
-                return null;
             } catch (JsonSyntaxException e) {
                 throw new IOException("AFTRACE reply is not valid JSON: " + e.getMessage(), e);
             } catch (IOException e) {
                 cleanupAuxiliary();
                 throw e;
-            } finally {
-                if (auxSocket != null && restoreTimeout >= 0) {
-                    try {
-                        auxSocket.setSoTimeout(restoreTimeout);
-                    } catch (IOException e) {
-                        logger.debug("Failed to restore aux socket timeout after AFTRACE", e);
-                    }
-                }
             }
         }
     }
