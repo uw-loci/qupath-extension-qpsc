@@ -174,7 +174,7 @@ final class StitchMemoryCheck {
             if (firstTile == null) {
                 throw new IOException("no tile positions in " + config);
             }
-            int[] header = tileHeader(folder.resolve(firstTile));
+            int[] header = tileHeader(firstTileFile(folder, firstTile));
             double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
             for (double[] p : positions) {
                 minX = Math.min(minX, p[0]);
@@ -185,6 +185,38 @@ final class StitchMemoryCheck {
             long width = Math.round(maxX - minX) + header[0];
             long height = Math.round(maxY - minY) + header[1];
             return new Grid(header[0], header[1], header[2], header[3], positions.size(), width, height);
+        }
+
+        private static final Pattern PLANE_FOLDER = Pattern.compile("[zt]\\d+");
+
+        /**
+         * The file of the first listed tile: directly in {@code folder}, or, for a Z-stack or
+         * time series that keeps its planes, in the first {@code z000}-style folder below it
+         * ({@code t000/z000} with time points).
+         */
+        static Path firstTileFile(Path folder, String firstTile) throws IOException {
+            Path at = folder;
+            for (int depth = 0; depth < 3; depth++) {
+                Path candidate = at.resolve(firstTile);
+                if (Files.isRegularFile(candidate)) {
+                    return candidate;
+                }
+                Path next;
+                try (var children = Files.list(at)) {
+                    next = children.filter(Files::isDirectory)
+                            .filter(d -> PLANE_FOLDER
+                                    .matcher(d.getFileName().toString())
+                                    .matches())
+                            .sorted()
+                            .findFirst()
+                            .orElse(null);
+                }
+                if (next == null) {
+                    break;
+                }
+                at = next;
+            }
+            return folder.resolve(firstTile);
         }
 
         /** Width, height, bands and bits per sample of an image file, read from its header. */

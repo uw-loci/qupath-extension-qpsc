@@ -67,6 +67,62 @@ class ProjectEntryReservationTest {
         return file;
     }
 
+    /** A stage-bounds run: no parent entry, one base image for all its outputs. */
+    private static StitchingMetadata boundsRun(String baseImage) {
+        return new StitchingMetadata(
+                null,
+                0.0,
+                0.0,
+                false,
+                false,
+                "S",
+                "ppm",
+                "20x",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "LOCI_DETECTOR_X",
+                "PPM",
+                baseImage);
+    }
+
+    /**
+     * PPM 2026-12-04: the four outputs of one bounded run (7.0, -7.0, 90.0, 7.0.biref) were put
+     * in image collections 1, 2, 3 and 4, so the birefringence image was in no analysis set
+     * with its own angle images.
+     */
+    @Test
+    void theOutputsOfOneBoundsRunShareOneCollectionAndTheNextRunGetsAnother() throws Exception {
+        Project<BufferedImage> project = project();
+        List<ReservedOutput> first = List.of(
+                new ReservedOutput("7.0", "S_20x_7.0_002.ome.tif", "7.0", Kind.ANGLE),
+                new ReservedOutput("-7.0", "S_20x_-7.0_002.ome.tif", "-7.0", Kind.ANGLE),
+                new ReservedOutput("90.0", "S_20x_90.0_002.ome.tif", "90.0", Kind.ANGLE),
+                new ReservedOutput("7.0.biref", "S_20x_7.0_biref_002.ome.tif", "7.0.biref", Kind.DERIVED));
+        ProjectEntryReservation.reserve(project, first, boundsRun("bounds_ppm_20x_2"), "PPM");
+        List<ReservedOutput> second = List.of(
+                new ReservedOutput("7.0", "S_20x_7.0_003.ome.tif", "7.0", Kind.ANGLE),
+                new ReservedOutput("-7.0", "S_20x_-7.0_003.ome.tif", "-7.0", Kind.ANGLE));
+        ProjectEntryReservation.reserve(project, second, boundsRun("bounds_ppm_20x_3"), "PPM");
+
+        java.util.Map<String, java.util.Set<String>> collectionsByBase = new java.util.TreeMap<>();
+        for (ProjectImageEntry<BufferedImage> e : project.getImageList()) {
+            collectionsByBase
+                    .computeIfAbsent(
+                            e.getMetadata().get(ImageMetadataManager.BASE_IMAGE), k -> new java.util.TreeSet<>())
+                    .add(e.getMetadata().get(ImageMetadataManager.IMAGE_COLLECTION));
+        }
+        assertEquals(
+                java.util.Map.of("bounds_ppm_20x_2", java.util.Set.of("1"), "bounds_ppm_20x_3", java.util.Set.of("2")),
+                collectionsByBase);
+    }
+
     @Test
     void reserveAddsPlaceholderEntriesWithMetadataThenFillRepointsOne() throws Exception {
         Project<BufferedImage> project = project();

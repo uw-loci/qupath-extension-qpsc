@@ -636,11 +636,14 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 return;
             }
 
-            try {
-                // Send disconnect command
-                sendCommand(Command.DISCONNECT);
-            } catch (Exception e) {
-                logger.debug("Error sending disconnect command", e);
+            // close() has already closed the sockets; a command sent now can only fail.
+            if (!shuttingDown.get()) {
+                try {
+                    // Send disconnect command
+                    sendCommand(Command.DISCONNECT);
+                } catch (Exception e) {
+                    logger.debug("Error sending disconnect command", e);
+                }
             }
 
             cleanup();

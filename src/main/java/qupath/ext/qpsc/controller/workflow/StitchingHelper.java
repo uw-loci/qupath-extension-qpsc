@@ -403,8 +403,6 @@ public class StitchingHelper {
         StitchingMetadata metadata = calculateMetadataForRegion(
                 regionName,
                 displayName,
-                gui,
-                project,
                 stageBoundsX1Um,
                 stageBoundsY1Um,
                 stageBoundsX2Um,
@@ -1306,8 +1304,6 @@ public class StitchingHelper {
     private static StitchingMetadata calculateMetadataForRegion(
             String regionName,
             String sampleName,
-            QuPathGUI gui,
-            Project<BufferedImage> project,
             Double stageBoundsX1Um,
             Double stageBoundsY1Um,
             Double stageBoundsX2Um,
@@ -1315,18 +1311,9 @@ public class StitchingHelper {
             SampleSetupResult sample,
             String modeWithIndex) {
 
-        // Get parent entry (the current open image) - may be null in Bounded Acquisition
+        // A region given as stage bounds was not drawn on any image, so it has no parent:
+        // whatever image is open in the viewer when the stitch starts is unrelated to it.
         ProjectImageEntry<BufferedImage> parentEntry = null;
-        // In Bounded Acquisition, there's typically no current image open
-        // Use QuPath's proper method to check for open image
-        if (gui.getViewer().hasServer() && gui.getImageData() != null) {
-            try {
-                parentEntry = project.getEntry(gui.getImageData());
-            } catch (Exception e) {
-                logger.warn("Could not get parent entry from project: {}", e.getMessage());
-                parentEntry = null;
-            }
-        }
 
         // For Bounded Acquisition, we don't have actual annotation coordinates
         // The offset should be 0,0 since it's a full-slide acquisition
@@ -1394,7 +1381,7 @@ public class StitchingHelper {
         // modality + objective + acquisition counter, so re-acquiring the
         // same region yields a distinct base_image ("..._1" vs "..._2").
         String baseImageOverride = null;
-        if (parentEntry == null && modeWithIndex != null && !modeWithIndex.isEmpty()) {
+        if (modeWithIndex != null && !modeWithIndex.isEmpty()) {
             String regionPart = (regionName == null || regionName.isEmpty()) ? "region" : regionName;
             baseImageOverride = regionPart + "_" + modeWithIndex;
         }

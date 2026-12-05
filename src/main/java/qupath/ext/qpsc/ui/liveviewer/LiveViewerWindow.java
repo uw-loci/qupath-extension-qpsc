@@ -1229,9 +1229,6 @@ public class LiveViewerWindow {
                 }));
         acquisitionWatch.setCycleCount(javafx.animation.Timeline.INDEFINITE);
         acquisitionWatch.play();
-        // Every autofocus the microscope runs, whoever started it, shows here.
-        autofocusFeedUnsubscribe = AutofocusFeed.getInstance().subscribe(this::onAutofocusEvent);
-
         HBox toolbar = new HBox(
                 8,
                 liveToggleButton,
@@ -1374,6 +1371,9 @@ public class LiveViewerWindow {
         HBox statusBar = new HBox(8, statusLabel, statusSpacer, fovLabel, cursorLabel);
         statusBar.setPadding(new Insets(4));
         statusBar.setAlignment(Pos.CENTER_LEFT);
+        // Every autofocus the microscope runs, whoever started it, shows here. Subscribed once
+        // the status label exists: subscribing replays the latest search into it at once.
+        autofocusFeedUnsubscribe = AutofocusFeed.getInstance().subscribe(this::onAutofocusEvent);
         updateFovLabel();
         updateFocusRangeOptions();
 

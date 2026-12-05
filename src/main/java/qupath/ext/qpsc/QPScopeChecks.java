@@ -236,6 +236,10 @@ public class QPScopeChecks {
             // because the gate fires once per workflow invocation, not per tile.
             qupath.ext.qpsc.service.microscope.FrameData frame =
                     controller.getSocketClient().getFrame();
+            if (frame == null) {
+                logger.info("No live frame available (Live is off); the camera ROI was not checked");
+                return true;
+            }
             liveW = frame.width();
             liveH = frame.height();
         } catch (Exception e) {

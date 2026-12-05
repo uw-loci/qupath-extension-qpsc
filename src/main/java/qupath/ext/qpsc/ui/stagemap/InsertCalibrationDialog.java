@@ -27,6 +27,7 @@ import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.config.ConfigYamlEditor;
+import qupath.ext.qpsc.config.MicroscopeConfigManager;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.ui.QpscWindows;
 import qupath.ext.qpsc.ui.ThemeColors;
@@ -198,8 +199,8 @@ public final class InsertCalibrationDialog {
             for (int i = 0; i < corners.size(); i++) {
                 CalCorner c = corners.get(i);
                 Label nameLabel = new Label(c.label());
-                TextField xField = new TextField(MinorFunctions.formatOneDecimal(numberOr(insertConfig, c.xKey(), 0)));
-                TextField yField = new TextField(MinorFunctions.formatOneDecimal(numberOr(insertConfig, c.yKey(), 0)));
+                TextField xField = new TextField(initialText(insertConfig, c.xKey()));
+                TextField yField = new TextField(initialText(insertConfig, c.yKey()));
                 xField.setPrefWidth(100);
                 yField.setPrefWidth(100);
                 Button capture = new Button("Capture corner");
@@ -245,8 +246,8 @@ public final class InsertCalibrationDialog {
             }
             for (CalField f : fields) {
                 Label nameLabel = new Label(f.label() + "  (" + f.axis() + ")");
-                TextField valueField =
-                        new TextField(MinorFunctions.formatOneDecimal(numberOr(insertConfig, f.key(), 0)));
+                TextField valueField = new TextField(initialText(insertConfig, f.key()));
+                valueField.setPromptText("not set");
                 valueField.setPrefWidth(110);
                 Button useCurrent = new Button("Use current " + f.axis());
                 useCurrent.setTooltip(new Tooltip("Capture the live stage " + f.axis()
@@ -398,7 +399,7 @@ public final class InsertCalibrationDialog {
         buttonRow.setAlignment(Pos.CENTER_RIGHT);
 
         Path path = Paths.get(configPath);
-        saveBtn.setOnAction(e -> doSave(path, insertId, keyed, statusLabel, onSaved));
+        saveBtn.setOnAction(e -> doSave(path, insertId, insertConfig, keyed, statusLabel, onSaved));
         closeBtn.setOnAction(e -> win.close());
 
         Label tip = new Label("Values are stage coordinates in micrometers; you can also type them directly.\n"
@@ -430,7 +431,28 @@ public final class InsertCalibrationDialog {
 
     /** Writes each field back to the YAML and reports the outcome inline. */
     private static void doSave(
-            Path path, String insertId, List<KeyedField> keyed, Label statusLabel, Runnable onSaved) {
+            Path path,
+            String insertId,
+            Map<String, Object> insertConfig,
+            List<KeyedField> keyed,
+            Label statusLabel,
+            Runnable onSaved) {
+        Map<String, Double> entered = new java.util.LinkedHashMap<>();
+        for (KeyedField kf : keyed) {
+            Double value = parseOrNull(kf.field().getText());
+            if (value != null) {
+                entered.put(kf.key(), value);
+            }
+        }
+        MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstanceIfAvailable();
+        List<String> problems = saveProblems(entered, insertConfig, mgr == null ? null : mgr.getFocusRetractSign());
+        if (!problems.isEmpty()) {
+            logger.warn("Insert calibration for '{}' not saved: {}", insertId, String.join(" ", problems));
+            statusLabel.setText("Not saved: " + String.join(" ", problems));
+            statusLabel.setWrapText(true);
+            statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+            return;
+        }
         boolean anyChanged = false;
         List<String> failures = new ArrayList<>();
         for (KeyedField kf : keyed) {
@@ -670,6 +692,83 @@ public final class InsertCalibrationDialog {
 
     private static double numberOr(Map<String, Object> cfg, String key, double dflt) {
         return (cfg != null && cfg.get(key) instanceof Number n) ? n.doubleValue() : dflt;
+    }
+
+    /** A field's starting text: the config value, or empty when the insert has no such key. */
+    static String initialText(Map<String, Object> cfg, String key) {
+        return isNumber(cfg, key) ? MinorFunctions.formatOneDecimal(numberOr(cfg, key, 0)) : "";
+    }
+
+    /** A captured coverslip may differ from its declared size by this much per side, mm. */
+    static final double COVERSLIP_SIZE_TOLERANCE_MM = 1.5;
+
+    /**
+     * Why the entered values must not be saved; empty when they may be.
+     *
+     * <p>Two checks. The four coverslip corners must span the insert's declared
+     * {@code coverslip_size_mm} within {@link #COVERSLIP_SIZE_TOLERANCE_MM} (corners captured
+     * for only some of the four leave the rest at earlier values and a box of the wrong size).
+     * The safe Z must be on the retract side of the Z limit.
+     *
+     * @param entered      key to value for every non-blank field
+     * @param insertConfig the insert's config as loaded (earlier values, coverslip size)
+     * @param retractSign  {@code stage.focus.retract_sign} (+1 or -1), or null when not declared
+     */
+    static List<String> saveProblems(
+            Map<String, Double> entered, Map<String, Object> insertConfig, Double retractSign) {
+        List<String> problems = new ArrayList<>();
+        boolean allCorners =
+                KNOWN_CORNERS.stream().allMatch(c -> entered.containsKey(c.xKey()) && entered.containsKey(c.yKey()));
+        if (allCorners && isNumber(insertConfig, "coverslip_size_mm")) {
+            double size = numberOr(insertConfig, "coverslip_size_mm", 0);
+            double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minY = Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
+            List<String> unchanged = new ArrayList<>();
+            for (int i = 0; i < KNOWN_CORNERS.size(); i++) {
+                CalCorner c = KNOWN_CORNERS.get(i);
+                double x = entered.get(c.xKey());
+                double y = entered.get(c.yKey());
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y);
+                maxY = Math.max(maxY, y);
+                if (isNumber(insertConfig, c.xKey())
+                        && isNumber(insertConfig, c.yKey())
+                        && Math.abs(x - numberOr(insertConfig, c.xKey(), 0)) < 0.05
+                        && Math.abs(y - numberOr(insertConfig, c.yKey(), 0)) < 0.05) {
+                    unchanged.add(String.valueOf(i + 1));
+                }
+            }
+            double widthMm = (maxX - minX) / 1000.0;
+            double heightMm = (maxY - minY) / 1000.0;
+            if (Math.abs(widthMm - size) > COVERSLIP_SIZE_TOLERANCE_MM
+                    || Math.abs(heightMm - size) > COVERSLIP_SIZE_TOLERANCE_MM) {
+                String msg = String.format(
+                        Locale.ROOT,
+                        "The four corners span %.1f x %.1f mm, but this insert's coverslip is %s mm"
+                                + " (coverslip_size_mm).",
+                        widthMm,
+                        heightMm,
+                        MinorFunctions.formatOneDecimal(size));
+                if (!unchanged.isEmpty() && unchanged.size() < KNOWN_CORNERS.size()) {
+                    msg += " Corner(s) " + String.join(", ", unchanged)
+                            + " still have their earlier values: capture all four corners, then save.";
+                }
+                problems.add(msg);
+            }
+        }
+        Double safe = entered.get("safe_z_um");
+        Double limit = entered.get("z_limit_um");
+        if (safe != null && limit != null && retractSign != null && (safe - limit) * retractSign <= 0) {
+            problems.add(String.format(
+                    Locale.ROOT,
+                    "Safe Z (%.1f) is not on the retract side of the Z limit (%.1f): on this stage a"
+                            + " retracted Z is %s than the closest-approach Z. Check that the two were"
+                            + " not captured into each other's rows.",
+                    safe,
+                    limit,
+                    retractSign > 0 ? "larger" : "smaller"));
+        }
+        return problems;
     }
 
     /** Parses a text field to a double, or null if blank / not a number. */

@@ -4053,8 +4053,9 @@ public class StageControlPanel extends VBox {
     void streamZTo(double target) {
         if (isAcquisitionBlocked(true)) return;
         if (!internalLiveActive.get()) return;
-        if (!mgr.isWithinStageBounds(target)) {
-            Platform.runLater(() -> zStatus.setText("Z move out of bounds"));
+        String refusal = zRefusal(target);
+        if (refusal != null) {
+            Platform.runLater(() -> zStatus.setText(refusal));
             return;
         }
         zGestureTarget = target;
@@ -4461,6 +4462,21 @@ public class StageControlPanel extends VBox {
      * {@link #GESTURE_IDLE_MS}; the target is then re-seeded from the displayed
      * Z so accumulation starts from the true position.
      */
+    /**
+     * Why the Z wheel and Z bar refuse a move to {@code z}: outside the stage's travel, or past
+     * the Z limit of the insert selected in the Stage Map. Null when the move is allowed.
+     */
+    private String zRefusal(double z) {
+        if (!mgr.isWithinStageBounds(z)) {
+            return "Z move out of bounds";
+        }
+        String insert = PersistentPreferences.getStageMapInsert();
+        if (mgr.insertZLimitProblem(z, insert) != null) {
+            return "Z limit of insert '" + insert + "' reached (Stage Map > Calibrate)";
+        }
+        return null;
+    }
+
     private void handleZScroll(ScrollEvent event, TextField zStepField) {
         if (isAcquisitionBlocked(true)) {
             event.consume();
@@ -4480,8 +4496,10 @@ public class StageControlPanel extends VBox {
             double base = newGesture ? Double.parseDouble(zField.getText().replace(",", "")) : zGestureTarget;
             double candidate = base + movement;
 
-            if (!mgr.isWithinStageBounds(candidate)) {
-                zStatus.setText("Z move out of bounds");
+            String refusal = zRefusal(candidate);
+            if (refusal != null) {
+                // The target does not advance past a limit, so scrolling back acts at once.
+                zStatus.setText(refusal);
                 event.consume();
                 return;
             }

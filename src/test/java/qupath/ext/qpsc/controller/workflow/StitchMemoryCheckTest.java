@@ -171,6 +171,32 @@ class StitchMemoryCheckTest {
         assertEquals(40 + 48, p.outputHeight());
     }
 
+    /**
+     * A Z-stack that keeps its planes has its tiles in z000/ (t000/z000/ with time points), with
+     * TileConfiguration.txt above them. Every Z-stack run logged "No stitching memory estimate
+     * ...: cannot open ...\\State0\\0.tif".
+     */
+    @Test
+    void planIsReadFromPlaneFoldersOfAZStack(@TempDir Path dir) throws Exception {
+        for (String planes : List.of("z000", "t000/z000")) {
+            Path group = dir.resolve(planes.replace('/', '_')).resolve("State0");
+            writeFolder(group, BufferedImage.TYPE_USHORT_GRAY);
+            Path plane = group.resolve(planes);
+            Files.createDirectories(plane);
+            try (var files = Files.list(group)) {
+                for (Path f : files.filter(p -> p.getFileName().toString().endsWith(".tif"))
+                        .toList()) {
+                    Files.move(f, plane.resolve(f.getFileName()));
+                }
+            }
+            StitchMemoryCheck.Plan p =
+                    StitchMemoryCheck.Plan.read(group.getParent(), List.of("State0"), List.of(), 4, false, true, true);
+            assertNotNull(p, planes);
+            assertEquals(64, p.tileWidth());
+            assertEquals(6, p.tileCount());
+        }
+    }
+
     @Test
     void unreadableFolderMeansNoPlan(@TempDir Path dir) {
         assertNull(StitchMemoryCheck.Plan.read(dir, List.of("missing"), List.of(), 4, true, true, true));

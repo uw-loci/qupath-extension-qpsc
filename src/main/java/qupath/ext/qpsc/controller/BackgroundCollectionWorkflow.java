@@ -182,7 +182,8 @@ public class BackgroundCollectionWorkflow {
                                     return null;
                                 });
                     } else {
-                        logger.info("Background collection canceled by user");
+                        // Also the path taken after a collection run from inside the dialog.
+                        logger.info("Background collection dialog closed");
                     }
                 })
                 .exceptionally(ex -> {

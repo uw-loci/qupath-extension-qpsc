@@ -196,6 +196,34 @@ public class ImageMetadataManager {
     public static final String MS_ASSIGNED_AT = "ms_assigned_at";
 
     /**
+     * The collection of another entry that has this entry's {@code base_image}, when that base
+     * image was set on the entry before it was stamped and is not the entry's own name: the
+     * outputs of one stage-bounds acquisition (angles, channels, derived images) share a base
+     * image and so one collection.
+     *
+     * @return the shared collection number, or null when the entry starts a collection
+     */
+    static String collectionSharedThroughBaseImage(Project<?> project, ProjectImageEntry<?> entry) {
+        if (project == null || entry == null) {
+            return null;
+        }
+        String base = entry.getMetadata().get(BASE_IMAGE);
+        if (base == null || base.isEmpty() || base.equals(GeneralTools.stripExtension(entry.getImageName()))) {
+            return null;
+        }
+        for (ProjectImageEntry<?> other : project.getImageList()) {
+            if (other == entry || !base.equals(other.getMetadata().get(BASE_IMAGE))) {
+                continue;
+            }
+            String collection = other.getMetadata().get(IMAGE_COLLECTION);
+            if (collection != null && !collection.isEmpty()) {
+                return collection;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Gets the next available image collection number for a project.
      * Scans all existing images to find the highest collection number and returns that + 1.
      *
@@ -285,9 +313,18 @@ public class ImageMetadataManager {
             collectionNumber = parentEntry.getMetadata().get(IMAGE_COLLECTION);
             logger.info("Inheriting image_collection {} from parent: {}", collectionNumber, parentEntry.getImageName());
         } else {
-            // Get next available number from the entry's own project
-            collectionNumber = String.valueOf(getNextImageCollectionNumber(project));
-            logger.info("Assigning new image_collection: {}", collectionNumber);
+            String shared = collectionSharedThroughBaseImage(project, entry);
+            if (shared != null) {
+                collectionNumber = shared;
+                logger.info(
+                        "Sharing image_collection {} with the other images of base_image '{}'",
+                        collectionNumber,
+                        metadata.get(BASE_IMAGE));
+            } else {
+                // Get next available number from the entry's own project
+                collectionNumber = String.valueOf(getNextImageCollectionNumber(project));
+                logger.info("Assigning new image_collection: {}", collectionNumber);
+            }
         }
 
         // Determine base_image - inherit from parent chain or set from own name
