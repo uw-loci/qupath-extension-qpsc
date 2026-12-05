@@ -57,6 +57,7 @@ import qupath.ext.qpsc.service.mda.MdaWriteResult;
 import qupath.ext.qpsc.service.mda.TileStagePos;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.service.microscope.MicroscopeSocketClient;
+import qupath.ext.qpsc.service.microscope.ServerErrorText;
 import qupath.ext.qpsc.service.notification.NotificationEvent;
 import qupath.ext.qpsc.service.notification.NotificationPriority;
 import qupath.ext.qpsc.service.notification.NotificationService;
@@ -416,7 +417,8 @@ public class AcquisitionManager {
                     Throwable failure = lastAnnotationFailure;
                     if (failure != null) {
                         // Something broke or the server refused; say that, not "cancelled".
-                        throw new RuntimeException("Acquisition failed: " + failure.getMessage(), failure);
+                        // Already shown by showAcquisitionError: the workflow logs it, no second dialog.
+                        throw new ReportedAcquisitionFailure("Acquisition failed: " + failure.getMessage(), failure);
                     }
                     // User canceled (e.g. dismissed annotation dialog) - not an error
                     throw new CancellationException("Acquisition canceled by user");
@@ -2152,7 +2154,8 @@ public class AcquisitionManager {
                     String failureMessage = socketClient.getLastFailureMessage();
                     String errorDetails = failureMessage != null ? failureMessage : "Unknown server error";
                     logger.error("Server acquisition failed: {}", errorDetails);
-                    throw new RuntimeException("Acquisition failed on server: " + errorDetails);
+                    throw new RuntimeException(
+                            "Acquisition failed on server: " + ServerErrorText.summary(errorDetails));
 
                 default:
                     logger.warn("Unexpected acquisition state: {}", finalState);
@@ -2609,7 +2612,9 @@ public class AcquisitionManager {
      * warnings, nothing continues after this: the region is over and the stage is idle.
      */
     private void showAcquisitionError(String annotationName, String errorMessage) {
-        String detail = errorMessage == null ? "no error message" : errorMessage;
+        String advice = ServerErrorText.advice(errorMessage);
+        String detail =
+                (errorMessage == null ? "no error message" : errorMessage) + (advice != null ? "\n\n" + advice : "");
         try {
             qupath.ext.qpsc.service.notification.NotificationService.getInstance()
                     .notify(

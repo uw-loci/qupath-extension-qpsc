@@ -108,8 +108,17 @@ public final class ServerErrorWindow implements ServerStatusMonitor.Listener {
         return TIME.format(Instant.ofEpochMilli((long) (epochS * 1000)).atZone(ZoneId.systemDefault()));
     }
 
+    /** After an acquisition ends, its own failure dialog speaks for it this long, ms. */
+    static final long AFTER_ACQUISITION_MS = 60_000;
+
     private void append(String line) {
-        boolean raise = policy.mayRaise(System.currentTimeMillis());
+        // During an acquisition, and just after one, the workflow reports its own failure;
+        // the error is listed here but the window does not come forward over that dialog.
+        var mc = qupath.ext.qpsc.service.microscope.MicroscopeController.getInstance();
+        long now = System.currentTimeMillis();
+        boolean acquisitionSpeaks =
+                mc != null && (mc.isAcquisitionActive() || now - mc.getLastAcquisitionEndMs() < AFTER_ACQUISITION_MS);
+        boolean raise = !acquisitionSpeaks && policy.mayRaise(now);
         Platform.runLater(() -> {
             if (stage == null) {
                 build();

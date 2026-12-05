@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **One clear message when the camera fails mid-acquisition.** A failed region shows one dialog instead of two (the workflow no longer adds a second *Workflow Error* for a failure already reported), with the server's first line instead of the Micro-Manager stack trace (for example *Error in device "Flash4": Unknown error in the device (1)*), and, for a Micro-Manager device error, what to do: restart Micro-Manager and reconnect; the tiles so far are kept. The Microscope Server Errors window lists such errors but does not come forward during an acquisition or the minute after one, since the acquisition reports its own failure.
+
 - **Live no longer stops when autofocus starts right after a stage move.** The autofocus progress request (AFTRACE) and the autofocus cancel (ABORTAF) gave up after 2-3 s on the auxiliary connection; during a longer move the server answers only after the move, so QPSC reconnected (or misread the late reply), and the server stopped the Live stream (LC-PolScope, 2026-12-04). They now wait like every auxiliary command, and a build check refuses a shorter wait.
 
 - **"Stage Limits Exceeded" names the limit and the fix.** The message says which limit the target breaks (for example *Y 26239.5 is above the Y high limit 25826.0*), that the limits apply to every insert and to the server, and that limits measured before a controller re-zero are out of date and can be reset with **Stage Map > Stage Limits...**.

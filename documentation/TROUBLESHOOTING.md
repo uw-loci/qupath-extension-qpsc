@@ -648,6 +648,10 @@ for the technical details and tolerance rationale.
 
 ### Acquisition Problems
 
+#### Q: An acquisition stopped with "Error in device ...: Unknown error in the device (1)"
+
+**A:** Micro-Manager's driver for that device (for example the Hamamatsu camera `Flash4`) stopped responding, and it stays unusable until Micro-Manager is restarted; the camera itself is fine afterwards. Close Micro-Manager, start it again, then reconnect QPSC. The tiles acquired before the failure are kept: the **held tiles** window offers to stitch them, or use **Re-stitch Tiles** on the region folder. On the LC-PolScope this has happened shortly after midnight (2026-12-05 00:00:16; on 2026-11-21 at 00:00:25 the tiles went about 14x darker instead), so look for something scheduled at that time on the microscope PC before starting an overnight run.
+
 #### Q: "Macro image pixel size is not set" when starting Existing Image Acquisition
 
 **A:** This error **no longer occurs** as of the latest release. The Existing Image Acquisition and Multi-Slide Acquisition workflows now automatically resolve pixel size from the open image's calibration instead of requiring a preference to be set.

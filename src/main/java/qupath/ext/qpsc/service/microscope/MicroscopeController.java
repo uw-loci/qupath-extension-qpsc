@@ -212,6 +212,9 @@ public class MicroscopeController implements StagePositionProvider {
      * @param active true to lock stage movements, false to unlock
      */
     public void setAcquisitionActive(boolean active) {
+        if (this.acquisitionActive && !active) {
+            lastAcquisitionEndMs = System.currentTimeMillis();
+        }
         this.acquisitionActive = active;
         logger.info(
                 "Acquisition lock {}",
@@ -220,6 +223,13 @@ public class MicroscopeController implements StagePositionProvider {
         // channel, so whatever a UI last showed as "active" is no longer true either
         // way round the lock.
         setChannelHardwareState(ChannelHardwareState.unknown());
+    }
+
+    private volatile long lastAcquisitionEndMs;
+
+    /** When the last acquisition released the stage lock (epoch ms), or 0 if none has. */
+    public long getLastAcquisitionEndMs() {
+        return lastAcquisitionEndMs;
     }
 
     /**

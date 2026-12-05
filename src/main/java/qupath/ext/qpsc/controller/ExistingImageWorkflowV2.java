@@ -3500,6 +3500,9 @@ public class ExistingImageWorkflowV2 {
                 logger.info(
                         "Workflow canceled by user{}",
                         cause.getMessage() == null ? "" : " (" + cause.getMessage() + ")");
+            } else if (qupath.ext.qpsc.controller.workflow.ReportedAcquisitionFailure.isIn(cause)) {
+                // The region's failure dialog and notification already told the operator.
+                logger.error("Workflow stopped: {}", cause.getMessage());
             } else {
                 logger.error("Workflow error", cause);
                 final Throwable displayCause = cause;
