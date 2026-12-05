@@ -677,9 +677,11 @@ motion pass's samples when the pass ends. `active` is the running search's start
 `first` the oldest event the server still holds (4000 kept), and `more` means the reply stopped
 at 1000 events. The server reads only its in-memory log, never the hardware, so QPSC sends
 AFTRACE on its **auxiliary** socket, which answers while `STRMAFZ` holds the primary.
-`AutofocusFeed` polls it every 400 ms while a Live Viewer or a progress window is open. An
-older server ignores the command and its payload and sends nothing; after 2 s without a reply
-the client stops asking on that connection. During an acquisition the server also appends the
+`AutofocusFeed` polls it every 400 ms while a Live Viewer or a progress window is open. The
+client waits the normal auxiliary read timeout for each reply (see the note at the top of this
+document). An older server ignores the command and its payload and sends nothing, so that poll
+fails with a read timeout, and the connection is cleaned up like any other auxiliary failure.
+During an acquisition the server also appends the
 same events to `af_trace.ndjson` in the run's output folder.
 
 #### ABORTAF
@@ -709,9 +711,12 @@ began, so a cancel on PPM looked like a drive to the bottom of the
 range followed by a fast jump back.
 
 `ABORTAF` is best-effort: `ACK` only means the request was recorded,
-not that a scan was running. An older server without the handler
-discards the unknown command and sends no reply; the client uses a
-short read timeout on the `ACK` so this degrades to a silent no-op.
+not that a scan was running. The client waits the normal auxiliary read
+timeout for the `ACK`, because the server answers only after any move
+ahead of it on that connection. An older server without the handler
+discards the unknown command and sends no reply, so the wait ends in a
+read timeout and the auxiliary connection is cleaned up; the cancel does
+not reach the scan.
 
 The optional `:dump=<path>` suffix is appended to any response when `--dump` was enabled. Clients extract it by searching for the `:dump=` marker and parsing the path up to the next whitespace or end of string. The path is an absolute directory containing:
 - `attempt_N/` subdirectories (one per focus-search attempt)
