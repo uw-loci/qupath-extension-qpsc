@@ -301,7 +301,9 @@ happened; each one is also in the QuPath log as *Microscope server error: ...*. 
 microscope before relying on the Live view or moving the stage. *The microscope server has not
 answered for N s* means a request has waited that long: during a long stage move or autofocus that
 can be normal, and the window says *The microscope server answers again* when it does. If it does
-not, the Live view and stage positions are out of date; restart the server. The window is not
+not, the Live view and stage positions are out of date. A command to Micro-Manager or the hardware
+has then probably not returned: restart Micro-Manager (and the camera or stage controller if it still
+hangs), then restart the server. The window is not
 modal: **Close** hides it, **Clear** empties it and lets the list start again. Each distinct error
 is listed once (its repeats are logged in the QuPath log at DEBUG level), and the window comes
 forward at most once every 2 minutes, so a part that keeps failing (Micro-Manager closed while the
@@ -763,6 +765,12 @@ The log line `Scanner 'PPM' does not require cropping, returning original image`
 **A:** For example, three `MetroHealth_370.svs (rotated 270) (Camera View)` entries under one slide. Versions before 2026-11-15 built the Camera View of a `(rotated N)` entry without recording its rotation, so later runs could not find it and built another. Current versions record the rotation, so no new copies appear, but the old ones stay in the project until you remove them.
 
 **To fix:** open an image that is not a Camera View entry, then run [`scripts/fix_camera_view_duplicates.groovy`](../scripts/fix_camera_view_duplicates.groovy) in the project, once with `DRY_RUN = true` to see the list and again with `DRY_RUN = false`. It records the missing rotation, keeps one copy of each view (the one most acquisitions were made from), moves acquisitions made from the other copies onto it, and deletes the extra entries. The slide files are not touched.
+
+#### Q: Bounded Acquisition images share a collection with an unrelated image
+
+**A:** Versions before 2026-12-06 recorded whatever image was open in the viewer as the parent of a stage-bounds run. Its images took that image's `image_collection` and `base_image` and got an `original_image_id`, so images of different samples and objectives could end up in one collection, and the Stage Map logs *source-trace failed* for them. Current versions give such a run no parent. Entries already in a project keep their values.
+
+**To fix:** run [`scripts/fix_bounds_run_grouping.groovy`](../scripts/fix_bounds_run_grouping.groovy) in the project. Close the Stage Map first. Run it once with `DRY_RUN = true` to see the list, then again with `DRY_RUN = false`. Each run's images get that run's own `base_image` (`bounds_<modality>_<objective>_<run number>`), lose `original_image_id`, and share one `image_collection`. Scanner images and sub-images of annotations are not touched.
 
 #### Q: "Objective Pixel-Size Mismatch -- Workflow Canceled" error
 
