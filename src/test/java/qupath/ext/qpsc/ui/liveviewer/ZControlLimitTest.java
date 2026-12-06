@@ -20,7 +20,9 @@ class ZControlLimitTest {
 
     @Test
     void theWheelAndTheZBarCheckTheInsertLimitBeforeMovingTheirTarget() throws Exception {
-        String src = Files.readString(Path.of("src/main/java/qupath/ext/qpsc/ui/liveviewer/StageControlPanel.java"));
+        // Line endings normalized: a Windows checkout has CRLF.
+        String src = Files.readString(Path.of("src/main/java/qupath/ext/qpsc/ui/liveviewer/StageControlPanel.java"))
+                .replace("\r\n", "\n");
         assertTrue(body(src, "private String zRefusal(double z)").contains("mgr.insertZLimitProblem(z, insert)"));
         for (String handler : new String[] {"private void handleZScroll(", "void streamZTo(double target)"}) {
             String b = body(src, handler);
