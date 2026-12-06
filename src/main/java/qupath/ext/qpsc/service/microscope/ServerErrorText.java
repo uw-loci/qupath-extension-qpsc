@@ -50,8 +50,9 @@ public final class ServerErrorText {
         }
         java.util.regex.Matcher m = DEVICE_ERROR.matcher(text);
         if (m.find()) {
-            return "Micro-Manager reports an error in its device \"" + m.group(1) + "\". It usually stays"
-                    + " unusable until Micro-Manager is restarted: close Micro-Manager, start it again, then"
+            return "Micro-Manager reports an error in its device \"" + m.group(1) + "\". If the device"
+                    + " does not work again by itself, it has to be restarted: close Micro-Manager and"
+                    + " start it again (power-cycle the device too if that is not enough), then"
                     + " reconnect QPSC. The tiles acquired so far are kept.";
         }
         return null;

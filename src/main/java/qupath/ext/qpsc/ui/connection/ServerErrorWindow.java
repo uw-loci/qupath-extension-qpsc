@@ -98,7 +98,9 @@ public final class ServerErrorWindow implements ServerStatusMonitor.Listener {
         if (waitingMs > 0) {
             append(now + "  The microscope server has not answered for " + waitingMs / 1000
                     + " s. The Live view, stage position and focus readouts may be out of date"
-                    + " until it answers again.\n");
+                    + " until it answers again. If it stays silent, a command to Micro-Manager or the"
+                    + " hardware has probably not returned: restart Micro-Manager or the hardware,"
+                    + " then the server.\n");
         } else {
             append(now + "  The microscope server answers again.\n");
         }
