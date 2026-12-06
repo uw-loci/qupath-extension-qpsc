@@ -240,6 +240,15 @@ Notes: this is a shepherding layer over `ExistingImageWorkflowV2`. The MS panel 
 | Write | Tile config in stage-micron coords (single bounding box); acquisition command |
 | Gate | `validateObjectivePixelSize` (line 227) -- after sample-setup dialog, after FoV lookup, **before** `TilingUtilities.createTiles`; `ProfileWhiteBalanceGate.confirm` before the acquisition starts. No stage-limit check and no held tiles: those are `AcquisitionManager` / `ExistingImageWorkflowV2` only. |
 
+**Project metadata of the result.** A region given as stage bounds has no parent entry.
+`StitchingHelper.calculateMetadataForRegion` passes a null parent and seeds every output with the
+same `base_image`, `<regionName>_<modeWithIndex>` (for example `bounds_ppm_20x_2`);
+`ImageMetadataManager.collectionSharedThroughBaseImage` then gives the outputs of that run one
+`image_collection`. The method does not take the `QuPathGUI`, so it cannot read the image open in
+the viewer: until 2026-12-06 it did, and unrelated images shared a collection, a base image and an
+`original_image_id`. `scripts/fix_bounds_run_grouping.groovy` repairs projects written before that.
+The workflow-chain replay goes through the same method.
+
 This is the cleanest gate point of the bunch -- the check runs before any
 disk I/O.
 

@@ -304,6 +304,7 @@ Each image in a project is automatically tagged with metadata to track:
 - First image in a project gets `image_collection=1`
 - New unrelated images increment the collection number
 - Sub-images inherit their parent's collection number
+- A stage-bounds run (Bounded Acquisition, a workflow-chain step) has no parent: all of its outputs share one new collection number, whatever image is open in the viewer
 
 **Flip Validation:**
 - When X/Y flips are enabled in preferences, only flipped images can be used for acquisition
