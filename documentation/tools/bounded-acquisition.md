@@ -247,7 +247,7 @@ After all tiles are captured, automatic stitching begins:
 - `af_trace.ndjson`: every autofocus search the run made, as it ran (written by the microscope server beside the tiles, so it goes with them: deleted if tile handling is set to delete them, zipped with them under zip)
 - Per-slide alignment JSON in `{project}/alignmentFiles/{imageName}_alignment.json`
 
-**Project Entry Grouping:** When acquiring with a modality that uses multiple angles (e.g., PPM 10x with 4 angles) or multiple channels, the resulting entries are grouped together under a single base-image name in the QuPath project sort. For example, a PPM 10x bounded acquisition appears as `bounds_ppm_10x_1` with all 4 angle entries logically grouped together, rather than as 4 separate ungrouped rows. Subsequent acquisitions of the same region use distinct base-image names (`bounds_ppm_10x_2`, etc.) for clear separation in the project.
+**Project Entry Grouping:** When acquiring with a modality that uses multiple angles (e.g., PPM 10x with 4 angles) or multiple channels, the resulting entries are grouped together under a single base-image name in the QuPath project sort. For example, a PPM 10x bounded acquisition appears as `bounds_ppm_10x_1` with all 4 angle entries logically grouped together, rather than as 4 separate ungrouped rows. Subsequent acquisitions of the same region use distinct base-image names (`bounds_ppm_10x_2`, etc.) for clear separation in the project. A stage-bounds run has no parent entry: its images do not join the collection of whatever image happens to be open in the viewer, and all of its outputs share one image collection of their own.
 
 ## Automatic Stage Alignment
 
