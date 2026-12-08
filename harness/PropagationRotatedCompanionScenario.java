@@ -166,8 +166,12 @@ public final class PropagationRotatedCompanionScenario {
         ImageMetadataManager.setCameraView(companion, true);
 
         BufferedImage crop;
-        try (ImageServer<BufferedImage> server = companion.readImageData().getServer()) {
-            crop = server.readRegion(RegionRequest.createInstance(server.getPath(), 1.0, RX, RY, RW, RH));
+        ImageServer<BufferedImage> companionServer = companion.readImageData().getServer();
+        try {
+            crop = companionServer.readRegion(
+                    RegionRequest.createInstance(companionServer.getPath(), 1.0, RX, RY, RW, RH));
+        } finally {
+            QPProjectFunctions.closeServerChain(companionServer);
         }
         BufferedImage subImage = new BufferedImage(RW * SCALE, RH * SCALE, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < RH * SCALE; y++) {

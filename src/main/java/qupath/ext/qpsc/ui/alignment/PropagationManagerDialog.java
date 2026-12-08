@@ -1096,18 +1096,22 @@ public final class PropagationManagerDialog {
             ProjectImageEntry<BufferedImage> entry, Set<PathClass> selectedClasses, boolean includeUnclassified)
             throws Exception {
         var data = entry.readImageData();
-        var hierarchy = data.getHierarchy();
-        List<PathObject> toRemove = new ArrayList<>();
-        for (PathObject obj : hierarchy.getAllObjects(false)) {
-            if (obj.isRootObject()) continue;
-            PathClass pc = obj.getPathClass();
-            boolean matches = (pc == null) ? includeUnclassified : selectedClasses.contains(pc);
-            if (matches) toRemove.add(obj);
+        try {
+            var hierarchy = data.getHierarchy();
+            List<PathObject> toRemove = new ArrayList<>();
+            for (PathObject obj : hierarchy.getAllObjects(false)) {
+                if (obj.isRootObject()) continue;
+                PathClass pc = obj.getPathClass();
+                boolean matches = (pc == null) ? includeUnclassified : selectedClasses.contains(pc);
+                if (matches) toRemove.add(obj);
+            }
+            if (toRemove.isEmpty()) return 0;
+            hierarchy.removeObjects(toRemove, true);
+            entry.saveImageData(data);
+            return toRemove.size();
+        } finally {
+            PropagationMapping.close(data);
         }
-        if (toRemove.isEmpty()) return 0;
-        hierarchy.removeObjects(toRemove, true);
-        entry.saveImageData(data);
-        return toRemove.size();
     }
 
     /** The measured displacement of a sub-image's content relative to where the mapping put it. */
@@ -1204,11 +1208,7 @@ public final class PropagationManagerDialog {
         } finally {
             if (baseTmp != null && !baseTmp.delete()) baseTmp.deleteOnExit();
             if (subTmp != null && !subTmp.delete()) subTmp.deleteOnExit();
-            try {
-                refServer.close();
-            } catch (Exception e) {
-                logger.debug("Could not close reference sub-image server: {}", e.getMessage());
-            }
+            qupath.ext.qpsc.project.QPProjectFunctions.closeServerChain(refServer);
         }
     }
 
@@ -1261,28 +1261,34 @@ public final class PropagationManagerDialog {
         Set<String> targetNames = new HashSet<>();
         for (PathObject p : written) targetNames.add(p.getName() == null ? "" : p.getName());
         var data = entry.readImageData();
-        var hierarchy = data.getHierarchy();
-        // The captured objects belong to an ImageData that has been saved and dropped, so the
-        // freshly read copies are matched by name.
-        List<PathObject> candidates = new ArrayList<>();
-        for (PathObject existing : hierarchy.getAllObjects(false)) {
-            if (existing.isRootObject() || existing.getROI() == null) continue;
-            if (targetNames.contains(existing.getName() == null ? "" : existing.getName())) candidates.add(existing);
-        }
-        List<PathObject> replacements = new ArrayList<>();
-        for (PathObject existing : candidates) {
-            try {
-                PathObject shifted = qupath.lib.objects.PathObjectTools.transformObject(existing, shift, true, true);
-                if (shifted != null) replacements.add(shifted);
-            } catch (Exception transEx) {
-                logger.debug("SIFT shift failed on object: {}", transEx.getMessage());
+        try {
+            var hierarchy = data.getHierarchy();
+            // The captured objects belong to an ImageData that has been saved and dropped, so the
+            // freshly read copies are matched by name.
+            List<PathObject> candidates = new ArrayList<>();
+            for (PathObject existing : hierarchy.getAllObjects(false)) {
+                if (existing.isRootObject() || existing.getROI() == null) continue;
+                if (targetNames.contains(existing.getName() == null ? "" : existing.getName()))
+                    candidates.add(existing);
             }
+            List<PathObject> replacements = new ArrayList<>();
+            for (PathObject existing : candidates) {
+                try {
+                    PathObject shifted =
+                            qupath.lib.objects.PathObjectTools.transformObject(existing, shift, true, true);
+                    if (shifted != null) replacements.add(shifted);
+                } catch (Exception transEx) {
+                    logger.debug("SIFT shift failed on object: {}", transEx.getMessage());
+                }
+            }
+            if (replacements.isEmpty()) return 0;
+            hierarchy.removeObjects(candidates, true);
+            hierarchy.addObjects(replacements);
+            entry.saveImageData(data);
+            return replacements.size();
+        } finally {
+            PropagationMapping.close(data);
         }
-        if (replacements.isEmpty()) return 0;
-        hierarchy.removeObjects(candidates, true);
-        hierarchy.addObjects(replacements);
-        entry.saveImageData(data);
-        return replacements.size();
     }
 
     /**
@@ -1386,11 +1392,7 @@ public final class PropagationManagerDialog {
                 }
             }
         } finally {
-            try {
-                baseServer.close();
-            } catch (Exception e) {
-                logger.debug("Could not close base server: {}", e.getMessage());
-            }
+            qupath.ext.qpsc.project.QPProjectFunctions.closeServerChain(baseServer);
         }
     }
 
@@ -1520,11 +1522,7 @@ public final class PropagationManagerDialog {
                 }
             }
         } finally {
-            try {
-                baseServer.close();
-            } catch (Exception e) {
-                logger.debug("Could not close base server: {}", e.getMessage());
-            }
+            qupath.ext.qpsc.project.QPProjectFunctions.closeServerChain(baseServer);
         }
     }
 }

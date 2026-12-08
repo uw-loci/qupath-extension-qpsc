@@ -184,10 +184,14 @@ public class ForwardPropagationWorkflow {
                 if (direction == Direction.BACK && selectedSubs != null && !selectedSubs.contains(entry)) continue;
                 try {
                     var data = entry.readImageData();
-                    for (PathObject obj : data.getHierarchy().getAllObjects(false)) {
-                        if (obj.isRootObject() || obj.getROI() == null) continue;
-                        if (obj.getPathClass() == null) hasUnclassified = true;
-                        else classes.add(obj.getPathClass());
+                    try {
+                        for (PathObject obj : data.getHierarchy().getAllObjects(false)) {
+                            if (obj.isRootObject() || obj.getROI() == null) continue;
+                            if (obj.getPathClass() == null) hasUnclassified = true;
+                            else classes.add(obj.getPathClass());
+                        }
+                    } finally {
+                        PropagationMapping.close(data);
                     }
                 } catch (Exception ex) {
                     logger.debug("collectClasses: could not read {}: {}", entry.getImageName(), ex.getMessage());
@@ -226,15 +230,20 @@ public class ForwardPropagationWorkflow {
             throws Exception {
 
         ImageData<BufferedImage> data = entry.readImageData();
-        return data.getHierarchy().getAllObjects(false).stream()
-                .filter(o ->
-                        !o.isRootObject() && o.getROI() != null && !o.getROI().isEmpty())
-                .filter(o -> {
-                    PathClass pc = o.getPathClass();
-                    if (pc == null) return includeUnclassified;
-                    return selectedClasses.contains(pc);
-                })
-                .collect(Collectors.toList());
+        try {
+            return data.getHierarchy().getAllObjects(false).stream()
+                    .filter(o -> !o.isRootObject()
+                            && o.getROI() != null
+                            && !o.getROI().isEmpty())
+                    .filter(o -> {
+                        PathClass pc = o.getPathClass();
+                        if (pc == null) return includeUnclassified;
+                        return selectedClasses.contains(pc);
+                    })
+                    .collect(Collectors.toList());
+        } finally {
+            PropagationMapping.close(data);
+        }
     }
 
     /**
@@ -273,7 +282,7 @@ public class ForwardPropagationWorkflow {
             }
             return propagated;
         } finally {
-            closeQuietly(subData);
+            PropagationMapping.close(subData);
         }
     }
 
@@ -350,7 +359,7 @@ public class ForwardPropagationWorkflow {
             baseData.getHierarchy().addObjects(written);
             base.saveImageData(baseData);
         } finally {
-            closeQuietly(baseData);
+            PropagationMapping.close(baseData);
         }
         writtenByEntry.put(base, new ArrayList<>(written));
         int siblingsUpdated = 1;
@@ -382,7 +391,7 @@ public class ForwardPropagationWorkflow {
                     companionData.getHierarchy().addObjects(copies);
                     companion.saveImageData(companionData);
                 } finally {
-                    closeQuietly(companionData);
+                    PropagationMapping.close(companionData);
                 }
                 writtenByEntry.put(companion, copies);
                 siblingsUpdated++;
@@ -404,14 +413,6 @@ public class ForwardPropagationWorkflow {
         }
         logger.info("Back propagation complete: {} entry(ies) updated, {} object(s)", siblingsUpdated, totalWritten);
         return new FanOutResult(totalWritten, siblingsUpdated, perSiblingLog, writtenByEntry);
-    }
-
-    private static void closeQuietly(ImageData<BufferedImage> data) {
-        try {
-            data.getServer().close();
-        } catch (Exception e) {
-            logger.debug("Could not close an image server: {}", e.getMessage());
-        }
     }
 
     private static String formatAffine(AffineTransform t) {

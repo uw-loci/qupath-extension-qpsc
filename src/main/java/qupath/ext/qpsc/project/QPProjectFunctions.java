@@ -880,7 +880,7 @@ public class QPProjectFunctions {
      * transform) close nothing they wrap, so closing only the outer one leaves the file reader
      * open, and on Windows an open reader keeps the image file locked.
      */
-    static void closeServerChain(ImageServer<?> server) {
+    public static void closeServerChain(ImageServer<?> server) {
         Set<ImageServer<?>> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         ImageServer<?> current = server;
         while (current != null && seen.add(current)) {

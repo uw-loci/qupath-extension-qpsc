@@ -4,9 +4,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import qupath.ext.qpsc.project.QPProjectFunctions;
@@ -51,6 +56,25 @@ class PropagationOnRotatedCompanionTest {
     private BufferedImage baseImage;
     private BufferedImage subImage;
 
+    /** An image file left open keeps it locked on Windows, where the project could not be deleted. */
+    @AfterEach
+    void noImageFileIsLeftOpen() throws IOException {
+        Path fds = Path.of("/proc/self/fd");
+        if (!Files.isDirectory(fds)) return;
+        List<String> open = new ArrayList<>();
+        try (Stream<Path> links = Files.list(fds)) {
+            for (Path link : (Iterable<Path>) links::iterator) {
+                try {
+                    Path target = Files.readSymbolicLink(link);
+                    if (target.startsWith(tmp) && target.toString().endsWith(".png")) open.add(target.toString());
+                } catch (IOException gone) {
+                    // the descriptor closed while listing
+                }
+            }
+        }
+        assertEquals(List.of(), open, "image files still open after the test");
+    }
+
     private static int colorAt(int x, int y) {
         return ((x & 0xFF) << 16) | ((y & 0xFF) << 8) | (((x >> 8) << 4) | (y >> 8));
     }
@@ -80,9 +104,13 @@ class PropagationOnRotatedCompanionTest {
         // The sub-image is the companion's own pixels in the tile rectangle, enlarged.
         ImageData<BufferedImage> companionData = companion.readImageData();
         BufferedImage crop;
-        try (ImageServer<BufferedImage> server = companionData.getServer()) {
-            assertEquals(BASE_H, server.getWidth(), "the companion is the base turned on its side");
-            crop = server.readRegion(RegionRequest.createInstance(server.getPath(), 1.0, RX, RY, RW, RH));
+        ImageServer<BufferedImage> companionServer = companionData.getServer();
+        try {
+            assertEquals(BASE_H, companionServer.getWidth(), "the companion is the base turned on its side");
+            crop = companionServer.readRegion(
+                    RegionRequest.createInstance(companionServer.getPath(), 1.0, RX, RY, RW, RH));
+        } finally {
+            QPProjectFunctions.closeServerChain(companionServer);
         }
         subImage = new BufferedImage(RW * SCALE, RH * SCALE, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < RH * SCALE; y++) {
@@ -110,8 +138,12 @@ class PropagationOnRotatedCompanionTest {
         right.setName("1_pos1");
         right.getMeasurements().put("TileNumber", 1.0);
         ImageData<BufferedImage> withTiles = companion.readImageData();
-        withTiles.getHierarchy().addObjects(List.of(left, right));
-        companion.saveImageData(withTiles);
+        try {
+            withTiles.getHierarchy().addObjects(List.of(left, right));
+            companion.saveImageData(withTiles);
+        } finally {
+            PropagationMapping.close(withTiles);
+        }
         project.syncChanges();
     }
 
@@ -157,8 +189,12 @@ class PropagationOnRotatedCompanionTest {
         int bx = (int) Math.floor(onBase.getROI().getCentroidX());
         int by = (int) Math.floor(onBase.getROI().getCentroidY());
         assertEquals(baseImage.getRGB(bx, by) & 0xFFFFFF, subImage.getRGB(sx, sy) & 0xFFFFFF);
-        assertEquals(
-                1, sub.readImageData().getHierarchy().getAnnotationObjects().size(), "saved on the sub-image");
+        ImageData<BufferedImage> saved = sub.readImageData();
+        try {
+            assertEquals(1, saved.getHierarchy().getAnnotationObjects().size(), "saved on the sub-image");
+        } finally {
+            PropagationMapping.close(saved);
+        }
     }
 
     @Test
@@ -185,11 +221,14 @@ class PropagationOnRotatedCompanionTest {
 
         PathObject onCompanion = result.writtenByEntry.get(companion).get(0);
         ImageData<BufferedImage> companionData = companion.readImageData();
-        try (ImageServer<BufferedImage> server = companionData.getServer()) {
+        ImageServer<BufferedImage> server = companionData.getServer();
+        try {
             int cx = (int) Math.floor(onCompanion.getROI().getCentroidX());
             int cy = (int) Math.floor(onCompanion.getROI().getCentroidY());
             BufferedImage px = server.readRegion(RegionRequest.createInstance(server.getPath(), 1.0, cx, cy, 1, 1));
             assertEquals(subColor, px.getRGB(0, 0) & 0xFFFFFF, "the companion copy sits on the same tissue");
+        } finally {
+            QPProjectFunctions.closeServerChain(server);
         }
     }
 

@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.config.MicroscopeConfigManager;
 import qupath.ext.qpsc.controller.workflow.AnnotationHelper;
+import qupath.ext.qpsc.project.QPProjectFunctions;
 import qupath.ext.qpsc.utilities.AffineTransformManager;
 import qupath.ext.qpsc.utilities.ImageMetadataManager;
 import qupath.lib.images.ImageData;
@@ -273,13 +274,18 @@ public final class PropagationMapping {
                         server.getHeight(),
                         server.getPixelCalibration().getAveragedPixelSizeMicrons());
             } finally {
-                try {
-                    data.getServer().close();
-                } catch (Exception e) {
-                    logger.debug("Could not close server of {}: {}", entry.getImageName(), e.getMessage());
-                }
+                close(data);
             }
         }
+    }
+
+    /**
+     * Close the image reader an {@code ImageData} holds, and every reader it wraps.
+     * {@code readImageData()} opens one each time, and on Windows an open reader keeps the
+     * image file locked.
+     */
+    public static void close(ImageData<BufferedImage> data) {
+        if (data != null) QPProjectFunctions.closeServerChain(data.getServer());
     }
 
     /**
@@ -349,10 +355,14 @@ public final class PropagationMapping {
                 List<PathObject> tiles = new ArrayList<>();
                 try {
                     ImageData<BufferedImage> data = entry.readImageData();
-                    for (PathObject obj : data.getHierarchy().getDetectionObjects()) {
-                        if (obj.getName() == null || obj.getROI() == null) continue;
-                        if (!obj.getMeasurements().containsKey("TileNumber")) continue;
-                        tiles.add(obj);
+                    try {
+                        for (PathObject obj : data.getHierarchy().getDetectionObjects()) {
+                            if (obj.getName() == null || obj.getROI() == null) continue;
+                            if (!obj.getMeasurements().containsKey("TileNumber")) continue;
+                            tiles.add(obj);
+                        }
+                    } finally {
+                        close(data);
                     }
                 } catch (Exception e) {
                     logger.warn("Could not read tile detections on '{}': {}", entry.getImageName(), e.getMessage());
