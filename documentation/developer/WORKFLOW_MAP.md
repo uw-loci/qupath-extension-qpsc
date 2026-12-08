@@ -2463,7 +2463,7 @@ writes DS Y consumed by Consumer Z."
 | W1b | DS9 (SLIDE_POSITION/CARRIER/MS_RUN_ID) | W21 StageMapWindow, W1 per-slot | Multi-slide carrier tracking |
 | (User dialog) | DS9 (SOURCE_MICROSCOPE) | W1 source-mismatch gate, W21 source dropdown | Set at scanner import; NEVER overwrite from StageMapWindow (commit d531d696) |
 | W1, W2, W14 (StitchingHelper) | DS9 (ACQUIRED_ON_MICROSCOPE) | W1a cross-scope gate, W12/W13 back-prop | Macro entries do NOT carry this field |
-| W14 (StitchingHelper) | DS9 (SOURCE_ROI_*) | W13 back-prop ground-truth path | Bypasses alignment chain when present |
+| W14 (StitchingHelper) | DS9 (SOURCE_ROI_*) | W12/W13 propagation ground-truth path (both directions) | Bypasses alignment chain when present |
 | W14 (StitchingHelper) | DS9 (STAGE_BOUNDS_*, STITCHER_FLIP_*) | W19 Go-To-Centroid (tier 3 fallback) | Self-contained Move-to-Centroid record |
 | W22 (SetupWizard) | DS3 (microscope YAML) | EVERY workflow via MicroscopeConfigManager | Loaded once per process |
 | W20 ProbeStageAfWorkflow | DS3 (stage.streaming_af.*) | All AF-using workflows | OWS3 INCOMPATIBLE; keep disabled |
