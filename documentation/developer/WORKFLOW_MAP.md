@@ -1913,7 +1913,7 @@ invariants:
   - "SOURCE_MICROSCOPE is per-import; never overwrite from StageMapWindow dropdown (commit d531d696)."
   - "ACQUIRED_ON_MICROSCOPE is per-import-at-acquisition-time. Macro entries do NOT carry this field."
   - "BASE_IMAGE chain MUST be walked via AlignmentHelper.resolveMacroLookupKey to find macro-owning ancestor."
-  - "SOURCE_ROI_* is base-pixel coords on the UNFLIPPED base entry; SOURCE_ROI_FLIP_* records mirror flag relative to the rectangle when derived from a flipped sibling."
+  - "SOURCE_ROI_* is base-pixel coords on the UNFLIPPED, UNROTATED base entry; SOURCE_ROI_FLIP_* and SOURCE_ROI_ROTATION_DEG record the mirror and quarter-turn of the working image the rectangle was taken from."
   - "STAGE_BOUNDS_* + STITCHER_FLIP_* allow Move-to-Centroid to reconstruct pixel->stage without DS6 (cross-scope guard, restructured directory, legacy file)."
   - "bakedParity / isCameraView / getRotationDeg are the canonical readers (not direct metadata lookup, and never the entry NAME: '(rotated N) (Camera View)' is for the user only). FlipResolver composes them with the preset for the current flip."
   - "getSiblingsByBaseImage enumerates entries sharing the same BASE_IMAGE -- used for flipped sibling resolution."
