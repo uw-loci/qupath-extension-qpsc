@@ -1887,7 +1887,8 @@ fields_fov:
   FOV_Y_UM = "fov_y_um": double
 fields_source_roi:
   SOURCE_ROI_X_PX, SOURCE_ROI_Y_PX, SOURCE_ROI_W_PX, SOURCE_ROI_H_PX: double (ground-truth source rectangle on unflipped base, base-pixel coords)
-  SOURCE_ROI_FLIP_X, SOURCE_ROI_FLIP_Y: bool (true when bbox derived from tile detections on a flipped sibling)
+  SOURCE_ROI_FLIP_X, SOURCE_ROI_FLIP_Y: bool (mirror flags of the working image the rectangle was taken from)
+  SOURCE_ROI_ROTATION_DEG = "source_roi_rotation_deg": int, 0/90/180/270 (quarter-turn rotation of that working image; a stamp at another rotation than the sub's parent is stale and is replaced)
 fields_stage_bounds:
   STAGE_BOUNDS_X1_UM, Y1_UM, X2_UM, Y2_UM: double (bounding-box image stage extent including half-FOV overshoot)
   STITCHER_FLIP_X, STITCHER_FLIP_Y: bool (stitcher flips applied at pyramid build time)
@@ -2408,7 +2409,7 @@ written_by:
 read_by:
   - "W12, W13 propagation execute path"
 invariants:
-  - "Tile-detection ground-truth path (SOURCE_ROI_*) bypasses this chain entirely."
+  - "Recorded source rectangle (SOURCE_ROI_*) and tile-detection placement bypass this chain entirely; only the slide-alignment source uses it. Both directions share PropagationMapping."
 ```
 
 ### Cross-cutting / less-commonly-touched
@@ -2630,10 +2631,10 @@ real outages. Each item names the surface(s) and workflow(s) it applies to.
     silent nullification of orientation-dialog / preset-driven flips. (Commit
     1dd83ced, 2026-05-26.) Affects: ImageFlipHelper, W3, W21.
 
-22. **Tile-detection ground-truth path in back-prop BYPASSES alignment / flip /
-    half-FOV chain.** When tile detections from `TilingUtilities` are present
-    on the parent, back-prop uses pure linear interpolation. PRESERVE this
-    path. Affects: W13, DS9 (SOURCE_ROI_*).
+22. **Tile-detection ground-truth path in propagation (both directions) BYPASSES alignment / flip /
+    half-FOV chain.** When a recorded source rectangle or tile detections from `TilingUtilities`
+    are present, propagation uses pure linear interpolation. PRESERVE this
+    path. Affects: W12, W13, DS9 (SOURCE_ROI_*).
 
 23. **Stitching cleanup race produces 'Failed to read tile region from _temp_*'
     storms.** Fixed by tiles-to-pyramid `0d7da0a` (compositor closed flag) +
@@ -2702,11 +2703,11 @@ real outages. Each item names the surface(s) and workflow(s) it applies to.
     `PersistentPreferences`.** Other dialogs re-seed from these. Don't change
     naming without coordinated dialog updates. Affects: DS24, multiple dialogs.
 
-37. **`SOURCE_ROI_FLIP_X/Y` records mirror flag relative to the rectangle when
-    the bbox was derived from tile detections on a flipped sibling.** The
-    rectangle is stored in unflipped-base coords (so it lines up with the
-    entry being written), but the sub-image's pixel layout is mirrored.
-    Affects: DS9, W13.
+37. **`SOURCE_ROI_FLIP_X/Y` and `SOURCE_ROI_ROTATION_DEG` record the orientation of the
+    working image the rectangle was taken from.** The rectangle is stored in unrotated,
+    unflipped-base coords (so it lines up with the base being written), but the
+    sub-image's pixel layout follows the working image's rotation and mirror. A stamp whose
+    rotation differs from the sub's parent is stale and is replaced. Affects: DS9, W12, W13.
 
 38. **`ChannelResolutionService.isEmptySelectionForChannelBasedModality` fires
     early** to refuse channel-based modalities with no channels selected.
