@@ -115,6 +115,8 @@ The BoundingBox-derived alignment in `ImageMetadataManager.buildBoundingBoxPixel
 
 Annotations live on the unflipped base entry. The optional "(Camera View)" companion, when present, mirrors annotation coordinates via `TransformationFunctions.transformHierarchy` so back-propagation keeps the two in sync. Full-resolution pixel coordinates are interpreted in the unflipped pixel frame for transform purposes.
 
+**Propagation uses one mapping per sub-image (`controller/PropagationMapping`).** Forward propagation, back propagation and the SIFT refinement all take `PropagationMapping.resolve(ctx, sub).subToBase()` or its inverse; do not build a second chain. The base -> working-image step is `PropagationMapping.baseToWorking(rotationDeg, flipX, flipY, baseW, baseH)`: the quarter rotation (`lp_rotation_deg`) first, then the baked parity against the **rotated** dimensions, both read from the sub's parent entry (`original_image_id`). Applying only the mirror, with the unrotated dimensions, is what sent objects to the wrong place for subs acquired from a `(rotated 270) (Camera View)` companion. The mapping comes from, in order: the stamped source rectangle (`source_roi_*_px` plus `source_roi_rotation_deg` and the flip flags), the tile detections on the parent, and last the slide alignment with the sub's stage transform (stage bounds + stitcher flips when stamped, else `xy_offset - halfFOV`). The first two are independent of the stage frame; the third is only valid while the alignment on file is the one the sub was acquired with.
+
 ### Step 2: Transform stored in working entry's pixel frame (no load-time baking)
 
 Each per-slide alignment JSON records, in `flipMacroX/Y`, the pixel frame the transform was saved in. On load, `AlignmentHelper.checkForSlideAlignment` returns this transform as-is; no frame conversion or flip baking is applied. This works because the save sites and the workflow operate on the **same entry**:
@@ -515,6 +517,7 @@ is axis-aligned with the QuPath image; the alignment transform's rotation dispro
 | `geometry/FlipResolver.java` | Resolves macro flip in priority order: per-image metadata (legacy), active preset, per-detector YAML, default false |
 | `geometry/ImageFlipHelper.java` | `validateAndFlipIfNeeded` -- ensures a `(flipped X|Y|XY)` sibling exists and is the open entry on scopes where the active `(source_scanner, target_microscope)` preset has `flipMacroX/Y = true`. For visual UX during alignment only; not authoritative for flip state. **No-op when the open entry is a sub-acquisition** (sub-images do not have flipped siblings). |
 | `controller/workflow/AlignmentHelper.java` | `checkForSlideAlignment` — loads per-slide alignment JSON and returns the transform in its saved frame; `flipMacroX/Y` documents the frame but no baking is applied |
+| `controller/PropagationMapping.java` | The one sub-image <-> base mapping used by forward and back propagation and SIFT refinement; `baseToWorking` (rotation then mirror) |
 | `controller/ForwardPropagationWorkflow.java` | `createFlip(flipX, flipY, w, h)` flip transform; back/forward propagation also baked through this |
 | `acquisition/TilingUtilities.java` | Grid computation with axis inversion |
 | `focus/ZFocusPredictionModel.java` | Tilt correction model |

@@ -792,6 +792,8 @@ key_invariants:
   - "Three-tier alignment lookup: macro JSON -> derived JSON -> entry STAGE_BOUNDS. AlignmentHelper is macro-only (Layer 2 gate); the tier 2/3 fallbacks are handled INSIDE the propagation builder, not by adding tier 2 to AlignmentHelper."
   - "FOV depends on OBJECTIVE AT ACQUISITION TIME (entry metadata), not current objective."
   - "Half-FOV offset is required -- missing it shifts annotations by half a tile."
+  - "ONE mapping per sub-image (PropagationMapping.resolve) serves forward, back and SIFT refinement. Order: stamped source rectangle -> tile detections on the parent -> slide alignment."
+  - "Base -> working image is rotation (lp_rotation_deg) THEN mirror (baked parity) against the rotated dimensions, read from the sub's parent entry. Never mirror alone."
 ```
 
 ### W13: ForwardPropagationWorkflow.runBack (back-prop)
@@ -809,9 +811,10 @@ reads:
 writes:
   - DS27 (annotations on parent macro)
 key_invariants:
-  - "When tile detections from TilingUtilities are present on the parent, back-prop BYPASSES the alignment / flip / half-FOV chain entirely in favor of pure linear interpolation. PRESERVE THAT PATH."
+  - "When tile detections from TilingUtilities are present on the parent, propagation (both directions) BYPASSES the alignment / half-FOV chain in favor of pure linear interpolation inside the tile rectangle. PRESERVE THAT PATH."
+  - "Back-prop copies onto every companion of the base through that companion's own rotation and mirror (PropagationMapping.baseToWorking)."
   - "Cross-scope back-prop MUST use the SOURCE scope's alignment, not the active scope's, because the stored offset lives in the source scope's stage frame."
-  - "SOURCE_ROI_FLIP_X/Y handles tile-detection-derived rectangles from flipped-sibling entries."
+  - "SOURCE_ROI_FLIP_X/Y and SOURCE_ROI_ROTATION_DEG record the orientation of the parent the rectangle was taken from; a stamp at another rotation than the parent's is stale and is replaced."
 ```
 
 ### W14: StitchingHelper (helper -- referenced by W1, W2, W3, W10, W11)

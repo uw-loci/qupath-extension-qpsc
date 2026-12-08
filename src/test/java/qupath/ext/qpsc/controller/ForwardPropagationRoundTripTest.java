@@ -9,18 +9,10 @@ import org.junit.jupiter.api.Test;
 /**
  * Pure-math tests for the propagation transform chain.
  *
- * <p>The full {@code propagateForward} / {@code propagateBack} methods read from
- * QuPath {@code ImageData} and project entries, which require a live project
- * to drive end-to-end. These tests pin down the building blocks instead:
- *
- * <ul>
- *   <li>{@link ForwardPropagationWorkflow#createFlip} -- flip transform geometry.</li>
- *   <li>The XOR delta-flip used by {@code propagateBackFanOut} -- a point in the
- *       canonical sibling's pixel frame maps to its mirror in any other sibling
- *       whose flip differs by exactly one axis.</li>
- *   <li>{@code subToStage} composed with the inverse of a fabricated
- *       {@code baseToStage} round-trips a known landmark to within 1 pixel.</li>
- * </ul>
+ * <p>Pins the building blocks: {@link ForwardPropagationWorkflow#createFlip} and a
+ * base -> stage -> sub-image round trip. The mapping propagation actually uses, including
+ * rotated working images, is covered by {@code PropagationMappingTest} and
+ * {@code PropagationOnRotatedCompanionTest}.
  */
 class ForwardPropagationRoundTripTest {
 
@@ -112,7 +104,7 @@ class ForwardPropagationRoundTripTest {
         baseToStage.translate(1234.0, 5678.0);
         baseToStage.scale(0.5, 0.5);
 
-        // Sub-image parameters (matches what propagateForward / propagateBack consume).
+        // Sub-image parameters, as the alignment route reads them.
         double subPixelSize = 0.25; // um/pixel (4x sampling)
         double[] xyOffset = {1500.0, 5800.0}; // top-left of sub in stage microns
         double halfFovX = 50.0;

@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Propagation Manager: objects land correctly on images acquired from a rotated slide.** Sub-images acquired from a `(rotated N) (Camera View)` entry (the vertical slots of the four-slide holder) received base annotations mirrored but not turned, so they landed far from the tissue they marked. Forward, Back and the SIFT refinement now share one base-to-sub-image mapping that applies the working image's rotation and mirror together.
+  - Forward now uses the tile detections left on the working image (or the recorded source rectangle) before the slide alignment, as Back already did, so it stays right after a slide is realigned or moved to another slot. The results pane says which source placed each sub-image.
+  - Back copies onto every companion of the base, rotated ones included.
+  - SIFT refinement turns the base region into the sub-image's orientation before matching and applies the measured shift in the right direction and axes.
+  - A source rectangle recorded by an earlier Back run on a rotated slide is recognized as stale and replaced.
+  - The "Auto-create missing flipped siblings" checkbox, which had no effect, is gone.
+
 - **Tiles are not deleted without asking when the derived images were not computed.** When the server could not compute retardance and orientation for an LC-PolScope run it now leaves a note in the tile folder, and with tile handling set to *Delete* QPSC asks *Keep tiles* or *Delete tiles* before cleanup, giving the server's reason. The question is modal, stays on top, and opens clear of the Live Viewer, Stage Map and other always-on-top windows where the screen has room. Before, the server said the raw states were kept for offline reconstruction and cleanup deleted them minutes later. Needs a server from 2026-12-08 or later.
 
 - **A server that stops answering says what to try.** The Microscope Server Errors window and the *Microscope Server Unresponsive* dialog now say that a command to Micro-Manager or the hardware has probably not returned, and to restart Micro-Manager or the hardware and then the server. The advice shown for a Micro-Manager device error no longer assumes one camera.

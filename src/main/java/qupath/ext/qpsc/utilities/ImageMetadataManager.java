@@ -110,6 +110,8 @@ public class ImageMetadataManager {
     // mirrored along that axis relative to the rectangle.
     public static final String SOURCE_ROI_FLIP_X = "source_roi_flip_x";
     public static final String SOURCE_ROI_FLIP_Y = "source_roi_flip_y";
+    /** Quarter rotation (0/90/180/270) of the frame the source rectangle's flip flags apply in. */
+    public static final String SOURCE_ROI_ROTATION_DEG = "source_roi_rotation_deg";
 
     // Stage bounds of a BoundingBox-acquired stitched image (microns), recorded
     // by StitchingHelper.autoRegisterBoundsTransformIfAvailable. These describe
@@ -693,25 +695,25 @@ public class ImageMetadataManager {
     }
 
     /**
-     * Stamp the ground-truth source rectangle (in unflipped-base pixel
-     * coords) onto a sub-acquisition entry. Used by back-propagation as
-     * authoritative placement when the alignment / flip math disagrees with
-     * what the user actually drew.
-     */
-    public static void setSourceRoiPx(ProjectImageEntry<?> entry, double x, double y, double w, double h) {
-        setSourceRoiPx(entry, x, y, w, h, false, false);
-    }
-
-    /**
-     * Stamp a ground-truth rectangle along with axis-flip flags. When the
-     * rectangle was derived from tile detections on a flipped sibling
-     * entry, the sub_px X / Y axis is reversed inside the rectangle even
-     * though the rectangle itself is recorded in unflipped-base
-     * coordinates; the flags let the back-prop GT path apply the right
-     * sign when interpolating sub_px positions into the rectangle.
+     * Stamp a source rectangle with the orientation of the image it was drawn on.
+     *
+     * <p>The rectangle is in unflipped, unrotated base pixels. The sub-image's own axes are
+     * those of the working image it was acquired from, which is the base rotated by
+     * {@code rotationDeg} and then mirrored by {@code flipX}/{@code flipY}.
+     *
+     * @param rotationDeg quarter rotation of the working image (0, 90, 180 or 270)
+     * @param flipX mirror applied after the rotation, X axis
+     * @param flipY mirror applied after the rotation, Y axis
      */
     public static void setSourceRoiPx(
-            ProjectImageEntry<?> entry, double x, double y, double w, double h, boolean flipX, boolean flipY) {
+            ProjectImageEntry<?> entry,
+            double x,
+            double y,
+            double w,
+            double h,
+            boolean flipX,
+            boolean flipY,
+            int rotationDeg) {
         if (entry == null) return;
         Map<String, String> meta = entry.getMetadata();
         meta.put(SOURCE_ROI_X_PX, String.valueOf(x));
@@ -722,6 +724,23 @@ public class ImageMetadataManager {
         else meta.remove(SOURCE_ROI_FLIP_X);
         if (flipY) meta.put(SOURCE_ROI_FLIP_Y, "1");
         else meta.remove(SOURCE_ROI_FLIP_Y);
+        meta.put(SOURCE_ROI_ROTATION_DEG, String.valueOf(((rotationDeg % 360) + 360) % 360));
+    }
+
+    /**
+     * Rotation stored with the source rectangle.
+     *
+     * @return 0, 90, 180 or 270; 0 when the stamp has no rotation
+     */
+    public static int getSourceRoiRotationDeg(ProjectImageEntry<?> entry) {
+        if (entry == null) return 0;
+        String v = entry.getMetadata().get(SOURCE_ROI_ROTATION_DEG);
+        if (v == null) return 0;
+        try {
+            return ((Integer.parseInt(v.trim()) % 360) + 360) % 360;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /**

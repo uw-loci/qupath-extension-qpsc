@@ -38,18 +38,16 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import qupath.ext.qpsc.config.MicroscopeConfigManager;
 import qupath.ext.qpsc.controller.ForwardPropagationWorkflow;
 import qupath.ext.qpsc.controller.ForwardPropagationWorkflow.Direction;
 import qupath.ext.qpsc.controller.ForwardPropagationWorkflow.FanOutResult;
 import qupath.ext.qpsc.controller.ForwardPropagationWorkflow.MissingSourceConfigException;
+import qupath.ext.qpsc.controller.PropagationMapping;
 import qupath.ext.qpsc.preferences.PersistentPreferences;
-import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.ui.DialogOwner;
 import qupath.ext.qpsc.ui.QpscWindows;
 import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UserErrors;
-import qupath.ext.qpsc.utilities.AffineTransformManager;
 import qupath.ext.qpsc.utilities.ImageMetadataManager;
 import qupath.lib.common.GeneralTools;
 import qupath.lib.gui.QuPathGUI;
@@ -135,13 +133,6 @@ public final class PropagationManagerDialog {
         else forwardBtn.setSelected(true);
         HBox dirBox = new HBox(12, new Label("Direction:"), forwardBtn, backBtn);
         dirBox.setAlignment(Pos.CENTER_LEFT);
-
-        // -- Auto-create toggle (only meaningful for BACK) -----------------
-        CheckBox autoCreateCheck = new CheckBox("Auto-create missing flipped siblings");
-        autoCreateCheck.setSelected(true);
-        autoCreateCheck.setTooltip(new Tooltip("When fanning back-propagated annotations, create the missing "
-                + "(Camera View) companion on demand so cross-microscope acquisitions can use it."));
-        autoCreateCheck.disableProperty().bind(forwardBtn.selectedProperty());
 
         // -- Replace-existing toggle ---------------------------------------
         CheckBox replaceExistingCheck = new CheckBox("Remove existing objects of copied classes");
@@ -456,17 +447,15 @@ public final class PropagationManagerDialog {
         Button refreshBtn = new Button("Refresh classes");
         refreshBtn.setOnAction(e -> refreshClasses.run());
 
-        // "Record source ROI" button: stamps the bounds of the currently-selected
-        // annotation on the open base entry as ground-truth source rectangle on
-        // every sub-acquisition in every checked group whose unflipped base
-        // matches the open entry. Lets the user retrofit existing data without
-        // re-acquiring -- back-prop then bypasses alignment math entirely.
+        // Records the selected annotation's bounds on the open base as the source rectangle
+        // of every sub-acquisition in the checked groups of that base, for data whose tile
+        // detections are gone and whose alignment no longer applies.
         Button stampRoiBtn = new Button("Record source ROI");
         stampRoiBtn.setTooltip(new Tooltip("Open the unflipped base image, select the annotation that marks "
                 + "where these sub-acquisitions came from, then click here. "
-                + "Each checked group whose base matches the open image will "
-                + "get the rect stamped as ground truth on its sub-acquisitions, "
-                + "so back-propagation lands exactly inside that region."));
+                + "Each checked group whose base matches the open image gets the rectangle "
+                + "recorded on its sub-acquisitions, and propagation in either direction "
+                + "then places objects from it instead of from the slide alignment."));
         stampRoiBtn.setOnAction(e -> stampSourceRoi(qupath, project, groups, results));
 
         Button propagateBtn = new Button("Propagate");
@@ -481,7 +470,6 @@ public final class PropagationManagerDialog {
                 unclassifiedCheck,
                 forwardBtn,
                 backBtn,
-                autoCreateCheck,
                 replaceExistingCheck,
                 excludePartialCheck,
                 siftRefineCheck,
@@ -512,7 +500,6 @@ public final class PropagationManagerDialog {
                 subListLabel,
                 subScroll,
                 new Separator(),
-                autoCreateCheck,
                 replaceExistingCheck,
                 excludePartialCheck,
                 siftRow,
@@ -547,7 +534,6 @@ public final class PropagationManagerDialog {
             CheckBox unclassifiedCheck,
             RadioButton forwardBtn,
             RadioButton backBtn,
-            CheckBox autoCreateCheck,
             CheckBox replaceExistingCheck,
             CheckBox excludePartialCheck,
             CheckBox siftRefineCheck,
@@ -582,7 +568,6 @@ public final class PropagationManagerDialog {
                 .filter(e -> e.getValue().isSelected())
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toSet());
-        boolean autoCreate = autoCreateCheck.isSelected();
         boolean replaceExisting = replaceExistingCheck.isSelected();
         boolean excludePartial = excludePartialCheck.isSelected();
         boolean siftRefine = siftRefineCheck.isSelected();
@@ -652,51 +637,29 @@ public final class PropagationManagerDialog {
                             String baseName = grp.getBaseName();
                             appendStatus(results, "[" + baseName + "]\n");
 
-                            AffineTransformManager.SlideAlignmentResult slideResult;
-                            AffineTransform alignment;
+                            ProjectImageEntry<BufferedImage> base = pickBase(grp);
+                            if (base == null) {
+                                appendStatus(results, "  no base image found\n");
+                                Platform.runLater(() -> grp.setStatus("no base"));
+                                continue;
+                            }
+                            PropagationMapping.Context ctx;
                             try {
-                                // Macro-frame JSON first; then fall back to the derived/
-                                // sub-frame JSON for bases that are themselves auto-
-                                // registered stitches (the no-macro PPM/OWS3 chain case,
-                                // where there's no Ocus40 macro and the "base" is the
-                                // first stage-bounded acquisition on the scope itself).
-                                // sub-frame derived JSONs still record flipMacroX/Y, so
-                                // back-prop's flip-recovery branch reads them the same way.
-                                slideResult = AffineTransformManager.loadSlideAlignmentWithFrame(project, baseName);
-                                if (slideResult == null) {
-                                    slideResult =
-                                            AffineTransformManager.loadDerivedAlignmentWithFrame(project, baseName);
-                                }
-                                alignment = (slideResult != null) ? slideResult.getTransform() : null;
+                                ctx = new PropagationMapping.Context(
+                                        project, baseName, PropagationMapping.ImageFacts.read(base), grp.getSiblings());
                             } catch (Exception ex) {
-                                appendStatus(results, "  alignment error: " + ex.getMessage() + "\n");
-                                Platform.runLater(() -> grp.setStatus("alignment error"));
+                                appendStatus(results, "  read error: " + ex.getMessage() + "\n");
+                                logger.error("Could not read base image '{}'", base.getImageName(), ex);
+                                Platform.runLater(() -> grp.setStatus("read error"));
                                 continue;
                             }
-                            if (alignment == null) {
-                                appendStatus(
-                                        results,
-                                        "  no alignment file found (checked macro-frame and derived/ sub-frame)\n");
-                                Platform.runLater(() -> grp.setStatus("no alignment"));
-                                continue;
-                            }
+                            Map<ProjectImageEntry<BufferedImage>, PropagationMapping> mappings = new LinkedHashMap<>();
 
                             if (dir == Direction.FORWARD) {
-                                ProjectImageEntry<BufferedImage> base = pickForwardBase(grp);
-                                if (base == null) {
-                                    appendStatus(results, "  no base sibling found\n");
-                                    Platform.runLater(() -> grp.setStatus("no base"));
-                                    continue;
-                                }
                                 List<PathObject> sourceObjects;
-                                int baseWidth;
-                                int baseHeight;
                                 try {
                                     sourceObjects = ForwardPropagationWorkflow.loadFilteredObjects(
                                             base, selectedClasses, includeUnclassified);
-                                    var baseData = base.readImageData();
-                                    baseWidth = baseData.getServer().getWidth();
-                                    baseHeight = baseData.getServer().getHeight();
                                 } catch (Exception ex) {
                                     appendStatus(results, "  read error: " + ex.getMessage() + "\n");
                                     logger.error("Could not read base hierarchy", ex);
@@ -708,99 +671,6 @@ public final class PropagationManagerDialog {
                                     Platform.runLater(() -> grp.setStatus("0 obj"));
                                     continue;
                                 }
-                                // Resolve alignment-frame flip with this priority:
-                                //   1. The first sub's parent entry (via original_image_id) FLIP_X/Y metadata.
-                                //      This is the most direct signal -- the alignment was built in that entry's
-                                //      pixel frame, so its FLIP_X/Y are by definition the alignment-frame flips.
-                                //   2. The per-slide JSON's flipMacroX/Y.
-                                //   3. The active microscope's preset for the source scanner.
-                                // Priority 1 sits ahead of 2 because a JSON written by an older
-                                // ManualAlignmentPath can hold (false, false) even when the alignment was
-                                // built in the flipped sibling's frame. Such a JSON *claims*
-                                // hasFlipFrame=true but encodes the wrong values, so falling back to
-                                // priority 2 would produce 0 propagated objects. The parent's
-                                // FLIP_X/Y metadata (set when the entry was first imported) is reliable.
-                                boolean alignFlipX = false;
-                                boolean alignFlipY = false;
-                                String flipSource = "default-no-flip";
-                                Boolean parentFlipX = null;
-                                Boolean parentFlipY = null;
-                                for (ProjectImageEntry<BufferedImage> sub : grp.getSubAcquisitions()) {
-                                    String parentId = ImageMetadataManager.getOriginalImageId(sub);
-                                    if (parentId == null) continue;
-                                    for (ProjectImageEntry<BufferedImage> e : project.getImageList()) {
-                                        if (parentId.equals(e.getID())) {
-                                            boolean[] parentParity = ImageMetadataManager.bakedParity(e);
-                                            parentFlipX = parentParity[0];
-                                            parentFlipY = parentParity[1];
-                                            logger.info(
-                                                    "ForwardProp: sub parent entry='{}' flipX={} flipY={}",
-                                                    e.getImageName(),
-                                                    parentFlipX,
-                                                    parentFlipY);
-                                            break;
-                                        }
-                                    }
-                                    if (parentFlipX != null) break;
-                                }
-                                if (parentFlipX != null) {
-                                    alignFlipX = parentFlipX;
-                                    alignFlipY = parentFlipY;
-                                    flipSource = "sub parent metadata";
-                                    // Warn when the JSON disagrees (an older ManualAlignmentPath wrote wrong flips).
-                                    if (slideResult != null && slideResult.hasFlipFrame()) {
-                                        boolean jsonX = Boolean.TRUE.equals(slideResult.getFlipMacroX());
-                                        boolean jsonY = Boolean.TRUE.equals(slideResult.getFlipMacroY());
-                                        if (jsonX != alignFlipX || jsonY != alignFlipY) {
-                                            logger.warn(
-                                                    "ForwardProp: slide JSON flipX/Y=({}, {}) disagrees with "
-                                                            + "sub parent flipX/Y=({}, {}); using parent metadata. "
-                                                            + "JSON was probably written by pre-45ca489 ManualAlignmentPath; "
-                                                            + "re-run Microscope Alignment to refresh the JSON.",
-                                                    jsonX,
-                                                    jsonY,
-                                                    alignFlipX,
-                                                    alignFlipY);
-                                        }
-                                    }
-                                } else if (slideResult != null && slideResult.hasFlipFrame()) {
-                                    alignFlipX = Boolean.TRUE.equals(slideResult.getFlipMacroX());
-                                    alignFlipY = Boolean.TRUE.equals(slideResult.getFlipMacroY());
-                                    flipSource = "slide JSON";
-                                } else {
-                                    try {
-                                        String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
-                                        String activeScope = null;
-                                        MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstanceIfAvailable();
-                                        if (mgr != null) activeScope = mgr.getMicroscopeName();
-                                        if (configPath != null && !configPath.isEmpty() && activeScope != null) {
-                                            AffineTransformManager presetMgr = new AffineTransformManager(
-                                                    new java.io.File(configPath).getParent());
-                                            for (String scanner :
-                                                    presetMgr.getDistinctSourceScannersForMicroscope(activeScope)) {
-                                                AffineTransformManager.TransformPreset p =
-                                                        presetMgr.getBestPresetForPair(scanner, activeScope);
-                                                if (p != null && p.hasFlipState()) {
-                                                    alignFlipX = Boolean.TRUE.equals(p.getFlipMacroX());
-                                                    alignFlipY = Boolean.TRUE.equals(p.getFlipMacroY());
-                                                    flipSource = "preset '" + p.getName() + "'";
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                    } catch (Exception e) {
-                                        logger.warn(
-                                                "ForwardProp: could not resolve fallback flip from preset: {}",
-                                                e.getMessage());
-                                    }
-                                }
-                                logger.info(
-                                        "ForwardProp: alignFlipX={}, alignFlipY={} (source={}); base={}x{} px",
-                                        alignFlipX,
-                                        alignFlipY,
-                                        flipSource,
-                                        baseWidth,
-                                        baseHeight);
                                 appendStatus(
                                         results,
                                         "  source: " + base.getImageName() + " (" + sourceObjects.size()
@@ -810,6 +680,8 @@ public final class PropagationManagerDialog {
                                 for (ProjectImageEntry<BufferedImage> sub : grp.getSubAcquisitions()) {
                                     if (!selectedSubs.contains(sub)) continue;
                                     try {
+                                        PropagationMapping mapping = PropagationMapping.resolve(ctx, sub);
+                                        mappings.put(sub, mapping);
                                         if (replaceExisting) {
                                             int removed =
                                                     removeMatchingObjects(sub, selectedClasses, includeUnclassified);
@@ -822,16 +694,8 @@ public final class PropagationManagerDialog {
                                                 touchedEntries.add(sub);
                                             }
                                         }
-                                        List<PathObject> newObjs =
-                                                ForwardPropagationWorkflow.propagateForwardAndCapture(
-                                                        alignment,
-                                                        alignFlipX,
-                                                        alignFlipY,
-                                                        baseWidth,
-                                                        baseHeight,
-                                                        sourceObjects,
-                                                        sub,
-                                                        excludePartial);
+                                        List<PathObject> newObjs = ForwardPropagationWorkflow.propagateForward(
+                                                mapping, sourceObjects, sub, excludePartial);
                                         int count = newObjs.size();
                                         groupTotal += count;
                                         if (count > 0) {
@@ -840,7 +704,11 @@ public final class PropagationManagerDialog {
                                         }
                                         appendStatus(
                                                 results,
-                                                String.format("    -> %s: %d objects%n", sub.getImageName(), count));
+                                                String.format(
+                                                        "    -> %s: %d objects (placed from %s)%n",
+                                                        sub.getImageName(),
+                                                        count,
+                                                        mapping.source().label()));
                                     } catch (MissingSourceConfigException mce) {
                                         groupErrors++;
                                         missingConfigs.put(mce.sourceScope, mce.expectedConfigFilename);
@@ -863,16 +731,11 @@ public final class PropagationManagerDialog {
                                     }
                                 }
 
-                                // ------- SIFT post-propagation refinement (forward) -------
                                 if (siftRefine && !propagatedPerSub.isEmpty()) {
                                     try {
                                         runSiftRefinementForward(
                                                 base,
-                                                baseWidth,
-                                                baseHeight,
-                                                alignment,
-                                                alignFlipX,
-                                                alignFlipY,
+                                                mappings,
                                                 propagatedPerSub,
                                                 refKey,
                                                 refValue,
@@ -888,9 +751,8 @@ public final class PropagationManagerDialog {
                                     }
                                 }
                             } else {
-                                // Back-prop removal applies to base siblings (the targets of fan-out),
-                                // done once per group rather than per-sub so we don't repeatedly
-                                // delete and re-add as multiple subs back-prop into the same base.
+                                // Clear the base and its companions once per group, not per sub, so
+                                // several subs writing to the same base do not delete each other's copies.
                                 if (replaceExisting) {
                                     for (ProjectImageEntry<BufferedImage> sib : grp.getSiblings()) {
                                         try {
@@ -912,9 +774,6 @@ public final class PropagationManagerDialog {
                                         }
                                     }
                                 }
-                                // Track just-written objects per (sub -> entry -> objects)
-                                // so post-prop SIFT refinement can translate them by the
-                                // measured offset for each position.
                                 Map<
                                                 ProjectImageEntry<BufferedImage>,
                                                 Map<ProjectImageEntry<BufferedImage>, List<PathObject>>>
@@ -929,17 +788,14 @@ public final class PropagationManagerDialog {
                                                     results, "    " + sub.getImageName() + ": no matching objects\n");
                                             continue;
                                         }
+                                        PropagationMapping mapping = PropagationMapping.resolve(ctx, sub);
+                                        mappings.put(sub, mapping);
                                         FanOutResult fo = ForwardPropagationWorkflow.propagateBackFanOut(
-                                                project, baseName, alignment, subObjects, sub, autoCreate);
+                                                project, base, grp.getSiblings(), ctx.base(), mapping, subObjects, sub);
                                         groupTotal += fo.totalObjects;
                                         if (fo.totalObjects > 0) {
-                                            // Back-prop writes to the unflipped base of this group;
-                                            // mark every base sibling as potentially touched so the
-                                            // viewer reloads if one of them is currently open.
-                                            touchedEntries.addAll(grp.getSiblings());
-                                            if (fo.writtenByEntry != null && !fo.writtenByEntry.isEmpty()) {
-                                                writtenPerSub.put(sub, fo.writtenByEntry);
-                                            }
+                                            touchedEntries.addAll(fo.writtenByEntry.keySet());
+                                            writtenPerSub.put(sub, fo.writtenByEntry);
                                         }
                                         appendStatus(
                                                 results,
@@ -947,12 +803,6 @@ public final class PropagationManagerDialog {
                                                         + " objects)\n");
                                         for (String line : fo.perSiblingLog) {
                                             appendStatus(results, line + "\n");
-                                        }
-                                        if (fo.siblingsAutoCreated > 0) {
-                                            appendStatus(
-                                                    results,
-                                                    "  (auto-created " + fo.siblingsAutoCreated
-                                                            + " sibling(s) for fan-out)\n");
                                         }
                                     } catch (MissingSourceConfigException mce) {
                                         groupErrors++;
@@ -974,49 +824,32 @@ public final class PropagationManagerDialog {
                                     }
                                 }
 
-                                // ------- SIFT post-propagation refinement (back) -------
                                 if (siftRefine && !writtenPerSub.isEmpty()) {
                                     try {
-                                        ProjectImageEntry<BufferedImage> baseForSift = null;
-                                        for (ProjectImageEntry<BufferedImage> s : grp.getSiblings()) {
-                                            if (!ImageMetadataManager.isCameraView(s)) {
-                                                baseForSift = s;
-                                                break;
-                                            }
-                                        }
-                                        if (baseForSift == null
-                                                && !grp.getSiblings().isEmpty()) {
-                                            baseForSift = grp.getSiblings().get(0);
-                                        }
-                                        if (baseForSift != null) {
-                                            int bw = baseForSift
-                                                    .readImageData()
-                                                    .getServer()
-                                                    .getWidth();
-                                            int bh = baseForSift
-                                                    .readImageData()
-                                                    .getServer()
-                                                    .getHeight();
-                                            runSiftRefinementBack(
-                                                    baseForSift,
-                                                    bw,
-                                                    bh,
-                                                    alignment,
-                                                    writtenPerSub,
-                                                    refKey,
-                                                    refValue,
-                                                    results,
-                                                    siftFailures,
-                                                    siftRefinedCount,
-                                                    siftAttemptedCount,
-                                                    touchedEntries);
-                                        }
+                                        runSiftRefinementBack(
+                                                base,
+                                                ctx.base(),
+                                                mappings,
+                                                writtenPerSub,
+                                                refKey,
+                                                refValue,
+                                                results,
+                                                siftFailures,
+                                                siftRefinedCount,
+                                                siftAttemptedCount,
+                                                touchedEntries);
                                     } catch (Exception siftEx) {
                                         logger.error("SIFT back-refinement worker failed", siftEx);
                                         appendStatus(
                                                 results, "  SIFT refinement aborted: " + siftEx.getMessage() + "\n");
                                     }
                                 }
+                            }
+                            // Keep the source rectangles recorded while resolving the mappings.
+                            try {
+                                project.syncChanges();
+                            } catch (Exception syncEx) {
+                                logger.debug("syncChanges after group '{}': {}", baseName, syncEx.getMessage());
                             }
 
                             final int gt = groupTotal;
@@ -1188,7 +1021,20 @@ public final class PropagationManagerDialog {
             if (!grp.getBaseName().equals(openBase)) continue;
             matchedGroups++;
             for (ProjectImageEntry<BufferedImage> sub : grp.getSubAcquisitions()) {
-                ImageMetadataManager.setSourceRoiPx(sub, rx, ry, rw, rh);
+                // The sub-image has the orientation of the image it was acquired from.
+                int rotation = 0;
+                boolean[] parity = {false, false};
+                String parentId = ImageMetadataManager.getOriginalImageId(sub);
+                if (parentId != null) {
+                    for (ProjectImageEntry<BufferedImage> sibling : grp.getSiblings()) {
+                        if (parentId.equals(sibling.getID())) {
+                            rotation = ImageMetadataManager.getRotationDeg(sibling);
+                            parity = ImageMetadataManager.bakedParity(sibling);
+                            break;
+                        }
+                    }
+                }
+                ImageMetadataManager.setSourceRoiPx(sub, rx, ry, rw, rh, parity[0], parity[1], rotation);
                 stampedSubs++;
             }
         }
@@ -1204,7 +1050,7 @@ public final class PropagationManagerDialog {
         } else {
             msg = String.format(
                     "Stamped source ROI (%.0f, %.0f, %.0f x %.0f) onto %d sub(s) "
-                            + "across %d group(s). Run BACK propagation to use it as ground truth.",
+                            + "across %d group(s). Propagation in either direction now uses it.",
                     rx, ry, rw, rh, stampedSubs, matchedGroups);
         }
         results.appendText(msg + "\n");
@@ -1215,10 +1061,22 @@ public final class PropagationManagerDialog {
         Platform.runLater(() -> results.appendText(s));
     }
 
-    /** For FORWARD propagation, prefer an unflipped sibling as the source. */
-    private static ProjectImageEntry<BufferedImage> pickForwardBase(PropagationGroupItem grp) {
+    /**
+     * The unflipped, unrotated base of a group: the entry annotations live on. Falls back to
+     * the first entry that is not a Camera View companion, then to the first entry.
+     */
+    private static ProjectImageEntry<BufferedImage> pickBase(PropagationGroupItem grp) {
         List<ProjectImageEntry<BufferedImage>> siblings = grp.getSiblings();
         if (siblings.isEmpty()) return null;
+        for (ProjectImageEntry<BufferedImage> s : siblings) {
+            boolean[] parity = ImageMetadataManager.bakedParity(s);
+            if (!ImageMetadataManager.isCameraView(s)
+                    && ImageMetadataManager.getRotationDeg(s) == 0
+                    && !parity[0]
+                    && !parity[1]) {
+                return s;
+            }
+        }
         for (ProjectImageEntry<BufferedImage> s : siblings) {
             if (!ImageMetadataManager.isCameraView(s)) return s;
         }
@@ -1252,25 +1110,192 @@ public final class PropagationManagerDialog {
         return toRemove.size();
     }
 
+    /** The measured displacement of a sub-image's content relative to where the mapping put it. */
+    private record SiftShift(double dxUm, double dyUm, int inliers, double confidence) {}
+
+    /** Thrown when a position cannot be refined; the message is shown to the user. */
+    private static final class SiftSkip extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        SiftSkip(String message) {
+            super(message);
+        }
+    }
+
     /**
-     * Per-position SIFT refinement after forward propagation.
+     * Match one region of a sub-image against the base region the mapping pairs it with.
      *
-     * <p>Groups the just-propagated objects by {@code annotation_name}; for each
-     * position, finds the user-selected reference sub (via {@code refKey =
-     * refValue}), reads a base-side region and a reference-sub-side region as
-     * PNG, and runs image-vs-image SIFT to recover the residual offset. The
-     * resulting offset is applied as a sub-pixel translation to every just-
-     * propagated object on every sub at that position. Failures are appended
-     * to {@code siftFailures} so the worker can report them in a single block
-     * at the end of the run rather than burying them in the per-group log.
+     * <p>The base region is re-oriented to the sub-image's axes first, because a mirrored
+     * pair cannot be matched and a rotated pair gives an offset in the wrong axes.
+     *
+     * @param subRect [x, y, w, h] in sub-image pixels; clipped to the image here
+     * @return how far the sub-image's content sits from the base content, in microns along
+     *         the sub-image's axes (positive = right / down)
+     */
+    private static SiftShift measureSiftShift(
+            qupath.lib.images.servers.ImageServer<BufferedImage> baseServer,
+            double basePixelSize,
+            ProjectImageEntry<BufferedImage> refSub,
+            PropagationMapping mapping,
+            double[] subRect)
+            throws Exception {
+        var mc = qupath.ext.qpsc.service.microscope.MicroscopeController.getInstance();
+        var client = mc.getSocketClient();
+
+        var refServer = refSub.readImageData().getServer();
+        java.io.File baseTmp = null;
+        java.io.File subTmp = null;
+        try {
+            double refPixelSize = refServer.getPixelCalibration().getAveragedPixelSizeMicrons();
+            int subX = (int) Math.max(0, Math.floor(subRect[0]));
+            int subY = (int) Math.max(0, Math.floor(subRect[1]));
+            int subW = (int) Math.min(refServer.getWidth() - subX, Math.ceil(subRect[0] + subRect[2]) - subX);
+            int subH = (int) Math.min(refServer.getHeight() - subY, Math.ceil(subRect[1] + subRect[3]) - subY);
+            if (subW <= 0 || subH <= 0) throw new SiftSkip("sub-image region is empty after clipping");
+
+            double[] onBase = PropagationMapping.boundsOf(mapping.subToBase(), new double[] {subX, subY, subW, subH});
+            int baseX = (int) Math.max(0, Math.floor(onBase[0]));
+            int baseY = (int) Math.max(0, Math.floor(onBase[1]));
+            int baseW = (int) Math.min(baseServer.getWidth() - baseX, Math.ceil(onBase[0] + onBase[2]) - baseX);
+            int baseH = (int) Math.min(baseServer.getHeight() - baseY, Math.ceil(onBase[1] + onBase[3]) - baseY);
+            if (baseW <= 0 || baseH <= 0) throw new SiftSkip("base region is empty after clipping");
+
+            baseTmp = java.io.File.createTempFile("sift_prop_base_", ".png");
+            subTmp = java.io.File.createTempFile("sift_prop_sub_", ".png");
+            BufferedImage baseImg = baseServer.readRegion(qupath.lib.regions.RegionRequest.createInstance(
+                    baseServer.getPath(), 1.0, baseX, baseY, baseW, baseH));
+            baseImg = PropagationMapping.orient(baseImg, mapping.baseToSub());
+            javax.imageio.ImageIO.write(baseImg, "PNG", baseTmp);
+            BufferedImage subImg = refServer.readRegion(
+                    qupath.lib.regions.RegionRequest.createInstance(refServer.getPath(), 1.0, subX, subY, subW, subH));
+            javax.imageio.ImageIO.write(subImg, "PNG", subTmp);
+
+            String response = client.siftMatchTwoImages(
+                    baseTmp.getAbsolutePath(),
+                    subTmp.getAbsolutePath(),
+                    basePixelSize,
+                    refPixelSize,
+                    false,
+                    false,
+                    PersistentPreferences.getPropSiftMinPixelSize(),
+                    PersistentPreferences.getPropSiftRatioThreshold(),
+                    PersistentPreferences.getPropSiftMinMatchCount(),
+                    PersistentPreferences.getPropSiftContrastThreshold(),
+                    PersistentPreferences.getPropSiftNFeatures(),
+                    PersistentPreferences.getPropSiftMonoNormalization(),
+                    PersistentPreferences.getPropSiftPercentileLow(),
+                    PersistentPreferences.getPropSiftPercentileHigh(),
+                    PersistentPreferences.isPropSiftClaheEnabled(),
+                    PersistentPreferences.getPropSiftClaheClipLimit());
+            if (!response.startsWith("SUCCESS:")) {
+                throw new SiftSkip(response.startsWith("FAILED:") ? response.substring(7) : response);
+            }
+            String[] parts = response.substring(8).split("\\|");
+            String[] offsets = parts[0].split(",");
+            int inliers = 0;
+            double confidence = 0;
+            for (String part : parts) {
+                if (part.startsWith("inliers:")) inliers = Integer.parseInt(part.substring(8));
+                if (part.startsWith("confidence:")) confidence = Double.parseDouble(part.substring(11));
+            }
+            // The server reports the move that brings the second image onto the first, which
+            // is the opposite of where the second image's content sits.
+            return new SiftShift(-Double.parseDouble(offsets[0]), -Double.parseDouble(offsets[1]), inliers, confidence);
+        } finally {
+            if (baseTmp != null && !baseTmp.delete()) baseTmp.deleteOnExit();
+            if (subTmp != null && !subTmp.delete()) subTmp.deleteOnExit();
+            try {
+                refServer.close();
+            } catch (Exception e) {
+                logger.debug("Could not close reference sub-image server: {}", e.getMessage());
+            }
+        }
+    }
+
+    /** Bounds of a set of objects, as [x, y, w, h], or null when none has a ROI. */
+    private static double[] boundsOfObjects(List<PathObject> objects) {
+        double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+        for (PathObject o : objects) {
+            ROI roi = o.getROI();
+            if (roi == null) continue;
+            minX = Math.min(minX, roi.getBoundsX());
+            minY = Math.min(minY, roi.getBoundsY());
+            maxX = Math.max(maxX, roi.getBoundsX() + roi.getBoundsWidth());
+            maxY = Math.max(maxY, roi.getBoundsY() + roi.getBoundsHeight());
+        }
+        if (!Double.isFinite(minX)) return null;
+        return new double[] {minX, minY, maxX - minX, maxY - minY};
+    }
+
+    /** The sub-acquisition at a position whose metadata {@code refKey} equals {@code refValue}. */
+    private static ProjectImageEntry<BufferedImage> referenceSub(
+            List<ProjectImageEntry<BufferedImage>> positionSubs, String refKey, String refValue) {
+        for (ProjectImageEntry<BufferedImage> s : positionSubs) {
+            String mv = s.getMetadata().get(refKey);
+            if (mv != null && mv.equals(refValue)) return s;
+        }
+        return null;
+    }
+
+    private static boolean ensureSiftServer(TextArea results) {
+        var mc = qupath.ext.qpsc.service.microscope.MicroscopeController.getInstance();
+        if (mc.isConnected()) return true;
+        try {
+            mc.userTriggeredConnect();
+            return true;
+        } catch (Exception connectEx) {
+            appendStatus(results, "  SIFT skipped: server not connected (" + connectEx.getMessage() + ")\n");
+            return false;
+        }
+    }
+
+    /**
+     * Replace the objects named in {@code written} on an entry with copies moved by
+     * {@code shift}, and save the entry.
+     *
+     * @return number of objects moved
+     */
+    private static int shiftWrittenObjects(
+            ProjectImageEntry<BufferedImage> entry, List<PathObject> written, AffineTransform shift) throws Exception {
+        Set<String> targetNames = new HashSet<>();
+        for (PathObject p : written) targetNames.add(p.getName() == null ? "" : p.getName());
+        var data = entry.readImageData();
+        var hierarchy = data.getHierarchy();
+        // The captured objects belong to an ImageData that has been saved and dropped, so the
+        // freshly read copies are matched by name.
+        List<PathObject> candidates = new ArrayList<>();
+        for (PathObject existing : hierarchy.getAllObjects(false)) {
+            if (existing.isRootObject() || existing.getROI() == null) continue;
+            if (targetNames.contains(existing.getName() == null ? "" : existing.getName())) candidates.add(existing);
+        }
+        List<PathObject> replacements = new ArrayList<>();
+        for (PathObject existing : candidates) {
+            try {
+                PathObject shifted = qupath.lib.objects.PathObjectTools.transformObject(existing, shift, true, true);
+                if (shifted != null) replacements.add(shifted);
+            } catch (Exception transEx) {
+                logger.debug("SIFT shift failed on object: {}", transEx.getMessage());
+            }
+        }
+        if (replacements.isEmpty()) return 0;
+        hierarchy.removeObjects(candidates, true);
+        hierarchy.addObjects(replacements);
+        entry.saveImageData(data);
+        return replacements.size();
+    }
+
+    /**
+     * SIFT refinement after forward propagation.
+     *
+     * <p>Sub-acquisitions are grouped by {@code annotation_name}. For each position the
+     * reference sub-image (metadata {@code refKey} = {@code refValue}) is matched against
+     * the base region its mapping pairs it with, and the measured displacement is applied to
+     * the objects just written on every sub-image at that position.
      */
     private static void runSiftRefinementForward(
             ProjectImageEntry<BufferedImage> base,
-            int baseWidth,
-            int baseHeight,
-            AffineTransform baseToStage,
-            boolean alignFlipX,
-            boolean alignFlipY,
+            Map<ProjectImageEntry<BufferedImage>, PropagationMapping> mappings,
             Map<ProjectImageEntry<BufferedImage>, List<PathObject>> propagatedPerSub,
             String refKey,
             String refValue,
@@ -1280,309 +1305,107 @@ public final class PropagationManagerDialog {
             int[] attemptedCountOut,
             Set<ProjectImageEntry<BufferedImage>> touchedEntries)
             throws Exception {
-
-        // Read base-side metadata once -- shared across all positions.
-        var baseData = base.readImageData();
-        var baseServer = baseData.getServer();
-        double basePixelSize = baseServer.getPixelCalibration().getAveragedPixelSizeMicrons();
-        if (Double.isNaN(basePixelSize) || basePixelSize <= 0) {
-            appendStatus(results, "  SIFT refinement skipped: base has no pixel size\n");
-            return;
-        }
-
-        // Cache the SIFT settings once per call.
-        double minPxUm = PersistentPreferences.getPropSiftMinPixelSize();
-        double ratioThreshold = PersistentPreferences.getPropSiftRatioThreshold();
-        int minMatches = PersistentPreferences.getPropSiftMinMatchCount();
-        double contrastThreshold = PersistentPreferences.getPropSiftContrastThreshold();
-        double searchMarginUm = PersistentPreferences.getPropSiftSearchMarginUm();
-        int nFeatures = PersistentPreferences.getPropSiftNFeatures();
-        String monoNorm = PersistentPreferences.getPropSiftMonoNormalization();
-        double pctLow = PersistentPreferences.getPropSiftPercentileLow();
-        double pctHigh = PersistentPreferences.getPropSiftPercentileHigh();
-        boolean claheEnabled = PersistentPreferences.isPropSiftClaheEnabled();
-        double claheClip = PersistentPreferences.getPropSiftClaheClipLimit();
-
-        // Group subs by annotation_name so each "position" in stage space is
-        // refined together. PPM has 4 angles per position; OWS3 has 2 channels.
         Map<String, List<ProjectImageEntry<BufferedImage>>> byPosition = new LinkedHashMap<>();
         for (ProjectImageEntry<BufferedImage> sub : propagatedPerSub.keySet()) {
             String pos = sub.getMetadata().get(ImageMetadataManager.ANNOTATION_NAME);
             if (pos == null) pos = "(no annotation_name)";
             byPosition.computeIfAbsent(pos, k -> new ArrayList<>()).add(sub);
         }
-
         appendStatus(results, "  --- SIFT refinement (forward) ---\n");
+        if (!ensureSiftServer(results)) {
+            for (String position : byPosition.keySet()) siftFailures.add(position + ": server not connected");
+            attemptedCountOut[0] += byPosition.size();
+            return;
+        }
 
-        var mc = qupath.ext.qpsc.service.microscope.MicroscopeController.getInstance();
-        if (!mc.isConnected()) {
-            try {
-                mc.userTriggeredConnect();
-            } catch (Exception connectEx) {
-                appendStatus(results, "  SIFT skipped: server not connected (" + connectEx.getMessage() + ")\n");
-                for (String position : byPosition.keySet()) {
-                    siftFailures.add(position + ": server not connected");
-                }
-                attemptedCountOut[0] += byPosition.size();
+        var baseServer = base.readImageData().getServer();
+        try {
+            double basePixelSize = baseServer.getPixelCalibration().getAveragedPixelSizeMicrons();
+            if (Double.isNaN(basePixelSize) || basePixelSize <= 0) {
+                appendStatus(results, "  SIFT refinement skipped: base has no pixel size\n");
                 return;
             }
-        }
-        var client = mc.getSocketClient();
+            double searchMarginUm = PersistentPreferences.getPropSiftSearchMarginUm();
 
-        for (Map.Entry<String, List<ProjectImageEntry<BufferedImage>>> posEntry : byPosition.entrySet()) {
-            String position = posEntry.getKey();
-            List<ProjectImageEntry<BufferedImage>> positionSubs = posEntry.getValue();
-            attemptedCountOut[0]++;
+            for (Map.Entry<String, List<ProjectImageEntry<BufferedImage>>> posEntry : byPosition.entrySet()) {
+                String position = posEntry.getKey();
+                List<ProjectImageEntry<BufferedImage>> positionSubs = posEntry.getValue();
+                attemptedCountOut[0]++;
+                try {
+                    ProjectImageEntry<BufferedImage> refSub = referenceSub(positionSubs, refKey, refValue);
+                    if (refSub == null) {
+                        throw new SiftSkip(String.format("no sub matches %s=%s", refKey, refValue));
+                    }
+                    List<PathObject> refObjs = propagatedPerSub.get(refSub);
+                    double[] rect = refObjs == null ? null : boundsOfObjects(refObjs);
+                    if (rect == null) throw new SiftSkip("reference sub had no propagated objects");
+                    PropagationMapping mapping = mappings.get(refSub);
+                    double refPixelSize =
+                            PropagationMapping.ImageFacts.read(refSub).pixelSizeUm();
+                    double margin = searchMarginUm / refPixelSize;
+                    double[] subRect = {rect[0] - margin, rect[1] - margin, rect[2] + 2 * margin, rect[3] + 2 * margin};
 
-            // Pick the reference sub by metadata match.
-            ProjectImageEntry<BufferedImage> refSub = null;
-            for (ProjectImageEntry<BufferedImage> s : positionSubs) {
-                String mv = s.getMetadata().get(refKey);
-                if (mv != null && mv.equals(refValue)) {
-                    refSub = s;
-                    break;
-                }
-            }
-            if (refSub == null) {
-                String reason = String.format("no sub matches %s=%s", refKey, refValue);
-                siftFailures.add(position + ": " + reason);
-                appendStatus(results, "    " + position + ": SKIP (" + reason + ")\n");
-                continue;
-            }
+                    SiftShift shift = measureSiftShift(baseServer, basePixelSize, refSub, mapping, subRect);
 
-            List<PathObject> refObjs = propagatedPerSub.get(refSub);
-            if (refObjs == null || refObjs.isEmpty()) {
-                String reason = "reference sub had no propagated objects";
-                siftFailures.add(position + ": " + reason);
-                appendStatus(results, "    " + position + ": SKIP (" + reason + ")\n");
-                continue;
-            }
-
-            // Build the reference sub's per-image transforms.
-            var refData = refSub.readImageData();
-            var refServer = refData.getServer();
-            double refPixelSize = refServer.getPixelCalibration().getAveragedPixelSizeMicrons();
-            int refSubWidth = refServer.getWidth();
-            int refSubHeight = refServer.getHeight();
-            double[] xyOffsetRef = ImageMetadataManager.getXYOffset(refSub);
-            double[] fovRef = ForwardPropagationWorkflow.resolveFovForEntry(refSub);
-            if (fovRef == null) {
-                siftFailures.add(position + ": cannot resolve FOV for reference sub");
-                appendStatus(results, "    " + position + ": SKIP (no FOV for reference sub)\n");
-                continue;
-            }
-            double correctedRefX = xyOffsetRef[0] - fovRef[0] / 2.0;
-            double correctedRefY = xyOffsetRef[1] - fovRef[1] / 2.0;
-
-            // Compute refSub's just-propagated bbox in sub px, expand by margin.
-            double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY;
-            double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
-            for (PathObject o : refObjs) {
-                ROI roi = o.getROI();
-                if (roi == null) continue;
-                minX = Math.min(minX, roi.getBoundsX());
-                minY = Math.min(minY, roi.getBoundsY());
-                maxX = Math.max(maxX, roi.getBoundsX() + roi.getBoundsWidth());
-                maxY = Math.max(maxY, roi.getBoundsY() + roi.getBoundsHeight());
-            }
-            if (!Double.isFinite(minX)) {
-                siftFailures.add(position + ": all reference objects had null ROIs");
-                continue;
-            }
-            double marginSubPx = searchMarginUm / refPixelSize;
-            int subRoiX = (int) Math.max(0, Math.floor(minX - marginSubPx));
-            int subRoiY = (int) Math.max(0, Math.floor(minY - marginSubPx));
-            int subRoiW = (int) Math.min(refSubWidth - subRoiX, Math.ceil(maxX - minX + 2 * marginSubPx));
-            int subRoiH = (int) Math.min(refSubHeight - subRoiY, Math.ceil(maxY - minY + 2 * marginSubPx));
-            if (subRoiW <= 0 || subRoiH <= 0) {
-                siftFailures.add(position + ": sub bbox after margin clipped to empty");
-                continue;
-            }
-
-            // Convert the sub-px bbox corners to unflipped base-px via:
-            //   sub_px -> stage_um (subToStage) -> alignment-frame base_px (baseToStage^-1)
-            //   -> unflipped base_px (alignFlip^-1 == alignFlip; mirror is involution).
-            AffineTransform stageToSub = new AffineTransform();
-            stageToSub.scale(1.0 / refPixelSize, 1.0 / refPixelSize);
-            stageToSub.translate(-correctedRefX, -correctedRefY);
-            AffineTransform combined = new AffineTransform(stageToSub);
-            combined.concatenate(baseToStage);
-            if (alignFlipX || alignFlipY) {
-                AffineTransform alignFlip =
-                        ForwardPropagationWorkflow.createFlip(alignFlipX, alignFlipY, baseWidth, baseHeight);
-                combined.concatenate(alignFlip);
-            }
-            AffineTransform combinedInverse;
-            try {
-                combinedInverse = combined.createInverse();
-            } catch (Exception nonInvertible) {
-                siftFailures.add(position + ": combined transform is non-invertible");
-                continue;
-            }
-
-            double[] subCorners = {
-                subRoiX,
-                subRoiY,
-                subRoiX + subRoiW,
-                subRoiY,
-                subRoiX + subRoiW,
-                subRoiY + subRoiH,
-                subRoiX,
-                subRoiY + subRoiH
-            };
-            double[] baseCorners = new double[8];
-            combinedInverse.transform(subCorners, 0, baseCorners, 0, 4);
-            double bMinX = Math.min(Math.min(baseCorners[0], baseCorners[2]), Math.min(baseCorners[4], baseCorners[6]));
-            double bMaxX = Math.max(Math.max(baseCorners[0], baseCorners[2]), Math.max(baseCorners[4], baseCorners[6]));
-            double bMinY = Math.min(Math.min(baseCorners[1], baseCorners[3]), Math.min(baseCorners[5], baseCorners[7]));
-            double bMaxY = Math.max(Math.max(baseCorners[1], baseCorners[3]), Math.max(baseCorners[5], baseCorners[7]));
-            int baseRoiX = (int) Math.max(0, Math.floor(bMinX));
-            int baseRoiY = (int) Math.max(0, Math.floor(bMinY));
-            int baseRoiW = (int) Math.min(baseWidth - baseRoiX, Math.ceil(bMaxX - bMinX));
-            int baseRoiH = (int) Math.min(baseHeight - baseRoiY, Math.ceil(bMaxY - bMinY));
-            if (baseRoiW <= 0 || baseRoiH <= 0) {
-                siftFailures.add(position + ": base bbox clipped to empty");
-                continue;
-            }
-
-            // Read both regions and write to temp PNG files.
-            java.io.File baseTmp = null, subTmp = null;
-            try {
-                baseTmp = java.io.File.createTempFile("sift_prop_base_", ".png");
-                subTmp = java.io.File.createTempFile("sift_prop_sub_", ".png");
-
-                qupath.lib.regions.RegionRequest baseReq = qupath.lib.regions.RegionRequest.createInstance(
-                        baseServer.getPath(), 1.0, baseRoiX, baseRoiY, baseRoiW, baseRoiH);
-                java.awt.image.BufferedImage baseImg = baseServer.readRegion(baseReq);
-                javax.imageio.ImageIO.write(baseImg, "PNG", baseTmp);
-
-                qupath.lib.regions.RegionRequest subReq = qupath.lib.regions.RegionRequest.createInstance(
-                        refServer.getPath(), 1.0, subRoiX, subRoiY, subRoiW, subRoiH);
-                java.awt.image.BufferedImage subImg = refServer.readRegion(subReq);
-                javax.imageio.ImageIO.write(subImg, "PNG", subTmp);
-
-                String response = client.siftMatchTwoImages(
-                        baseTmp.getAbsolutePath(),
-                        subTmp.getAbsolutePath(),
-                        basePixelSize,
-                        refPixelSize,
-                        false,
-                        false,
-                        minPxUm,
-                        ratioThreshold,
-                        minMatches,
-                        contrastThreshold,
-                        nFeatures,
-                        monoNorm,
-                        pctLow,
-                        pctHigh,
-                        claheEnabled,
-                        claheClip);
-
-                if (!response.startsWith("SUCCESS:")) {
-                    String reason = response.startsWith("FAILED:") ? response.substring(7) : response;
+                    int objsTranslated = 0;
+                    for (ProjectImageEntry<BufferedImage> sib : positionSubs) {
+                        List<PathObject> sibObjs = propagatedPerSub.get(sib);
+                        if (sibObjs == null || sibObjs.isEmpty()) continue;
+                        double sibPixelSize =
+                                PropagationMapping.ImageFacts.read(sib).pixelSizeUm();
+                        if (Double.isNaN(sibPixelSize) || sibPixelSize <= 0) continue;
+                        int moved = shiftWrittenObjects(
+                                sib,
+                                sibObjs,
+                                AffineTransform.getTranslateInstance(
+                                        shift.dxUm() / sibPixelSize, shift.dyUm() / sibPixelSize));
+                        if (moved > 0) touchedEntries.add(sib);
+                        objsTranslated += moved;
+                    }
+                    refinedCountOut[0]++;
+                    appendStatus(
+                            results,
+                            String.format(
+                                    "    %s: moved (%.2f, %.2f) um, inliers=%d, conf=%.2f, "
+                                            + "applied to %d object(s) across %d sub(s)%n",
+                                    position,
+                                    shift.dxUm(),
+                                    shift.dyUm(),
+                                    shift.inliers(),
+                                    shift.confidence(),
+                                    objsTranslated,
+                                    positionSubs.size()));
+                } catch (SiftSkip skip) {
+                    siftFailures.add(position + ": " + skip.getMessage());
+                    appendStatus(results, "    " + position + ": SKIP (" + skip.getMessage() + ")\n");
+                } catch (Exception ex) {
+                    String reason = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
                     siftFailures.add(position + ": " + reason);
                     appendStatus(results, "    " + position + ": SIFT FAILED (" + reason + ")\n");
-                    continue;
+                    logger.warn("SIFT refinement failed for position {}: {}", position, reason, ex);
                 }
-                String[] parts = response.substring(8).split("\\|");
-                String[] offsets = parts[0].split(",");
-                double offsetX = Double.parseDouble(offsets[0]);
-                double offsetY = Double.parseDouble(offsets[1]);
-                int inliers = 0;
-                double confidence = 0;
-                for (String part : parts) {
-                    if (part.startsWith("inliers:")) inliers = Integer.parseInt(part.substring(8));
-                    if (part.startsWith("confidence:")) confidence = Double.parseDouble(part.substring(11));
-                }
-
-                // Apply the offset (in stage um) as a sub-pixel translation to
-                // every just-propagated object on every sub in this position.
-                int objsTranslated = 0;
-                for (ProjectImageEntry<BufferedImage> sib : positionSubs) {
-                    List<PathObject> sibObjs = propagatedPerSub.get(sib);
-                    if (sibObjs == null || sibObjs.isEmpty()) continue;
-                    var sibData = sib.readImageData();
-                    double sibPixelSize =
-                            sibData.getServer().getPixelCalibration().getAveragedPixelSizeMicrons();
-                    if (Double.isNaN(sibPixelSize) || sibPixelSize <= 0) continue;
-                    double dxPx = offsetX / sibPixelSize;
-                    double dyPx = offsetY / sibPixelSize;
-                    AffineTransform shift = AffineTransform.getTranslateInstance(dxPx, dyPx);
-
-                    var sibHierarchy = sibData.getHierarchy();
-                    // The captured `sibObjs` references are stale (different ImageData
-                    // instance); match by name + class on the freshly read hierarchy.
-                    Set<String> targetNames = new HashSet<>();
-                    Set<PathClass> targetClasses = new HashSet<>();
-                    for (PathObject p : sibObjs) {
-                        targetNames.add(p.getName() == null ? "" : p.getName());
-                        if (p.getPathClass() != null) targetClasses.add(p.getPathClass());
-                    }
-
-                    List<PathObject> candidates = new ArrayList<>();
-                    for (PathObject existing : sibHierarchy.getAllObjects(false)) {
-                        if (existing.isRootObject() || existing.getROI() == null) continue;
-                        String n = existing.getName() == null ? "" : existing.getName();
-                        if (!targetNames.contains(n)) continue;
-                        candidates.add(existing);
-                    }
-                    if (candidates.isEmpty()) continue;
-
-                    List<PathObject> replacements = new ArrayList<>();
-                    for (PathObject existing : candidates) {
-                        try {
-                            PathObject shifted =
-                                    qupath.lib.objects.PathObjectTools.transformObject(existing, shift, true, true);
-                            if (shifted != null) replacements.add(shifted);
-                        } catch (Exception transEx) {
-                            logger.debug("SIFT shift failed on object: {}", transEx.getMessage());
-                        }
-                    }
-                    if (!replacements.isEmpty()) {
-                        sibHierarchy.removeObjects(candidates, true);
-                        sibHierarchy.addObjects(replacements);
-                        sib.saveImageData(sibData);
-                        touchedEntries.add(sib);
-                        objsTranslated += replacements.size();
-                    }
-                }
-                refinedCountOut[0]++;
-                appendStatus(
-                        results,
-                        String.format(
-                                "    %s: SIFT offset (%.2f, %.2f) um, inliers=%d, conf=%.2f, "
-                                        + "applied to %d object(s) across %d sub(s)%n",
-                                position, offsetX, offsetY, inliers, confidence, objsTranslated, positionSubs.size()));
-            } catch (Exception ex) {
-                String reason = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-                siftFailures.add(position + ": " + reason);
-                appendStatus(results, "    " + position + ": SIFT FAILED (" + reason + ")\n");
-                logger.warn("SIFT refinement failed for position {}: {}", position, reason, ex);
-            } finally {
-                if (baseTmp != null && !baseTmp.delete()) baseTmp.deleteOnExit();
-                if (subTmp != null && !subTmp.delete()) subTmp.deleteOnExit();
+            }
+        } finally {
+            try {
+                baseServer.close();
+            } catch (Exception e) {
+                logger.debug("Could not close base server: {}", e.getMessage());
             }
         }
     }
 
     /**
-     * Per-position SIFT refinement after back-propagation.
+     * SIFT refinement after back propagation.
      *
-     * <p>Mirrors {@link #runSiftRefinementForward} but applied to objects on
-     * the base side instead of on the subs. For each {@code annotation_name}
-     * group, finds the user-selected reference sub, SIFT-matches its content
-     * against the base region around the just-back-propagated objects, and
-     * applies the resulting micrometer offset as a base-pixel translation.
-     * For {@code (flipped X|Y|XY)} sibling fan-out copies, the offset
-     * is applied with the appropriate per-axis sign flip so the sibling
-     * mirrors stay consistent with the corrected base.
+     * <p>For each position the reference sub-image is matched against the base around the
+     * objects just written there. The measured displacement is carried into base pixels
+     * through the sub-image's mapping, and into each companion's pixels through that
+     * companion's rotation and mirror.
      */
     private static void runSiftRefinementBack(
             ProjectImageEntry<BufferedImage> base,
-            int baseWidth,
-            int baseHeight,
-            AffineTransform baseToStage,
+            PropagationMapping.ImageFacts baseFacts,
+            Map<ProjectImageEntry<BufferedImage>, PropagationMapping> mappings,
             Map<ProjectImageEntry<BufferedImage>, Map<ProjectImageEntry<BufferedImage>, List<PathObject>>>
                     writtenPerSub,
             String refKey,
@@ -1593,297 +1416,114 @@ public final class PropagationManagerDialog {
             int[] attemptedCountOut,
             Set<ProjectImageEntry<BufferedImage>> touchedEntries)
             throws Exception {
-
-        var baseData = base.readImageData();
-        var baseServer = baseData.getServer();
-        double basePixelSize = baseServer.getPixelCalibration().getAveragedPixelSizeMicrons();
-        if (Double.isNaN(basePixelSize) || basePixelSize <= 0) {
-            appendStatus(results, "  SIFT refinement skipped: base has no pixel size\n");
-            return;
-        }
-
-        double minPxUm = PersistentPreferences.getPropSiftMinPixelSize();
-        double ratioThreshold = PersistentPreferences.getPropSiftRatioThreshold();
-        int minMatches = PersistentPreferences.getPropSiftMinMatchCount();
-        double contrastThreshold = PersistentPreferences.getPropSiftContrastThreshold();
-        double searchMarginUm = PersistentPreferences.getPropSiftSearchMarginUm();
-        int nFeatures = PersistentPreferences.getPropSiftNFeatures();
-        String monoNorm = PersistentPreferences.getPropSiftMonoNormalization();
-        double pctLow = PersistentPreferences.getPropSiftPercentileLow();
-        double pctHigh = PersistentPreferences.getPropSiftPercentileHigh();
-        boolean claheEnabled = PersistentPreferences.isPropSiftClaheEnabled();
-        double claheClip = PersistentPreferences.getPropSiftClaheClipLimit();
-
-        // Group subs (and their per-entry written objects) by annotation_name.
-        // For each position, we'll SIFT-match once and then translate every
-        // captured object across every entry that received writes from any
-        // sub at that position.
         Map<String, List<ProjectImageEntry<BufferedImage>>> subsByPosition = new LinkedHashMap<>();
         for (ProjectImageEntry<BufferedImage> sub : writtenPerSub.keySet()) {
             String pos = sub.getMetadata().get(ImageMetadataManager.ANNOTATION_NAME);
             if (pos == null) pos = "(no annotation_name)";
             subsByPosition.computeIfAbsent(pos, k -> new ArrayList<>()).add(sub);
         }
-
         appendStatus(results, "  --- SIFT refinement (back) ---\n");
-
-        var mc = qupath.ext.qpsc.service.microscope.MicroscopeController.getInstance();
-        if (!mc.isConnected()) {
-            try {
-                mc.userTriggeredConnect();
-            } catch (Exception connectEx) {
-                appendStatus(results, "  SIFT skipped: server not connected (" + connectEx.getMessage() + ")\n");
-                for (String position : subsByPosition.keySet()) {
-                    siftFailures.add(position + ": server not connected");
-                }
-                attemptedCountOut[0] += subsByPosition.size();
-                return;
-            }
+        if (!ensureSiftServer(results)) {
+            for (String position : subsByPosition.keySet()) siftFailures.add(position + ": server not connected");
+            attemptedCountOut[0] += subsByPosition.size();
+            return;
         }
-        var client = mc.getSocketClient();
+        double basePixelSize = baseFacts.pixelSizeUm();
+        if (Double.isNaN(basePixelSize) || basePixelSize <= 0) {
+            appendStatus(results, "  SIFT refinement skipped: base has no pixel size\n");
+            return;
+        }
+        double marginBasePx = PersistentPreferences.getPropSiftSearchMarginUm() / basePixelSize;
 
-        for (Map.Entry<String, List<ProjectImageEntry<BufferedImage>>> posEntry : subsByPosition.entrySet()) {
-            String position = posEntry.getKey();
-            List<ProjectImageEntry<BufferedImage>> positionSubs = posEntry.getValue();
-            attemptedCountOut[0]++;
-
-            // Find the user-selected reference sub for this position.
-            ProjectImageEntry<BufferedImage> refSub = null;
-            for (ProjectImageEntry<BufferedImage> s : positionSubs) {
-                String mv = s.getMetadata().get(refKey);
-                if (mv != null && mv.equals(refValue)) {
-                    refSub = s;
-                    break;
-                }
-            }
-            if (refSub == null) {
-                String reason = String.format("no sub matches %s=%s", refKey, refValue);
-                siftFailures.add(position + ": " + reason);
-                appendStatus(results, "    " + position + ": SKIP (" + reason + ")\n");
-                continue;
-            }
-
-            // Aggregate the just-back-propagated objects on the BASE entry across
-            // every sub at this position (one position can contribute multiple
-            // sub annotations to the base).
-            List<PathObject> baseObjsAtPos = new ArrayList<>();
-            for (ProjectImageEntry<BufferedImage> s : positionSubs) {
-                Map<ProjectImageEntry<BufferedImage>, List<PathObject>> perEntry = writtenPerSub.get(s);
-                if (perEntry == null) continue;
-                List<PathObject> onBase = perEntry.get(base);
-                if (onBase != null) baseObjsAtPos.addAll(onBase);
-            }
-            if (baseObjsAtPos.isEmpty()) {
-                String reason = "no base objects from this position";
-                siftFailures.add(position + ": " + reason);
-                appendStatus(results, "    " + position + ": SKIP (" + reason + ")\n");
-                continue;
-            }
-
-            // Bbox-union of just-back-propagated base objects, in unflipped base px.
-            double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY;
-            double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
-            for (PathObject o : baseObjsAtPos) {
-                ROI roi = o.getROI();
-                if (roi == null) continue;
-                minX = Math.min(minX, roi.getBoundsX());
-                minY = Math.min(minY, roi.getBoundsY());
-                maxX = Math.max(maxX, roi.getBoundsX() + roi.getBoundsWidth());
-                maxY = Math.max(maxY, roi.getBoundsY() + roi.getBoundsHeight());
-            }
-            if (!Double.isFinite(minX)) {
-                siftFailures.add(position + ": all base objects had null ROIs");
-                continue;
-            }
-            double marginBasePx = searchMarginUm / basePixelSize;
-            int baseRoiX = (int) Math.max(0, Math.floor(minX - marginBasePx));
-            int baseRoiY = (int) Math.max(0, Math.floor(minY - marginBasePx));
-            int baseRoiW = (int) Math.min(baseWidth - baseRoiX, Math.ceil(maxX - minX + 2 * marginBasePx));
-            int baseRoiH = (int) Math.min(baseHeight - baseRoiY, Math.ceil(maxY - minY + 2 * marginBasePx));
-            if (baseRoiW <= 0 || baseRoiH <= 0) {
-                siftFailures.add(position + ": base bbox after margin clipped to empty");
-                continue;
-            }
-
-            // Reference sub region: bbox from refSub's just-propagated copy on
-            // the base, transformed back to refSub px space (the inverse of the
-            // forward `combined` transform).
-            var refData = refSub.readImageData();
-            var refServer = refData.getServer();
-            double refPixelSize = refServer.getPixelCalibration().getAveragedPixelSizeMicrons();
-            int refSubWidth = refServer.getWidth();
-            int refSubHeight = refServer.getHeight();
-            double[] xyOffsetRef = ImageMetadataManager.getXYOffset(refSub);
-            double[] fovRef = ForwardPropagationWorkflow.resolveFovForEntry(refSub);
-            if (fovRef == null) {
-                siftFailures.add(position + ": cannot resolve FOV for reference sub");
-                continue;
-            }
-            double correctedRefX = xyOffsetRef[0] - fovRef[0] / 2.0;
-            double correctedRefY = xyOffsetRef[1] - fovRef[1] / 2.0;
-
-            // Build subToStage manually: sub_px * pxSize + corrected = stage_um.
-            // For the SIFT step we need to read the same stage region from the
-            // ref sub. Convert base px bbox to stage um using baseToStage (the
-            // alignment maps unflipped-base px -> stage um, as returned by
-            // AlignmentHelper.checkForSlideAlignment).
-            double[] baseCorners = {
-                baseRoiX,
-                baseRoiY,
-                baseRoiX + baseRoiW,
-                baseRoiY,
-                baseRoiX + baseRoiW,
-                baseRoiY + baseRoiH,
-                baseRoiX,
-                baseRoiY + baseRoiH
-            };
-            double[] stageCorners = new double[8];
-            baseToStage.transform(baseCorners, 0, stageCorners, 0, 4);
-            double sMinX =
-                    Math.min(Math.min(stageCorners[0], stageCorners[2]), Math.min(stageCorners[4], stageCorners[6]));
-            double sMaxX =
-                    Math.max(Math.max(stageCorners[0], stageCorners[2]), Math.max(stageCorners[4], stageCorners[6]));
-            double sMinY =
-                    Math.min(Math.min(stageCorners[1], stageCorners[3]), Math.min(stageCorners[5], stageCorners[7]));
-            double sMaxY =
-                    Math.max(Math.max(stageCorners[1], stageCorners[3]), Math.max(stageCorners[5], stageCorners[7]));
-            int subRoiX = (int) Math.max(0, Math.floor((sMinX - correctedRefX) / refPixelSize));
-            int subRoiY = (int) Math.max(0, Math.floor((sMinY - correctedRefY) / refPixelSize));
-            int subRoiW = (int) Math.min(refSubWidth - subRoiX, Math.ceil((sMaxX - sMinX) / refPixelSize));
-            int subRoiH = (int) Math.min(refSubHeight - subRoiY, Math.ceil((sMaxY - sMinY) / refPixelSize));
-            if (subRoiW <= 0 || subRoiH <= 0) {
-                siftFailures.add(position + ": ref-sub bbox clipped to empty");
-                continue;
-            }
-
-            java.io.File baseTmp = null, subTmp = null;
-            try {
-                baseTmp = java.io.File.createTempFile("sift_propback_base_", ".png");
-                subTmp = java.io.File.createTempFile("sift_propback_sub_", ".png");
-
-                qupath.lib.regions.RegionRequest baseReq = qupath.lib.regions.RegionRequest.createInstance(
-                        baseServer.getPath(), 1.0, baseRoiX, baseRoiY, baseRoiW, baseRoiH);
-                java.awt.image.BufferedImage baseImg = baseServer.readRegion(baseReq);
-                javax.imageio.ImageIO.write(baseImg, "PNG", baseTmp);
-
-                qupath.lib.regions.RegionRequest subReq = qupath.lib.regions.RegionRequest.createInstance(
-                        refServer.getPath(), 1.0, subRoiX, subRoiY, subRoiW, subRoiH);
-                java.awt.image.BufferedImage subImg = refServer.readRegion(subReq);
-                javax.imageio.ImageIO.write(subImg, "PNG", subTmp);
-
-                String response = client.siftMatchTwoImages(
-                        baseTmp.getAbsolutePath(),
-                        subTmp.getAbsolutePath(),
-                        basePixelSize,
-                        refPixelSize,
-                        false,
-                        false,
-                        minPxUm,
-                        ratioThreshold,
-                        minMatches,
-                        contrastThreshold,
-                        nFeatures,
-                        monoNorm,
-                        pctLow,
-                        pctHigh,
-                        claheEnabled,
-                        claheClip);
-
-                if (!response.startsWith("SUCCESS:")) {
-                    String reason = response.startsWith("FAILED:") ? response.substring(7) : response;
-                    siftFailures.add(position + ": " + reason);
-                    appendStatus(results, "    " + position + ": SIFT FAILED (" + reason + ")\n");
-                    continue;
-                }
-                String[] parts = response.substring(8).split("\\|");
-                String[] offsets = parts[0].split(",");
-                double offsetX = Double.parseDouble(offsets[0]);
-                double offsetY = Double.parseDouble(offsets[1]);
-                int inliers = 0;
-                double confidence = 0;
-                for (String part : parts) {
-                    if (part.startsWith("inliers:")) inliers = Integer.parseInt(part.substring(8));
-                    if (part.startsWith("confidence:")) confidence = Double.parseDouble(part.substring(11));
-                }
-
-                // Apply translation: offset is in stage/base um. Translate base
-                // objects directly. For flipped sibling fan-out copies,
-                // mirror the X / Y component as appropriate so the corrected
-                // siblings stay consistent with the corrected base.
-                double dxBasePx = offsetX / basePixelSize;
-                double dyBasePx = offsetY / basePixelSize;
-                int objsTranslated = 0;
-                Set<ProjectImageEntry<BufferedImage>> entriesAtPos = new LinkedHashSet<>();
-                for (ProjectImageEntry<BufferedImage> s : positionSubs) {
-                    Map<ProjectImageEntry<BufferedImage>, List<PathObject>> perEntry = writtenPerSub.get(s);
-                    if (perEntry == null) continue;
-                    entriesAtPos.addAll(perEntry.keySet());
-                }
-                for (ProjectImageEntry<BufferedImage> targetEntry : entriesAtPos) {
-                    boolean[] sibParity = ImageMetadataManager.bakedParity(targetEntry);
-                    boolean sibFlipX = sibParity[0];
-                    boolean sibFlipY = sibParity[1];
-                    double sx = sibFlipX ? -1.0 : 1.0;
-                    double sy = sibFlipY ? -1.0 : 1.0;
-                    AffineTransform shift = AffineTransform.getTranslateInstance(sx * dxBasePx, sy * dyBasePx);
-
-                    // Collect target object names from every sub's contribution
-                    // to this entry at this position.
-                    Set<String> targetNames = new HashSet<>();
+        var baseServer = base.readImageData().getServer();
+        try {
+            for (Map.Entry<String, List<ProjectImageEntry<BufferedImage>>> posEntry : subsByPosition.entrySet()) {
+                String position = posEntry.getKey();
+                List<ProjectImageEntry<BufferedImage>> positionSubs = posEntry.getValue();
+                attemptedCountOut[0]++;
+                try {
+                    ProjectImageEntry<BufferedImage> refSub = referenceSub(positionSubs, refKey, refValue);
+                    if (refSub == null) {
+                        throw new SiftSkip(String.format("no sub matches %s=%s", refKey, refValue));
+                    }
+                    // Everything written at this position, by target entry.
+                    Map<ProjectImageEntry<BufferedImage>, List<PathObject>> writtenAtPos = new LinkedHashMap<>();
                     for (ProjectImageEntry<BufferedImage> s : positionSubs) {
                         Map<ProjectImageEntry<BufferedImage>, List<PathObject>> perEntry = writtenPerSub.get(s);
                         if (perEntry == null) continue;
-                        List<PathObject> list = perEntry.get(targetEntry);
-                        if (list == null) continue;
-                        for (PathObject p : list) {
-                            targetNames.add(p.getName() == null ? "" : p.getName());
-                        }
+                        perEntry.forEach((entry, objs) -> writtenAtPos
+                                .computeIfAbsent(entry, k -> new ArrayList<>())
+                                .addAll(objs));
                     }
-                    if (targetNames.isEmpty()) continue;
+                    List<PathObject> onBase = writtenAtPos.get(base);
+                    double[] rect = onBase == null ? null : boundsOfObjects(onBase);
+                    if (rect == null) throw new SiftSkip("no base objects from this position");
 
-                    var targetData = targetEntry.readImageData();
-                    var targetHierarchy = targetData.getHierarchy();
-                    List<PathObject> candidates = new ArrayList<>();
-                    for (PathObject existing : targetHierarchy.getAllObjects(false)) {
-                        if (existing.isRootObject() || existing.getROI() == null) continue;
-                        String n = existing.getName() == null ? "" : existing.getName();
-                        if (targetNames.contains(n)) candidates.add(existing);
-                    }
-                    if (candidates.isEmpty()) continue;
+                    PropagationMapping mapping = mappings.get(refSub);
+                    double[] baseRect = {
+                        rect[0] - marginBasePx,
+                        rect[1] - marginBasePx,
+                        rect[2] + 2 * marginBasePx,
+                        rect[3] + 2 * marginBasePx
+                    };
+                    double[] subRect = PropagationMapping.boundsOf(mapping.baseToSub(), baseRect);
+                    SiftShift shift = measureSiftShift(baseServer, basePixelSize, refSub, mapping, subRect);
 
-                    List<PathObject> replacements = new ArrayList<>();
-                    for (PathObject existing : candidates) {
-                        try {
-                            PathObject shifted =
-                                    qupath.lib.objects.PathObjectTools.transformObject(existing, shift, true, true);
-                            if (shifted != null) replacements.add(shifted);
-                        } catch (Exception transEx) {
-                            logger.debug("SIFT shift (back) failed: {}", transEx.getMessage());
+                    // The sub-image's content sits (dx, dy) from where the mapping put it, so
+                    // objects drawn on it belong that much the other way on the base.
+                    double refPixelSize =
+                            PropagationMapping.ImageFacts.read(refSub).pixelSizeUm();
+                    double[] baseShift = {-shift.dxUm() / refPixelSize, -shift.dyUm() / refPixelSize};
+                    PropagationMapping.linearPart(mapping.subToBase()).transform(baseShift, 0, baseShift, 0, 1);
+
+                    int objsTranslated = 0;
+                    for (Map.Entry<ProjectImageEntry<BufferedImage>, List<PathObject>> target :
+                            writtenAtPos.entrySet()) {
+                        ProjectImageEntry<BufferedImage> targetEntry = target.getKey();
+                        double[] v = baseShift.clone();
+                        if (!targetEntry.getID().equals(base.getID())) {
+                            boolean[] parity = ImageMetadataManager.bakedParity(targetEntry);
+                            AffineTransform toCompanion = PropagationMapping.baseToWorking(
+                                    ImageMetadataManager.getRotationDeg(targetEntry),
+                                    parity[0],
+                                    parity[1],
+                                    baseFacts.width(),
+                                    baseFacts.height());
+                            PropagationMapping.linearPart(toCompanion).transform(v, 0, v, 0, 1);
                         }
+                        int moved = shiftWrittenObjects(
+                                targetEntry, target.getValue(), AffineTransform.getTranslateInstance(v[0], v[1]));
+                        if (moved > 0) touchedEntries.add(targetEntry);
+                        objsTranslated += moved;
                     }
-                    if (!replacements.isEmpty()) {
-                        targetHierarchy.removeObjects(candidates, true);
-                        targetHierarchy.addObjects(replacements);
-                        targetEntry.saveImageData(targetData);
-                        touchedEntries.add(targetEntry);
-                        objsTranslated += replacements.size();
-                    }
+                    refinedCountOut[0]++;
+                    appendStatus(
+                            results,
+                            String.format(
+                                    "    %s: moved (%.1f, %.1f) base px, inliers=%d, conf=%.2f, "
+                                            + "applied to %d object(s) across %d entry(ies)%n",
+                                    position,
+                                    baseShift[0],
+                                    baseShift[1],
+                                    shift.inliers(),
+                                    shift.confidence(),
+                                    objsTranslated,
+                                    writtenAtPos.size()));
+                } catch (SiftSkip skip) {
+                    siftFailures.add(position + ": " + skip.getMessage());
+                    appendStatus(results, "    " + position + ": SKIP (" + skip.getMessage() + ")\n");
+                } catch (Exception ex) {
+                    String reason = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                    siftFailures.add(position + ": " + reason);
+                    appendStatus(results, "    " + position + ": SIFT FAILED (" + reason + ")\n");
+                    logger.warn("SIFT back-refinement failed for position {}: {}", position, reason, ex);
                 }
-                refinedCountOut[0]++;
-                appendStatus(
-                        results,
-                        String.format(
-                                "    %s: SIFT offset (%.2f, %.2f) um, inliers=%d, conf=%.2f, "
-                                        + "applied to %d object(s) across %d entry(ies)%n",
-                                position, offsetX, offsetY, inliers, confidence, objsTranslated, entriesAtPos.size()));
-            } catch (Exception ex) {
-                String reason = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-                siftFailures.add(position + ": " + reason);
-                appendStatus(results, "    " + position + ": SIFT FAILED (" + reason + ")\n");
-                logger.warn("SIFT back-refinement failed for position {}: {}", position, reason, ex);
-            } finally {
-                if (baseTmp != null && !baseTmp.delete()) baseTmp.deleteOnExit();
-                if (subTmp != null && !subTmp.delete()) subTmp.deleteOnExit();
+            }
+        } finally {
+            try {
+                baseServer.close();
+            } catch (Exception e) {
+                logger.debug("Could not close base server: {}", e.getMessage());
             }
         }
     }

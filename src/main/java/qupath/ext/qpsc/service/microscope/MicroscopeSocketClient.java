@@ -8012,8 +8012,9 @@ public class MicroscopeSocketClient implements AutoCloseable {
      * <p>Used by the propagation refinement workflow where both sides of the
      * match are existing project images: a base WSI region as image A
      * (reference) and a sub-acquisition region as image B. The returned offset
-     * is in micrometers in image-A's frame: positive X/Y means image B's
-     * content is shifted right/down relative to image A.
+     * is in micrometers along image A's axes and is the move that brings image
+     * B's content onto image A: when a feature at (x, y) in A appears at
+     * (x + 30, y + 12) um in B, the reply is (-30, -12).
      *
      * @param imageAPath absolute path to image A (reference, e.g. base WSI region PNG)
      * @param imageBPath absolute path to image B (matched image, e.g. sub region PNG)

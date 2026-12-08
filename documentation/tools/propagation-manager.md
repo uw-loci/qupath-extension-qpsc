@@ -16,8 +16,8 @@ Transfer annotations and detections between base images (whole-slide scans) and 
 
 - A QuPath project with at least one base image and one or more sub-images
 - Sub-images must have `base_image` metadata (automatically set during acquisition)
-- An alignment transform must exist for the base image (created by Microscope Alignment) — required for FORWARD propagation, and as a fallback for BACK when no parent tile detections are present. The alignment is sought in order: macro-frame JSON, derived/ sub-frame JSON (for no-macro bases that are themselves stitched acquisitions), then entry-level `STAGE_BOUNDS` metadata.
-- Sub-images must have `xy_offset_x_microns` and `xy_offset_y_microns` metadata (automatically set during acquisition)
+- One of the three placement sources described under [How It Works](#how-it-works) for each sub-image: a recorded source rectangle, tile detections left on the image it was acquired from, or a slide alignment for the base image (created by Microscope Alignment). The alignment is sought in order: macro-frame JSON, derived/ sub-frame JSON (for no-macro bases that are themselves stitched acquisitions).
+- For the alignment source only: sub-images must have stage-bounds metadata or `xy_offset_x_microns` and `xy_offset_y_microns` metadata (both set automatically during acquisition)
 - For cross-scope projects (sub acquired on one microscope, project opened on another), the source scope's config (`config_<sourceScope>.yml`) must be next to the active config so FOV can be resolved offline; if it is missing, the dialog surfaces a warning naming the missing file
 - Microscope server connection is **not** required when the data above is present
 
@@ -25,36 +25,27 @@ Transfer annotations and detections between base images (whole-slide scans) and 
 
 ### Coordinate Transform
 
-#### Back propagation (preferred path)
+Both directions use **one** mapping per sub-image, between the sub-image's pixels and the pixels of the unflipped, unrotated base. Forward applies it one way and Back the other, so a round trip returns to where it started.
 
-When the sub's parent entry (`original_image_id`) holds tile detections from the original acquisition, BACK propagation **bypasses the alignment transform entirely** and uses the tile-detection bbox as ground truth:
+**The working image.** A sub-image is acquired from a *working image*: the base itself, or a companion of it such as `MetroHealth_142.svs (Camera View)` or, on a rotated slide holder, `MetroHealth_142.svs (rotated 270) (Camera View)`. The companion's pixels are the base turned by a quarter turn and then mirrored. Both are read from the companion's metadata (`lp_rotation_deg` and the baked parity), found through the sub-image's `original_image_id`, and applied as one step. The entry name is never parsed.
 
-1. Walk `sub.original_image_id` to find the parent entry (often the unflipped base, sometimes a "(Camera View)" companion).
-2. Find detections on the parent named `<index>_<sub.annotation_name>` with a `TileNumber` measurement (set by `TilingUtilities` at acquisition time).
-3. Take their bbox union — this is the physical extent the camera captured.
-4. If the parent is a flipped sibling, mirror the bbox to unflipped-base coordinates and record the axis-flip.
-5. Linearly interpolate sub_px → base_px inside that rectangle.
+**Where the sub-image sits.** Three sources are tried in order, per sub-image. The results pane names the one used ("placed from ..."):
 
-The result is recorded on the sub as `source_roi_*_px` metadata, so subsequent BACK runs are fast and produce identical results.
+1. **Recorded source rectangle** (`source_roi_*_px` metadata on the sub-image): the rectangle the sub-image covers on the base, with the rotation and mirror of the image it was taken from. Written automatically by source 2, or by hand with **Record source ROI**. A rectangle recorded at a different rotation than the working image's is ignored and replaced.
+2. **Tile detections** on the working image: the detections named `<index>_<annotation_name>` with a `TileNumber` measurement that the acquisition left there. Their bounding box is the area the camera covered, and the sub-image has the working image's orientation. If tiles were deleted afterwards so that the box no longer matches the sub-image's size (5% tolerance), this source is skipped.
+3. **Slide alignment**: sub-image pixels to stage microns (from the stage bounds stamped at stitching, or else `xy_offset - half a field of view`), then stage to working-image pixels through the inverse of the base's alignment, then to base pixels through the working image's rotation and mirror.
 
-This path is exact relative to what was commanded at acquisition time; it has no alignment, no half-FOV, and no flip-resolution math to drift.
+Sources 1 and 2 do not involve the stage, so they stay right after the slide is realigned, moved to another slot or holder, or the stage's zero has shifted. Source 3 is only right while the alignment on file is the one the sub-image was acquired with. A sub-image that lands entirely off its base through source 3 is logged with a warning saying so.
 
-#### Forward propagation, and BACK fallback
+A sub-image acquired from another sub-image is mapped through its parent's own mapping.
 
-Forward (and BACK when no parent tile detections exist) uses the alignment transform to map base image pixels to physical stage coordinates (microns):
-
-**Forward** (base -> sub):
-1. Base image annotation (unflipped base pixels) -> stage microns (via alignment, with alignment-frame flip applied as a transform step)
-2. Stage microns -> sub-image pixels (subtract corrected XY offset = `xy_offset - halfFOV`, divide by sub pixel size)
-
-**Back fallback** (sub -> base):
-1. Sub-image annotation (sub pixels) -> stage microns (multiply by sub pixel size, add corrected XY offset)
-2. Stage microns -> alignment-frame pixels (via inverse alignment)
-3. Alignment-frame pixels -> unflipped-base pixels (apply unflip if alignment was built in a flipped frame)
-
-For cross-scope projects, BACK swaps in the source scope's per-slide alignment so the xy_offset is inverted in its native stage frame.
+For cross-scope projects, source 3 uses the alignment of the microscope the sub-image was acquired on (`acquired_on_microscope`), so the recorded stage position is read in its own stage frame.
 
 Objects whose bounding box falls outside the target image bounds are filtered or clipped to image bounds.
+
+### SIFT refinement
+
+With **SIFT refinement** on, each position's reference sub-image is matched against the base region the mapping pairs it with, and the objects just written are moved by the measured difference. The base region is turned and mirrored into the sub-image's orientation before matching, and for Back the measured shift is carried into the base's (and each companion's) axes. Needs a connected microscope server.
 
 ## Options
 
@@ -69,7 +60,7 @@ Objects whose bounding box falls outside the target image bounds are filtered or
 
 The dialog shows one row per base-image group, with a checkbox to enable that group for propagation, and per-row indicators for sibling count, sub-acquisition count, and whether an alignment file was found. "Select all" and "Select none" buttons act on the group list. Multi-group runs aggregate results and warnings into one status pane.
 
-Each group corresponds to one base entry (e.g., `MetroHealth_142.svs`). The single "(Camera View)" companion, when present, mirrors back-propagated annotations via the same transform that created it; BACK propagation writes to the unflipped base AND mirrors the result to the companion when present.
+Each group corresponds to one base entry (e.g., `MetroHealth_142.svs`) together with its companions. Forward always reads objects from the unflipped, unrotated base. Back writes to that base and then copies the result onto every companion ("(Camera View)", "(rotated N) (Camera View)") through that companion's own rotation and mirror.
 
 ### Sub-Image Selection
 
@@ -98,7 +89,7 @@ When enabled, this option restricts forward propagation to annotations whose tra
 1. Draw region annotations on the base image (e.g., mark tumor regions, tissue boundaries)
 2. Open **Propagation Manager** from the QP Scope menu
 3. Select **Forward** direction
-4. Choose the base image from the dropdown (the "(Camera View)" companion, if present, is auto-selected)
+4. Check the base group(s) to push from. Objects are read from the unflipped, unrotated base of each group
 5. Verify sub-images and classes are correctly selected
 6. Click **Propagate**
 7. Open a sub-image to verify the annotations landed in the correct positions
@@ -113,18 +104,18 @@ When enabled, this option restricts forward propagation to annotations whose tra
 6. Click **Propagate**
 7. Open the unflipped base image to see all results consolidated on the overview. The viewer is automatically reloaded after the worker writes so the new objects appear without you having to re-open the entry.
 
-The first BACK run for each sub stamps a ground-truth source rectangle from the parent's tile detections; subsequent runs use that stamp directly for fast, repeatable placement.
+The first run for each sub-image, in either direction, records its source rectangle from the tile detections on the image it was acquired from. Later runs use that record, so they still work after the tile detections are deleted.
 
 ### Recording a source ROI manually
 
-If the parent entry's tile detections are missing (e.g. from an old workflow that didn't create them), use **Record source ROI**:
+If the tile detections are missing and the slide alignment no longer matches (the slide was realigned or moved), use **Record source ROI**:
 
 1. Open the unflipped base image
 2. Draw a single annotation that bounds the area you originally acquired
 3. Select that annotation
 4. Click **Record source ROI** in the dialog
 5. The rectangle is stamped on every sub-acquisition in the checked groups whose base matches the open entry
-6. Run BACK propagation — the GT path uses the manually-stamped rectangle
+6. Run the propagation in either direction; it uses the recorded rectangle, with the orientation of the image each sub-image was acquired from. The rectangle should bound the whole stitched image, which reaches about half a field of view beyond the annotation that was acquired
 
 ## Output
 
@@ -134,11 +125,12 @@ If the parent entry's tile detections are missing (e.g. from an old workflow tha
 
 ## Tips & Troubleshooting
 
-- **Objects appear in the wrong position (BACK)**: Check the log for `BackProp: using GROUND-TRUTH source rect from metadata`. If present, the GT path is in use and the result is mathematically exact relative to what was commanded at acquisition time — any visible offset is an alignment / acquisition issue, not a propagation bug. If absent, the alignment fallback is in use; verify the alignment is current and the correct (sub source) scope's alignment was loaded.
-- **Half-tile offset**: With the GT path active, half-tile offsets are not possible — sub_px (0,0) maps exactly to tile-bbox UL. With the alignment fallback, half-FOV correction requires either `fov_x_um`/`fov_y_um` metadata on the sub, an entry in the active or source-scope config, or a live microscope connection.
+- **Objects appear in the wrong position**: The results pane says which source placed each sub-image, and the log line `Forward: '<sub>' via ...` / `Back: '<sub>' -> ...` gives the rotation, mirror and rectangle used. "placed from slide alignment" on a slide that has since been realigned, re-seated or moved to another holder slot is the usual cause: the alignment on file is no longer the one the image was acquired with. Use **Record source ROI**, or re-run with the tile detections still on the working image.
+- **Objects land rotated by a quarter turn or mirrored**: The working image's `lp_rotation_deg` or baked parity is missing or wrong. The log names the parent entry and the rotation and mirror read from it.
+- **Half-tile offset**: Not possible with the rectangle or tile sources. With the alignment source on a sub-image that has no stage-bounds metadata, the half field of view comes from `fov_x_um`/`fov_y_um` metadata on the sub-image, an entry in the active or source-scope config, or a live microscope connection.
 - **Cross-scope: missing config warning**: The dialog flags subs whose source scope's config file is not next to the active config. Add `config_<sourceScope>.yml` to the same directory and retry.
 - **No sub-images found**: Sub-images must have `base_image` metadata. This is set automatically during acquisition workflows.
-- **No alignment found (checked macro-frame and derived/ sub-frame)**: Required for FORWARD propagation; for BACK, only required when the parent has no tile detections (the GT path bypasses it). The dialog checks macro-frame JSONs first, then derived/ sub-frame JSONs (for no-macro bases that are themselves auto-registered stitches), then entry-level `STAGE_BOUNDS` metadata. If all three are absent, run Microscope Alignment on the macro entry or (for sub-frame bases) on the derived entry itself.
+- **FAILED (no stamped rectangle, no tile detections on the parent image and no slide alignment)**: None of the three sources exists for that sub-image. Record a source ROI, or run Microscope Alignment on the base. The alignment is looked up as a macro-frame JSON first, then a derived/ sub-frame JSON (for no-macro bases that are themselves auto-registered stitches).
 - **Objects missing after propagation**: Objects whose bounding box falls outside the target image bounds are clipped or filtered. This is expected.
 - **Dialog auto-closes when switching images**: Fixed (2026-05-05) — the dialog no longer initOwners to the QuPath stage, so it stays open across image switches.
 - **Empty class list on first open**: Toggle the direction and toggle back, or click "Refresh Classes" to rescan.
