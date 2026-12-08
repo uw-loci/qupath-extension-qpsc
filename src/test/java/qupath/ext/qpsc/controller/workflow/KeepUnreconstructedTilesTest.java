@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiPredicate;
 import javafx.geometry.Rectangle2D;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import qupath.ext.qpsc.ui.WindowPlacement;
@@ -22,13 +21,6 @@ import qupath.ext.qpsc.ui.WindowPlacement;
  * run can be reconstructed offline" and cleanup deleted them eight minutes later.
  */
 class KeepUnreconstructedTilesTest {
-
-    private final BiPredicate<File, List<String>> original = TileCleanupHelper.keepAsker;
-
-    @AfterEach
-    void restore() {
-        TileCleanupHelper.keepAsker = original;
-    }
 
     private static Path runWithNote(Path tmp) throws Exception {
         Path region = Files.createDirectories(tmp.resolve("lcpolscope_20x_1").resolve("bounds"));
@@ -43,30 +35,30 @@ class KeepUnreconstructedTilesTest {
     void theOperatorIsAskedBeforeDeletionAndTheAnswerDecides(@TempDir Path tmp) throws Exception {
         Path run = runWithNote(tmp);
         List<List<String>> asked = new ArrayList<>();
-        TileCleanupHelper.keepAsker = (dir, reasons) -> {
+        BiPredicate<File, List<String>> keep = (dir, reasons) -> {
             asked.add(reasons);
             return true;
         };
-        assertTrue(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Delete", false, run.toFile()));
+        assertTrue(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Delete", false, run.toFile(), keep));
         assertEquals(List.of(List.of("bounds: Tile 0.tif is missing state image(s)")), asked);
 
-        TileCleanupHelper.keepAsker = (dir, reasons) -> false;
-        assertFalse(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Delete", false, run.toFile()));
+        assertFalse(TileCleanupHelper.operatorKeepsUnreconstructedTiles(
+                "Delete", false, run.toFile(), (dir, reasons) -> false));
     }
 
     @Test
     void nothingIsAskedWithoutANoteOrWhenTilesAreNotBeingDeleted(@TempDir Path tmp) throws Exception {
-        TileCleanupHelper.keepAsker = (dir, reasons) -> {
+        BiPredicate<File, List<String>> never = (dir, reasons) -> {
             throw new AssertionError("must not ask");
         };
         Path plain =
                 Files.createDirectories(tmp.resolve("plain").resolve("bounds")).getParent();
-        assertFalse(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Delete", false, plain.toFile()));
+        assertFalse(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Delete", false, plain.toFile(), never));
         Path run = runWithNote(tmp);
-        assertFalse(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Keep", false, run.toFile()));
-        assertFalse(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Zip", false, run.toFile()));
+        assertFalse(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Keep", false, run.toFile(), never));
+        assertFalse(TileCleanupHelper.operatorKeepsUnreconstructedTiles("Zip", false, run.toFile(), never));
         assertFalse(
-                TileCleanupHelper.operatorKeepsUnreconstructedTiles("Delete", true, run.toFile()),
+                TileCleanupHelper.operatorKeepsUnreconstructedTiles("Delete", true, run.toFile(), never),
                 "the error and cancel path: the operator already chose");
     }
 

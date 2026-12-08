@@ -84,7 +84,8 @@ public class TileCleanupHelper {
         // The server leaves a note when a run's derived images were not computed: the tiles are
         // then the only data they can be computed from, so the operator decides. Not asked on
         // the error / cancel path, where the operator already chose.
-        if (operatorKeepsUnreconstructedTiles(handling, forceDelete, tileDir)) {
+        if (operatorKeepsUnreconstructedTiles(
+                handling, forceDelete, tileDir, qupath.ext.qpsc.ui.acquisition.KeepTilesPrompt::askKeep)) {
             return;
         }
 
@@ -114,15 +115,15 @@ public class TileCleanupHelper {
     /** The note the server writes in a region's tile folder; see the server's workflow.py. */
     static final String RECONSTRUCTION_NOT_RUN_FILE = "RECONSTRUCTION_NOT_RUN.txt";
 
-    /** Asks whether to keep the tiles of a run with such a note; replaced in tests. */
-    static java.util.function.BiPredicate<File, List<String>> keepAsker =
-            qupath.ext.qpsc.ui.acquisition.KeepTilesPrompt::askKeep;
-
     /**
      * True when the tiles would be deleted, the run has a note that its derived images were not
-     * computed, and the operator, asked, chose to keep them.
+     * computed, and the operator, asked through {@code keepAsker}, chose to keep them.
      */
-    static boolean operatorKeepsUnreconstructedTiles(String handling, boolean forceDelete, File tileDir) {
+    static boolean operatorKeepsUnreconstructedTiles(
+            String handling,
+            boolean forceDelete,
+            File tileDir,
+            java.util.function.BiPredicate<File, List<String>> keepAsker) {
         if (!"Delete".equals(handling) || forceDelete) {
             return false;
         }
