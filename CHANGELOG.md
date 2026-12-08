@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Tiles are not deleted without asking when the derived images were not computed.** When the server could not compute retardance and orientation for an LC-PolScope run it now leaves a note in the tile folder, and with tile handling set to *Delete* QPSC asks *Keep tiles* or *Delete tiles* before cleanup, giving the server's reason. The question is modal, stays on top, and opens clear of the Live Viewer, Stage Map and other always-on-top windows where the screen has room. Before, the server said the raw states were kept for offline reconstruction and cleanup deleted them minutes later. Needs a server from 2026-12-08 or later.
+
 - **A server that stops answering says what to try.** The Microscope Server Errors window and the *Microscope Server Unresponsive* dialog now say that a command to Micro-Manager or the hardware has probably not returned, and to restart Micro-Manager or the hardware and then the server. The advice shown for a Micro-Manager device error no longer assumes one camera.
 - New script `scripts/fix_bounds_run_grouping.groovy` repairs projects in which Bounded Acquisition images took their `image_collection`, `base_image` and `original_image_id` from an unrelated open image. It lists what it would change first (`DRY_RUN = true`).
 

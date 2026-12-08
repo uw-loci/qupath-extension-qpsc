@@ -81,6 +81,13 @@ public class TileCleanupHelper {
             return;
         }
 
+        // The server leaves a note when a run's derived images were not computed: the tiles are
+        // then the only data they can be computed from, so the operator decides. Not asked on
+        // the error / cancel path, where the operator already chose.
+        if (operatorKeepsUnreconstructedTiles(handling, forceDelete, tileDir)) {
+            return;
+        }
+
         if ("Zip".equals(handling)) {
             logger.info("Zipping tiles before deletion: {}", tempTileDir);
             boolean zipSuccess = TileProcessingUtilities.zipTilesAndMove(tempTileDir);
@@ -102,6 +109,61 @@ public class TileCleanupHelper {
         } else {
             logger.info("Keeping temporary tiles at: {}", tempTileDir);
         }
+    }
+
+    /** The note the server writes in a region's tile folder; see the server's workflow.py. */
+    static final String RECONSTRUCTION_NOT_RUN_FILE = "RECONSTRUCTION_NOT_RUN.txt";
+
+    /** Asks whether to keep the tiles of a run with such a note; replaced in tests. */
+    static java.util.function.BiPredicate<File, List<String>> keepAsker =
+            qupath.ext.qpsc.ui.acquisition.KeepTilesPrompt::askKeep;
+
+    /**
+     * True when the tiles would be deleted, the run has a note that its derived images were not
+     * computed, and the operator, asked, chose to keep them.
+     */
+    static boolean operatorKeepsUnreconstructedTiles(String handling, boolean forceDelete, File tileDir) {
+        if (!"Delete".equals(handling) || forceDelete) {
+            return false;
+        }
+        List<String> reasons = reconstructionNotRunReasons(tileDir.toPath());
+        if (reasons.isEmpty() || !keepAsker.test(tileDir, reasons)) {
+            return false;
+        }
+        logger.warn("Keeping tiles at {}: derived images were not computed ({})", tileDir, reasons);
+        return true;
+    }
+
+    /**
+     * The reasons recorded in {@link #RECONSTRUCTION_NOT_RUN_FILE} notes in a run's tile folder
+     * or its region folders, one per note; empty when there is none.
+     */
+    static List<String> reconstructionNotRunReasons(Path runDir) {
+        List<String> reasons = new ArrayList<>();
+        List<Path> folders = new ArrayList<>(List.of(runDir));
+        try (var children = Files.list(runDir)) {
+            children.filter(Files::isDirectory).sorted().forEach(folders::add);
+        } catch (IOException e) {
+            logger.warn("Could not list {}: {}", runDir, e.getMessage());
+        }
+        for (Path folder : folders) {
+            Path note = folder.resolve(RECONSTRUCTION_NOT_RUN_FILE);
+            if (!Files.isRegularFile(note)) {
+                continue;
+            }
+            String reason = "not recorded";
+            try {
+                for (String line : Files.readAllLines(note)) {
+                    if (line.startsWith("Reason:")) {
+                        reason = line.substring("Reason:".length()).trim();
+                    }
+                }
+            } catch (IOException e) {
+                logger.warn("Could not read {}: {}", note, e.getMessage());
+            }
+            reasons.add(folder.equals(runDir) ? reason : folder.getFileName() + ": " + reason);
+        }
+        return reasons;
     }
 
     /**
