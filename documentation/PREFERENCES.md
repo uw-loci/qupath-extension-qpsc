@@ -762,6 +762,8 @@ Controls what happens to intermediate tile images after stitching completes.
 
 **Protected files:** Cleanup never deletes anything in a `_protected` folder inside an acquisition folder, such as the backgrounds a run used. Only the raw tile images outside that folder are removed.
 
+**Derived images not computed:** With **Delete**, if the microscope server could not compute an LC-PolScope run's retardance and orientation images, it leaves a `RECONSTRUCTION_NOT_RUN.txt` note in the tile folder. QPSC then asks whether to **Keep tiles** or **Delete tiles** before cleanup, and gives the server's reason. The tiles are the only raw data those images can be computed from. This question needs a microscope server from 2026-12-08 or later.
+
 **Recommendations:**
 - **None**: During debugging or when you might need to re-stitch
 - **Zip**: For archival purposes with disk space management
