@@ -220,6 +220,14 @@ and returns the unfinished folders that hold images; each goes to `HeldTilesWind
 on the folder and applies the tile-handling preference once every angle is stitched and
 imported, and whose **Delete tiles...** deletes after confirmation.
 
+**Successful run with Delete and a reconstruction note.** `TileCleanupHelper.performCleanup`
+(success path only; the error and cancel paths above never ask) looks for
+`RECONSTRUCTION_NOT_RUN.txt` in the run's tile folder and its region folders. When one is
+present, `operatorKeepsUnreconstructedTiles` asks through `KeepTilesPrompt.askKeep` (**Keep tiles**
+/ **Delete tiles**, modal and always on top, placed by `WindowPlacement.freeSpot`). Keep skips
+cleanup for that run; the server's `Reason:` lines are shown in the question. Without a note, or
+when the tile handling is not Delete, nothing is asked.
+
 ### Multi-Slide Acquisition (`MultiSlideExistingImageWorkflow`)
 
 | Step | What |
