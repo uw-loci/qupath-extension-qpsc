@@ -66,7 +66,7 @@ allprojects {
         }
     }
 }
-val javafxVersion = "17.0.2"
+val javafxVersion = "26.0.1"
 // TODO: Define your dependencies here
 // One place for the tiles-to-pyramid version: the provided dependency, the test classpath, and --
 // by hand -- the `ref:` tag in .github/workflows/ci.yml and release.yml must all agree.
