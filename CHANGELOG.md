@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bounded Acquisition: a failed run says what went wrong and what to do.** Its error dialog and notification showed the server's raw text (for a camera error, a Java stack trace). They now show the one-line reason with the same advice as Acquire from Existing Image. A move refused as "Position out of range" now names the axis and value and explains that the stage limits and the stage's zero no longer agree (usually after the stage controller was switched off or re-zeroed), and where to set the limits again.
+
 - **Propagation Manager: objects land correctly on images acquired from a rotated slide.** Sub-images acquired from a `(rotated N) (Camera View)` entry (the vertical slots of the four-slide holder) received base annotations mirrored but not turned, so they landed far from the tissue they marked. Forward, Back and the SIFT refinement now share one base-to-sub-image mapping that applies the working image's rotation and mirror together.
   - Forward now uses the tile detections left on the working image (or the recorded source rectangle) before the slide alignment, as Back already did, so it stays right after a slide is realigned or moved to another slot. The results pane says which source placed each sub-image.
   - Back copies onto every companion of the base, rotated ones included.

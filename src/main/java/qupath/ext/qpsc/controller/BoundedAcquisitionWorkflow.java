@@ -757,7 +757,10 @@ public class BoundedAcquisitionWorkflow {
                                     } else {
                                         logger.error("Workflow failed", ex);
                                         String errorMessage =
-                                                cause.getMessage() != null ? cause.getMessage() : ex.getMessage();
+                                                qupath.ext.qpsc.service.microscope.ServerErrorText.readable(
+                                                        cause.getMessage() != null
+                                                                ? cause.getMessage()
+                                                                : ex.getMessage());
                                         Platform.runLater(
                                                 () -> UIFunctions.notifyUserOfError(errorMessage, "Acquisition Error"));
 
@@ -798,8 +801,8 @@ public class BoundedAcquisitionWorkflow {
                                     "Acquisition Canceled", "Acquisition was canceled by user request"));
                         } else {
                             logger.error("Workflow failed", ex);
-                            String msg = message != null ? message : "Unknown error occurred";
-                            final String finalErrorMsg = msg;
+                            final String finalErrorMsg =
+                                    qupath.ext.qpsc.service.microscope.ServerErrorText.readable(message);
                             Platform.runLater(() -> UIFunctions.notifyUserOfError(finalErrorMsg, "Acquisition Error"));
                         }
                         return null;
