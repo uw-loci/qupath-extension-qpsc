@@ -1035,7 +1035,7 @@ public class StageMapWindow {
                         java.nio.file.Paths.get(configPath),
                         new SingleSlideCalibrationDialog.Limits(xLow, xHigh, yLow, yHigh),
                         zLow != null && zHigh != null ? new SingleSlideCalibrationDialog.ZRange(zLow, zHigh) : null,
-                        configManager.getDouble("stage", "safe_z_um"),
+                        otherZValues(configManager),
                         slide != null ? slide[0] : 0,
                         slide != null ? slide[1] : 0,
                         selected.isXAxisInverted(),
@@ -1046,6 +1046,45 @@ public class StageMapWindow {
                             statusLabel.setText("Stage limits saved");
                             statusLabel.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS + ";");
                         }));
+    }
+
+    /**
+     * The absolute stage Z values the configuration holds besides {@code stage.limits.z_um}: the
+     * scope's safe Z and each insert's safe Z (also per modality) and sample-side Z limit, named
+     * for the Stage Limits window.
+     */
+    static java.util.Map<String, Double> otherZValues(MicroscopeConfigManager configManager) {
+        java.util.Map<String, Double> values = new java.util.LinkedHashMap<>();
+        Double scopeSafe = configManager.getDouble("stage", "safe_z_um");
+        if (scopeSafe != null) {
+            values.put("stage safe Z", scopeSafe);
+        }
+        java.util.Map<String, Object> inserts = configManager.getSection("stage", "inserts", "configurations");
+        if (inserts == null) {
+            return values;
+        }
+        for (String id : inserts.keySet()) {
+            Double safe = configManager.getDouble("stage", "inserts", "configurations", id, "safe_z_um");
+            if (safe != null) {
+                values.put(id + " safe Z", safe);
+            }
+            java.util.Map<String, Object> byModality =
+                    configManager.getSection("stage", "inserts", "configurations", id, "safe_z_um_by_modality");
+            if (byModality != null) {
+                for (String modality : byModality.keySet()) {
+                    Double z = configManager.getDouble(
+                            "stage", "inserts", "configurations", id, "safe_z_um_by_modality", modality);
+                    if (z != null) {
+                        values.put(id + " safe Z (" + modality + ")", z);
+                    }
+                }
+            }
+            Double limit = configManager.getDouble("stage", "inserts", "configurations", id, "z_limit_um");
+            if (limit != null) {
+                values.put(id + " sample-side Z limit", limit);
+            }
+        }
+        return values;
     }
 
     /**

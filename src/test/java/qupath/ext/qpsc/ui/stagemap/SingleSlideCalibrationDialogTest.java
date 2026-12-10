@@ -48,14 +48,15 @@ class SingleSlideCalibrationDialogTest {
     @Test
     void theTextNamesTheEdgesForTheStagePolarity() {
         var ctx = new SingleSlideCalibrationDialog.Context(
-                null, OLD, null, null, 75000, 25000, false, true, "Label on your right (A)", null);
+                null, OLD, null, java.util.Map.of(), 75000, 25000, false, true, "Label on your right (A)", null);
         String t = SingleSlideCalibrationDialog.orientationText(ctx);
         assertTrue(t.contains("Label on your right (A)") && t.contains("X low, high") && t.contains("Y high, low"), t);
     }
 
     @Test
     void zLimitsWithTheFocusOutsideThemAreWarnedAbout() {
-        var ok = SingleSlideCalibrationDialog.checkZ(new SingleSlideCalibrationDialog.ZRange(-20, 480), 28.3, 200.0);
+        var ok = SingleSlideCalibrationDialog.checkZ(
+                new SingleSlideCalibrationDialog.ZRange(-20, 480), 28.3, java.util.Map.of("stage safe Z", 200.0));
         assertTrue(ok.errors().isEmpty() && ok.warnings().isEmpty(), ok.toString());
 
         // The 2026-12-10 LC-PolScope case: limits from before the stage's zero moved.
@@ -63,8 +64,15 @@ class SingleSlideCalibrationDialogTest {
                 SingleSlideCalibrationDialog.checkZ(new SingleSlideCalibrationDialog.ZRange(-800, -300), 28.3, null);
         assertTrue(stale.warnings().get(0).contains("Z = 28.3"), stale.toString());
 
-        var safe = SingleSlideCalibrationDialog.checkZ(new SingleSlideCalibrationDialog.ZRange(-20, 100), 28.3, 200.0);
-        assertTrue(safe.warnings().get(0).contains("safe_z_um = 200.0"), safe.toString());
+        var inserts = new java.util.LinkedHashMap<String, Double>();
+        inserts.put("stage safe Z", 200.0);
+        inserts.put("quad_v sample-side Z limit", -200.0);
+        inserts.put("dish35 safe Z", 50.0);
+        var safe =
+                SingleSlideCalibrationDialog.checkZ(new SingleSlideCalibrationDialog.ZRange(-20, 100), 28.3, inserts);
+        String w = safe.warnings().get(0);
+        assertTrue(w.contains("stage safe Z = 200.0") && w.contains("quad_v sample-side Z limit = -200.0"), w);
+        assertFalse(w.contains("dish35"), "a value inside the range is not listed: " + w);
 
         var bad = SingleSlideCalibrationDialog.checkZ(new SingleSlideCalibrationDialog.ZRange(10, -10), null, null);
         assertEquals(1, bad.errors().size());
@@ -72,14 +80,14 @@ class SingleSlideCalibrationDialogTest {
 
     @Test
     void theZNoteSaysWhenTheConfigurationHasNoZLimits() {
-        var none =
-                new SingleSlideCalibrationDialog.Context(null, OLD, null, null, 75000, 25000, false, true, null, null);
+        var none = new SingleSlideCalibrationDialog.Context(
+                null, OLD, null, java.util.Map.of(), 75000, 25000, false, true, null, null);
         assertTrue(SingleSlideCalibrationDialog.zNote(none).contains("no Z limits yet"));
         var set = new SingleSlideCalibrationDialog.Context(
                 null,
                 OLD,
                 new SingleSlideCalibrationDialog.ZRange(-800, -300),
-                null,
+                java.util.Map.of("quad_v safe Z", 200.0),
                 75000,
                 25000,
                 false,
@@ -87,5 +95,6 @@ class SingleSlideCalibrationDialogTest {
                 null,
                 null);
         assertFalse(SingleSlideCalibrationDialog.zNote(set).contains("no Z limits yet"));
+        assertTrue(SingleSlideCalibrationDialog.zNote(set).contains("quad_v safe Z 200.0"));
     }
 }

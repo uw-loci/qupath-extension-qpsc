@@ -61,7 +61,7 @@ public final class SingleSlideCalibrationDialog {
             Path configPath,
             Limits current,
             ZRange currentZ,
-            Double safeZUm,
+            java.util.Map<String, Double> otherZValues,
             double slideWidthUm,
             double slideHeightUm,
             boolean xInverted,
@@ -132,7 +132,7 @@ public final class SingleSlideCalibrationDialog {
      * @param stageZ the stage Z now, or null when unknown
      * @param safeZ the configured safe (retract) Z, or null when there is none
      */
-    static Check checkZ(ZRange nw, Double stageZ, Double safeZ) {
+    static Check checkZ(ZRange nw, Double stageZ, java.util.Map<String, Double> otherZValues) {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         if (nw.low() >= nw.high()) {
@@ -147,13 +147,20 @@ public final class SingleSlideCalibrationDialog {
                             + " refused.",
                     stageZ));
         }
-        if (safeZ != null && (safeZ < nw.low() || safeZ > nw.high())) {
-            warnings.add(String.format(
-                    Locale.ROOT,
-                    "The safe Z the stage retracts to after a run (stage.safe_z_um = %.1f um) is outside the new"
-                            + " Z limits, so the retract would be refused. Change it in the configuration file to"
-                            + " match the new zero.",
-                    safeZ));
+        List<String> outside = new ArrayList<>();
+        if (otherZValues != null) {
+            otherZValues.forEach((name, z) -> {
+                if (z != null && (z < nw.low() || z > nw.high())) {
+                    outside.add(String.format(Locale.ROOT, "%s = %.1f", name, z));
+                }
+            });
+        }
+        if (!outside.isEmpty()) {
+            warnings.add("These Z values in the configuration are outside the new Z limits, so a move to them"
+                    + " (the retract after a run, or an insert's sample-side limit) would be refused: "
+                    + String.join("; ", outside)
+                    + ". They are absolute stage Z too: if the stage's zero moved, change them in the"
+                    + " configuration file or with the insert's Calibrate... window.");
         }
         return new Check(errors, warnings);
     }
@@ -292,7 +299,7 @@ public final class SingleSlideCalibrationDialog {
                 : checkZ(
                         nz,
                         stagePos != null && stagePos.length > 2 && !Double.isNaN(stagePos[2]) ? stagePos[2] : null,
-                        ctx.safeZUm());
+                        ctx.otherZValues());
         List<String> errs = new ArrayList<>(xy.errors());
         errs.addAll(z.errors());
         List<String> warns = new ArrayList<>(xy.warnings());
@@ -390,14 +397,23 @@ public final class SingleSlideCalibrationDialog {
 
     /** The line under the Z rows: what the Z limits do and where the stage is against them (pure; tested). */
     static String zNote(Context ctx) {
-        String base = "The server refuses any move to a Z outside these limits, including the focus planes of a"
-                + " Z-stack. They are in the stage's own numbers, so they move with its zero: after the stage"
-                + " controller is switched off or re-zeroed, focus on the sample and set them again. Keep Z low"
-                + " short of where the objective would touch the slide.";
+        StringBuilder text = new StringBuilder("These limits apply with every insert. The server refuses any move"
+                + " to a Z outside them, including the focus planes of a Z-stack. They are in the stage's own"
+                + " numbers, so they move with its zero: after the stage controller is switched off or"
+                + " re-zeroed, focus on the sample and set them again.");
         if (ctx.currentZ() == null) {
-            return base + " The configuration has no Z limits yet; Z moves are not checked.";
+            text.append(" The configuration has no Z limits yet; Z moves are not checked.");
         }
-        return base;
+        java.util.Map<String, Double> other = ctx.otherZValues();
+        if (other != null && !other.isEmpty()) {
+            List<String> parts = new ArrayList<>();
+            other.forEach((name, z) -> parts.add(String.format(Locale.ROOT, "%s %.1f", name, z)));
+            text.append(" Other Z values in this configuration, also absolute and set elsewhere (the insert's"
+                            + " Calibrate... window or the file): ")
+                    .append(String.join("; ", parts))
+                    .append('.');
+        }
+        return text.toString();
     }
 
     /**
