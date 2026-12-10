@@ -663,6 +663,8 @@ This can be disabled with the **"No Manual Autofocus"** preference (Extensions >
 
 The **"Disable All Autofocus"** preference (Extensions > QP Scope > Preferences > "Disable All Autofocus (Danger)") suppresses *every* AF call for an acquisition, not just manual fallback. When ticked, the Java side emits `--af-disabled` on the wire (in place of the `--af-tiles`/`--af-steps`/`--af-range` triplet). The server's `_configure_autofocus` short-circuits on this flag: no autofocus YAML load required, no AF positions scheduled, no pre-acquisition AF, no per-tile sweep autofocus, no manual-focus prompts. Use only when Z drift over the acquisition window is known to be small or you're staging a hint-Z manually. Server log shows a single `Autofocus DISABLED for this acquisition` line at workflow start. The acquisition progress dialogs then show "Off: Disable All Autofocus is on in Preferences, so no focus searches run in this acquisition." and draw no focus curve.
 
+A Z-stack also runs without autofocus when **Autofocus off for Z-stacks** is checked under Z-STACK OPTIONS in the acquisition dialog (on by default), even with this preference off. The stack is then centered on the Z set in the dialog. Clear that box to autofocus a Z-stack as configured.
+
 ## Canceling during autofocus
 
 A cancel during an acquisition's autofocus (the pre-acquisition search, a focus survey point, a per-tile standard search or a drift sweep) does not wait for the search to finish. The server checks for the cancel between Z steps, moves Z back to where the search started and ends the acquisition as canceled.
