@@ -347,7 +347,7 @@ ui_entries:
 dialogs:
   - "AnnotationAcquisitionDialog (class selection, only when the image has annotations) then ExistingImageAcquisitionController.showDialog -- the consolidated dialog; shares its fields with Bounded Acquisition's UnifiedAcquisitionController through ui/acquisition/AcquisitionDialogBuilder."
   - "ExistingImageAcquisitionController opens once: a second start while it is up raises it (isDialogOpen / bringOpenDialogToFront) BEFORE the WorkflowRegistry slot is claimed. Start is disabled if the open project or image changes while the dialog is up."
-  - "Z range maximum in the dialog is the stage's Z travel, MicroscopeConfigManager.getStageZTravelUm() = |stage.limits.z_um.high - low| (DS3)."
+  - "Distance-each-way maximum in the dialog is half the stage's Z travel, MicroscopeConfigManager.getStageZTravelUm() = |stage.limits.z_um.high - low| / 2 (DS3); the stack can be given as a center and distance or as top and bottom (ZStackSelection, ZStackPlan)."
   - "Modality panel inside the dialog comes from ModalityRegistry.getUi(handler).createBoundingBoxUI(modality) (DS41)."
 dispatches_to:
   - "W1a processSubAcquisitionPath WHEN isSubAcquisition() (xy_offset present AND base_image distinct from own name)"
