@@ -112,7 +112,7 @@ class AutofocusCurvePaneOffTest {
             "src/main/java/qupath/ext/qpsc/ui/components/WorkflowDialogs.java"
         }) {
             String src = Files.readString(Path.of(file));
-            int check = src.indexOf("getDisableAllAutofocus()");
+            int check = src.indexOf("AutofocusPolicy.offForAcquisition()");
             int off = src.indexOf("showAutofocusOff()");
             int subscribe = src.indexOf("AutofocusFeed.getInstance()");
             assertTrue(check > 0 && off > check && subscribe > off, file);

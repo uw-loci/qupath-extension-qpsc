@@ -30,14 +30,17 @@ import qupath.ext.qpsc.model.Channel;
 import qupath.ext.qpsc.model.ChannelExposure;
 import qupath.ext.qpsc.model.SampleSetupResult;
 import qupath.ext.qpsc.model.WbMode;
+import qupath.ext.qpsc.preferences.AutofocusPolicy;
 import qupath.ext.qpsc.preferences.PersistentPreferences;
 import qupath.ext.qpsc.preferences.QPPreferenceDialog;
+import qupath.ext.qpsc.preferences.ZStackSelection;
 import qupath.ext.qpsc.project.SampleNameValidator;
 import qupath.ext.qpsc.service.AcquisitionCommandBuilder;
 import qupath.ext.qpsc.service.AngleResolutionService;
 import qupath.ext.qpsc.service.ChannelResolutionService;
 import qupath.ext.qpsc.service.OutputFormat;
 import qupath.ext.qpsc.service.mda.MdaExportContext;
+import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.state.ModalityState;
 import qupath.ext.qpsc.state.ObjectiveState;
 import qupath.ext.qpsc.ui.ThemeColors;
@@ -1201,6 +1204,50 @@ abstract class AcquisitionDialogBuilder<R> {
         return null;
     }
 
+    /** A narrow text field for a stage Z in micrometers. */
+    private static TextField zField(String tooltip) {
+        TextField field = new TextField();
+        field.setPrefWidth(100);
+        field.setPromptText("um");
+        field.setTooltip(new Tooltip(tooltip));
+        return field;
+    }
+
+    /** The number typed in a Z field, or null when it is empty or not a number. */
+    static Double parseZ(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        try {
+            double z = Double.parseDouble(text.trim().replace(',', '.'));
+            return Double.isFinite(z) ? z : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static void setZFieldText(TextField field, Double z) {
+        field.setText(z == null ? "" : String.format(java.util.Locale.ROOT, "%.2f", z));
+    }
+
+    /** Reads the stage's Z off the FX thread and writes it into {@code field}; no change when it cannot be read. */
+    private static void fillWithStageZ(TextField field) {
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    try {
+                        MicroscopeController mc = MicroscopeController.getInstance();
+                        return mc != null && mc.isConnected() ? mc.getStagePositionZ() : null;
+                    } catch (Exception e) {
+                        logger.debug("Could not read the stage Z for the Z-stack: {}", e.getMessage());
+                        return null;
+                    }
+                })
+                .thenAccept(z -> {
+                    if (z != null) {
+                        javafx.application.Platform.runLater(() -> setZFieldText(field, z));
+                    }
+                });
+    }
+
     // ==================== Z-stack section ====================
 
     /** Builds the Z-stack controls, the stitched-output choice and the loop-order toggle. */
@@ -1213,14 +1260,52 @@ abstract class AcquisitionDialogBuilder<R> {
         CheckBox enableCheck = zStackEnableCheck;
 
         double zMaxUm = zRangeMaxUm();
-        Spinner<Double> rangeSpinner = new Spinner<>(1.0, zMaxUm, PersistentPreferences.getZStackRange(), 5.0);
+        Spinner<Double> rangeSpinner =
+                new Spinner<>(0.1, zMaxUm / 2.0, PersistentPreferences.getZStackRange() / 2.0, 1.0);
         rangeSpinner.setEditable(true);
         rangeSpinner.setPrefWidth(100);
-        rangeSpinner.setTooltip(new Tooltip("Total Z range in micrometers centered on autofocus. "
-                + "Example: 20um = +/-10um around focus. "
+        rangeSpinner.setTooltip(new Tooltip("How far the stack reaches below and above its center, in micrometers. "
+                + "Example: 10 um images from 10 um below the center to 10 um above it. "
                 + String.format(
-                        "At most %.0f um, the stage's Z travel (stage.limits.z_um in the microscope config).",
-                        zMaxUm)));
+                        "At most %.0f um, half the stage's Z travel (stage.limits.z_um in the microscope config).",
+                        zMaxUm / 2.0)));
+
+        // How the stack is specified: a center and a distance each way, or its two ends.
+        RadioButton centerModeRadio = new RadioButton("Center and distance");
+        RadioButton endsModeRadio = new RadioButton("Top and bottom");
+        ToggleGroup zModeGroup = new ToggleGroup();
+        centerModeRadio.setToggleGroup(zModeGroup);
+        endsModeRadio.setToggleGroup(zModeGroup);
+        boolean endsMode = ZStackSelection.getMode() == ZStackSelection.Mode.TOP_BOTTOM;
+        centerModeRadio.setSelected(!endsMode);
+        endsModeRadio.setSelected(endsMode);
+        centerModeRadio.setTooltip(
+                new Tooltip("Give the Z of the middle of the stack and how far it reaches each way."));
+        endsModeRadio.setTooltip(new Tooltip("Give the Z of the two ends of the stack. Either may be the higher one."));
+
+        TextField centerField = zField(
+                "Z of the middle of the stack, in micrometers. Empty: the Z the stage is at" + " when the run starts.");
+        TextField topField = zField("Z of one end of the stack, in micrometers.");
+        TextField bottomField = zField("Z of the other end of the stack, in micrometers.");
+        Button centerCurrentButton = new Button("Use current Z");
+        Button topCurrentButton = new Button("Set to current Z");
+        Button bottomCurrentButton = new Button("Set to current Z");
+        for (Button b : new Button[] {centerCurrentButton, topCurrentButton, bottomCurrentButton}) {
+            b.setTooltip(new Tooltip("Read the stage's Z now and put it in this field."));
+        }
+        centerCurrentButton.setOnAction(e -> fillWithStageZ(centerField));
+        topCurrentButton.setOnAction(e -> fillWithStageZ(topField));
+        bottomCurrentButton.setOnAction(e -> fillWithStageZ(bottomField));
+        setZFieldText(topField, ZStackSelection.getTopUm());
+        setZFieldText(bottomField, ZStackSelection.getBottomUm());
+        // The center starts at the stage's Z, as the bounding box starts at its XY.
+        fillWithStageZ(centerField);
+
+        CheckBox afOffCheck = new CheckBox("Autofocus off for Z-stacks");
+        afOffCheck.setSelected(ZStackSelection.isAutofocusOffForZStacks());
+        afOffCheck.setTooltip(new Tooltip("Run Z-stacks without autofocus, whatever the autofocus settings say. "
+                + "An autofocus before a stack moves its center away from the Z set here. "
+                + "Clear it to center each stack on the focus found at its tile."));
 
         Spinner<Double> stepSpinner = new Spinner<>(0.1, 50.0, PersistentPreferences.getZStackStep(), 0.5);
         stepSpinner.setEditable(true);
@@ -1271,12 +1356,37 @@ abstract class AcquisitionDialogBuilder<R> {
         infoLabel.setStyle("-fx-font-style: italic; -fx-font-size: 11;");
 
         // Update info label dynamically
+        infoLabel.setWrapText(true);
         Runnable updateInfo = () -> {
-            double range = rangeSpinner.getValue();
-            double step = stepSpinner.getValue();
-            int planes = (int) Math.ceil(range / step) + 1;
-            infoLabel.setText(String.format("%d planes over +/-%.1f um", planes, range / 2));
+            String text = ZStackSelection.plan().describe(AutofocusPolicy.offForAcquisition());
+            if (ZStackSelection.isTopBottomIncomplete()) {
+                text = "Set the Z of both ends of the stack.";
+            }
+            infoLabel.setText(text);
         };
+        centerField.textProperty().addListener((obs, o, n) -> {
+            ZStackSelection.setCenterUm(parseZ(n));
+            updateInfo.run();
+        });
+        topField.textProperty().addListener((obs, o, n) -> {
+            ZStackSelection.setTopUm(parseZ(n));
+            updateInfo.run();
+            triggerPreviewUpdate();
+        });
+        bottomField.textProperty().addListener((obs, o, n) -> {
+            ZStackSelection.setBottomUm(parseZ(n));
+            updateInfo.run();
+            triggerPreviewUpdate();
+        });
+        zModeGroup.selectedToggleProperty().addListener((obs, o, n) -> {
+            ZStackSelection.setMode(n == endsModeRadio ? ZStackSelection.Mode.TOP_BOTTOM : ZStackSelection.Mode.CENTER);
+            updateInfo.run();
+            triggerPreviewUpdate();
+        });
+        afOffCheck.selectedProperty().addListener((obs, o, n) -> {
+            ZStackSelection.setAutofocusOffForZStacks(n);
+            updateInfo.run();
+        });
         rangeSpinner.valueProperty().addListener((obs, o, n) -> updateInfo.run());
         stepSpinner.valueProperty().addListener((obs, o, n) -> updateInfo.run());
         updateInfo.run();
@@ -1289,15 +1399,18 @@ abstract class AcquisitionDialogBuilder<R> {
         // Save to preferences on change, and refresh the preview, whose image count and time include the Z planes.
         enableCheck.selectedProperty().addListener((obs, o, n) -> {
             PersistentPreferences.setZStackEnabled(n);
+            updateInfo.run();
             refreshTimeLapseOrderNote();
             triggerPreviewUpdate();
         });
         rangeSpinner.valueProperty().addListener((obs, o, n) -> {
-            if (n != null) PersistentPreferences.setZStackRange(n);
+            if (n != null) PersistentPreferences.setZStackRange(2.0 * n);
+            updateInfo.run();
             triggerPreviewUpdate();
         });
         stepSpinner.valueProperty().addListener((obs, o, n) -> {
             if (n != null) PersistentPreferences.setZStackStep(n);
+            updateInfo.run();
             triggerPreviewUpdate();
         });
         projectionCombo.valueProperty().addListener((obs, o, n) -> {
@@ -1326,16 +1439,60 @@ abstract class AcquisitionDialogBuilder<R> {
         grid.setHgap(10);
         grid.setVgap(8);
         grid.setPadding(new Insets(10));
-        grid.add(new Label("Z range (um):"), 0, 0);
-        grid.add(rangeSpinner, 1, 0);
-        grid.add(new Label("Z step (um):"), 0, 1);
-        grid.add(stepSpinner, 1, 1);
-        grid.add(new Label("Projection:"), 0, 2);
-        grid.add(projectionCombo, 1, 2);
-        grid.add(edfSettingsButton, 2, 2);
-        grid.add(infoLabel, 0, 3, 2, 1);
-        grid.add(new Label("Stitched output:"), 0, 4);
-        grid.add(outputOrganizationCombo, 1, 4);
+        HBox zModeRow = new HBox(15, centerModeRadio, endsModeRadio);
+        zModeRow.setAlignment(Pos.CENTER_LEFT);
+        Label centerLabel = new Label("Center Z (um):");
+        Label distanceLabel = new Label("Distance each way (um):");
+        Label topLabel = new Label("Top Z (um):");
+        Label bottomLabel = new Label("Bottom Z (um):");
+        grid.add(new Label("Stack given as:"), 0, 0);
+        grid.add(zModeRow, 1, 0, 2, 1);
+        grid.add(centerLabel, 0, 1);
+        grid.add(centerField, 1, 1);
+        grid.add(centerCurrentButton, 2, 1);
+        grid.add(distanceLabel, 0, 2);
+        grid.add(rangeSpinner, 1, 2);
+        grid.add(topLabel, 0, 3);
+        grid.add(topField, 1, 3);
+        grid.add(topCurrentButton, 2, 3);
+        grid.add(bottomLabel, 0, 4);
+        grid.add(bottomField, 1, 4);
+        grid.add(bottomCurrentButton, 2, 4);
+        grid.add(new Label("Z step (um):"), 0, 5);
+        grid.add(stepSpinner, 1, 5);
+        grid.add(infoLabel, 0, 6, 3, 1);
+        grid.add(afOffCheck, 0, 7, 3, 1);
+        grid.add(new Label("Projection:"), 0, 8);
+        grid.add(projectionCombo, 1, 8);
+        grid.add(edfSettingsButton, 2, 8);
+        grid.add(new Label("Stitched output:"), 0, 9);
+        grid.add(outputOrganizationCombo, 1, 9);
+
+        // Only the rows of the selected way of giving the stack are shown.
+        for (javafx.scene.Node n :
+                new javafx.scene.Node[] {centerLabel, centerField, centerCurrentButton, distanceLabel, rangeSpinner}) {
+            n.visibleProperty().bind(centerModeRadio.selectedProperty());
+            n.managedProperty().bind(centerModeRadio.selectedProperty());
+        }
+        for (javafx.scene.Node n : new javafx.scene.Node[] {
+            topLabel, topField, topCurrentButton, bottomLabel, bottomField, bottomCurrentButton
+        }) {
+            n.visibleProperty().bind(endsModeRadio.selectedProperty());
+            n.managedProperty().bind(endsModeRadio.selectedProperty());
+        }
+        for (javafx.scene.Node n : new javafx.scene.Node[] {
+            centerModeRadio,
+            endsModeRadio,
+            centerField,
+            centerCurrentButton,
+            topField,
+            topCurrentButton,
+            bottomField,
+            bottomCurrentButton,
+            afOffCheck
+        }) {
+            n.disableProperty().bind(enableCheck.selectedProperty().not());
+        }
 
         // Loop-order toggle: lets the user flip the per-tile snap nest
         // between the "Z-inner" default (one channel sweeps all Z, then
@@ -1545,7 +1702,7 @@ abstract class AcquisitionDialogBuilder<R> {
     protected int zPlaneCount() {
         int zPlanes = 1;
         if (PersistentPreferences.isZStackEnabled()) {
-            double zRange = PersistentPreferences.getZStackRange();
+            double zRange = qupath.ext.qpsc.preferences.ZStackSelection.rangeUm();
             double zStep = PersistentPreferences.getZStackStep();
             if (zStep > 0) {
                 zPlanes = (int) Math.ceil(zRange / zStep) + 1;
@@ -1622,10 +1779,92 @@ abstract class AcquisitionDialogBuilder<R> {
      */
     protected void guardStartAgainstSlowTimeLapse() {
         startButton.addEventFilter(javafx.event.ActionEvent.ACTION, evt -> {
-            if (!confirmTimeLapseKeepsUp()) {
+            if (!confirmZStackPlacement() || !confirmTimeLapseKeepsUp()) {
                 evt.consume();
             }
         });
+    }
+
+    /**
+     * Whether a stack's center is far enough from where the stage is to ask about it: more than
+     * half a step, and never less than 0.2 um.
+     */
+    static boolean centerIsAwayFromStage(Double centerUm, Double stageZUm, double stepUm) {
+        if (centerUm == null || stageZUm == null) {
+            return false;
+        }
+        return Math.abs(centerUm - stageZUm) > Math.max(stepUm / 2.0, 0.2);
+    }
+
+    /**
+     * Before a Z-stack starts: refuses a "top and bottom" stack that lacks an end, and asks when
+     * the center typed in the dialog is not where the stage is now (the operator may have
+     * refocused since the field was filled).
+     */
+    private boolean confirmZStackPlacement() {
+        if (!PersistentPreferences.isZStackEnabled()) {
+            return true;
+        }
+        javafx.stage.Window owner =
+                startButton.getScene() != null ? startButton.getScene().getWindow() : null;
+        if (ZStackSelection.isTopBottomIncomplete()) {
+            javafx.scene.control.Alert alert =
+                    new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING);
+            alert.setTitle("Z-stack ends not set");
+            alert.setHeaderText("Set the Z of both ends of the stack");
+            alert.setContentText("The Z-stack is given as top and bottom, and one of the two is empty. "
+                    + "Enter both under Z-STACK OPTIONS, or give the stack as a center and a distance.");
+            qupath.ext.qpsc.ui.UIFunctions.showAlertOverParent(alert, owner);
+            return false;
+        }
+        if (ZStackSelection.getMode() != ZStackSelection.Mode.CENTER || !AutofocusPolicy.offForAcquisition()) {
+            return true;
+        }
+        Double center = ZStackSelection.getCenterUm();
+        Double stageZ = null;
+        try {
+            MicroscopeController mc = MicroscopeController.getInstance();
+            if (mc != null && mc.isConnected()) {
+                stageZ = mc.getStagePositionZ();
+            }
+        } catch (Exception e) {
+            logger.debug("Could not read the stage Z before the Z-stack: {}", e.getMessage());
+        }
+        if (!centerIsAwayFromStage(center, stageZ, PersistentPreferences.getZStackStep())) {
+            return true;
+        }
+        javafx.scene.control.Alert alert =
+                new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.CONFIRMATION);
+        alert.setTitle("Z-stack center");
+        alert.setHeaderText("The stage is not at the stack's center");
+        alert.setContentText(String.format(
+                java.util.Locale.ROOT,
+                "The stage is at Z = %.2f um. The Z-stack is centered on Z = %.2f um, %.2f um away.%n%n"
+                        + "Which Z should the stack be centered on?",
+                stageZ,
+                center,
+                Math.abs(center - stageZ)));
+        javafx.scene.control.ButtonType useStage = new javafx.scene.control.ButtonType(
+                String.format(java.util.Locale.ROOT, "The stage's Z (%.2f)", stageZ),
+                javafx.scene.control.ButtonBar.ButtonData.YES);
+        javafx.scene.control.ButtonType keep = new javafx.scene.control.ButtonType(
+                String.format(java.util.Locale.ROOT, "Keep %.2f", center),
+                javafx.scene.control.ButtonBar.ButtonData.NO);
+        javafx.scene.control.ButtonType change = new javafx.scene.control.ButtonType(
+                "Change settings", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getButtonTypes().setAll(useStage, keep, change);
+        javafx.scene.control.ButtonType choice =
+                qupath.ext.qpsc.ui.UIFunctions.showAlertOverParent(alert, owner).orElse(change);
+        logger.info(
+                "Z-stack center check: stage Z {}, center {} -- {}",
+                stageZ,
+                center,
+                choice == useStage ? "using the stage's Z" : choice == keep ? "kept" : "back to the settings");
+        if (choice == useStage) {
+            ZStackSelection.setCenterUm(stageZ);
+            return true;
+        }
+        return choice == keep;
     }
 
     private boolean confirmTimeLapseKeepsUp() {

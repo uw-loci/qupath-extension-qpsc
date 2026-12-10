@@ -564,7 +564,7 @@ public class BoundedAcquisitionWorkflow {
                                         // Z-stack multiplier: each tile captures N Z-planes
                                         int zPlanesForPlan = 1;
                                         if (PersistentPreferences.isZStackEnabled()) {
-                                            double zRange = PersistentPreferences.getZStackRange();
+                                            double zRange = qupath.ext.qpsc.preferences.ZStackSelection.rangeUm();
                                             double zStep = PersistentPreferences.getZStackStep();
                                             if (zStep > 0) {
                                                 int nZPlanes = (int) Math.ceil(zRange / zStep) + 1;

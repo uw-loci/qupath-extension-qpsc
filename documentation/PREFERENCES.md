@@ -639,7 +639,7 @@ Settings that control image acquisition and stitching behavior.
 
 ### Z-Stack Options
 
-Z-stack settings (enable, range, step, projection) are configured per-acquisition in the acquisition dialog under **Z-STACK OPTIONS**. These settings persist between sessions, so the section's title bar turns blue while a Z-stack is enabled, even when the section is collapsed. See [Z-Stack / Time-Lapse](tools/z-stack-timelapse.md) for details.
+Z-stack settings (enable, center and distance or top and bottom, step, projection, and "Autofocus off for Z-stacks") are configured per-acquisition in the acquisition dialog under **Z-STACK OPTIONS**. These settings persist between sessions, so the section's title bar turns blue while a Z-stack is enabled, even when the section is collapsed. See [Z-Stack / Time-Lapse](tools/z-stack-timelapse.md) for details.
 
 ---
 

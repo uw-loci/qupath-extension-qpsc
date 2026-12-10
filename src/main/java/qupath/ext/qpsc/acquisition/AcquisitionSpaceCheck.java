@@ -307,8 +307,9 @@ public class AcquisitionSpaceCheck {
     public static long filesPerTileFromPreferences(int sequenceSteps) {
         int zPlanes = 1;
         if (PersistentPreferences.isZStackEnabled() && PersistentPreferences.getZStackStep() > 0) {
-            zPlanes =
-                    (int) Math.ceil(PersistentPreferences.getZStackRange() / PersistentPreferences.getZStackStep()) + 1;
+            zPlanes = (int) Math.ceil(qupath.ext.qpsc.preferences.ZStackSelection.rangeUm()
+                            / PersistentPreferences.getZStackStep())
+                    + 1;
         }
         int timepoints = PersistentPreferences.isTimeLapseEnabled()
                 ? Math.max(1, PersistentPreferences.getTimeLapseTimepoints())

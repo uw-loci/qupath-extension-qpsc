@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Z-stack options: say where the stack is, and keep autofocus out of it.** Under **Z-STACK OPTIONS** the stack is now given either as **Center and distance** (a center Z with **Use current Z**, and the distance each way) or as **Top and bottom** (the Z of each end, each with **Set to current Z**), plus the step. A summary line shows the number of planes and the first and last Z. The center starts at the stage's Z when the dialog opens; pressing Start with the stage somewhere else asks which Z to use. **Autofocus off for Z-stacks** (on by default) runs every Z-stack without autofocus, whatever the autofocus settings say. Needs the command server from 2026-12-10 or later for the center to be applied; an older server centers the stack on the stage's Z at the start, as before.
+
 - **Stage Map: set the stage's travel limits with buttons.** **Stage Limits...** (any insert; also **Calibrate...** with **Single Slide (from stage limits)** selected) opens **Stage Travel Limits**: a sketch of the stage from the front naming each edge's limit and showing which way the slide goes in, the live stage position, and **Use current X/Y** for each of the four XY limits (or type a value where driving there is unsafe for the objective). Save checks the values, writes `stage.limits`, reloads the map and has the server re-read the configuration.
 
 - **Stage Map: Correct Alignment... moves the scanner alignment from one click.** Center the stage on a spot you can find on the slide overview, Shift+click it on the map, and press **Correct alignment**: the preset for that scanner on this microscope moves by the difference, so every slide from it lands right again after the stage's zero moved. Rotation and scale stay as aligned. Optionally moves the open slide's own alignment too. Refused in slide placement B. The previous presets are kept in `saved_transforms.json.before-shift-<time>`.
@@ -22,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Stage Map can show an overview image of the slide area.** A microscope config can name one under `stage_map.overview_image` (`file`, relative to the config's folder; `pixel_size_um`; `x_min_um` and `y_min_um`, the stage position of the image's top-left corner, with columns along +X and rows along +Y). The Stage Map draws it under the slide outline at that geometry, so it needs no scanner preset or alignment; **Reload** re-reads it. The demo microscope ships one: its virtual slide rendered in focus at 20 um/px, which lines up with the Live Viewer exactly. Connecting to the demo microscope replaces an older demo bundle (version 4) with this one; the old files are kept in a `previous-<date>` folder beside it.
 
 ### Fixed
+
+- **Starting a run right after canceling one.** The server (2026-12-10 or later) refuses a new acquisition while the canceled one is still stopping; QPSC now says so and asks you to try again in a few seconds. Before, the second run was accepted, the first was un-canceled, and both drove the stage.
 
 - **Bounded Acquisition no longer stops without a message when the modality cannot resolve its exposure.** With background correction on and no background in the active profile for the objective and camera, a brightfield run stopped after tiling with only a log line. The reason is now shown in an Acquisition Error dialog. Any other error raised while a bounded run is being set up is shown the same way.
 

@@ -17,7 +17,6 @@ import qupath.ext.qpsc.model.ChannelExposure;
 import qupath.ext.qpsc.model.FlatfieldMethod;
 import qupath.ext.qpsc.model.SampleSetupResult;
 import qupath.ext.qpsc.preferences.PersistentPreferences;
-import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.service.AcquisitionCommandBuilder;
 
 /**
@@ -274,7 +273,7 @@ public class AcquisitionConfigurationBuilder {
         }
 
         // Get autofocus parameters (skip entirely if user disabled all autofocus)
-        boolean autofocusDisabled = QPPreferenceDialog.getDisableAllAutofocus();
+        boolean autofocusDisabled = qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition();
         int afTiles = 5; // defaults
         int afSteps = 11;
         double afRange = 50.0;
@@ -445,10 +444,16 @@ public class AcquisitionConfigurationBuilder {
 
         // Z-stack configuration from persistent preferences
         if (PersistentPreferences.isZStackEnabled()) {
-            double range = PersistentPreferences.getZStackRange();
+            double range = qupath.ext.qpsc.preferences.ZStackSelection.rangeUm();
             double step = PersistentPreferences.getZStackStep();
             double halfRange = range / 2.0;
             acquisitionBuilder.enableZStack(-halfRange, halfRange, step);
+            // A fixed center applies only without autofocus; with it, each stack follows the
+            // focus found at its tile.
+            Double zCenter = qupath.ext.qpsc.preferences.ZStackSelection.plan().centerUm();
+            if (zCenter != null && autofocusDisabled) {
+                acquisitionBuilder.zStackCenter(zCenter);
+            }
 
             String displayName = PersistentPreferences.getZStackProjection();
             String code =

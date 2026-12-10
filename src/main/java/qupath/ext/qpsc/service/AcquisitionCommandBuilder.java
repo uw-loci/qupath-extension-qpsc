@@ -126,6 +126,7 @@ public class AcquisitionCommandBuilder {
     private Double zStart;
     private Double zEnd;
     private Double zStep;
+    private Double zCenter;
     private Double zPixelSize; // Z pixel size in um (for OME-TIFF metadata)
     private String zProjection; // Projection type: "max", "min", "sum", "mean", "std", "edf"
 
@@ -558,6 +559,15 @@ public class AcquisitionCommandBuilder {
         this.edfMetric = metric;
         this.edfWindow = window;
         this.edfIndexSmooth = indexSmooth;
+        return this;
+    }
+
+    /**
+     * Stage Z every stack is centered on. Leave unset to center each stack on the Z the stage
+     * is at when the tile's images start. The server applies it only when autofocus is off.
+     */
+    public AcquisitionCommandBuilder zStackCenter(double centerUm) {
+        this.zCenter = centerUm;
         return this;
     }
 
@@ -1132,7 +1142,7 @@ public class AcquisitionCommandBuilder {
                     "--af-tiles", String.valueOf(autofocusNTiles),
                     "--af-steps", String.valueOf(autofocusNSteps),
                     "--af-range", String.valueOf(autofocusSearchRange)));
-        } else if (QPPreferenceDialog.getDisableAllAutofocus()) {
+        } else if (qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition()) {
             // Explicit signal so the server skips _configure_autofocus,
             // pre-acquisition AF, and every per-tile drift check. Without
             // this, dropping the triplet just made the server fall back to
@@ -1146,7 +1156,7 @@ public class AcquisitionCommandBuilder {
         // command line stays byte-identical. Pointless with autofocus off -- there
         // would be no measurements to fit -- so it is not sent in that case.
         String focusSurfaceMode = QPPreferenceDialog.getFocusSurfaceMode();
-        if (!"off".equals(focusSurfaceMode) && !QPPreferenceDialog.getDisableAllAutofocus()) {
+        if (!"off".equals(focusSurfaceMode) && !qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition()) {
             args.addAll(Arrays.asList("--focus-surface", focusSurfaceMode));
         }
 
@@ -1192,6 +1202,9 @@ public class AcquisitionCommandBuilder {
             args.addAll(Arrays.asList("--z-start", String.valueOf(zStart)));
             args.addAll(Arrays.asList("--z-end", String.valueOf(zEnd)));
             args.addAll(Arrays.asList("--z-step", String.valueOf(zStep)));
+            if (zCenter != null) {
+                args.addAll(Arrays.asList("--z-center", String.valueOf(zCenter)));
+            }
         }
         if (zPixelSize != null) {
             args.addAll(Arrays.asList("--z-pixel-size", String.valueOf(zPixelSize)));

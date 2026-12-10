@@ -195,8 +195,19 @@ public class AutofocusCurvePane extends VBox {
             n.setVisible(false);
             n.setManaged(false);
         }
-        statusLabel.setText(AUTOFOCUS_OFF_TEXT);
+        statusLabel.setText(autofocusOffText(qupath.ext.qpsc.preferences.AutofocusPolicy.offReason()));
         statusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+    }
+
+    /**
+     * The pane's text for a run without autofocus.
+     *
+     * @param reason why autofocus is off, or null when not known
+     */
+    static String autofocusOffText(String reason) {
+        return reason == null
+                ? AUTOFOCUS_OFF_TEXT
+                : "Off: " + reason + ", so no focus searches run in this acquisition.";
     }
 
     /** Whether {@link #showAutofocusOff()} has been called. */

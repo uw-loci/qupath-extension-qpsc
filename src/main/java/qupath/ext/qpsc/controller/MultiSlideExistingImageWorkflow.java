@@ -1692,7 +1692,7 @@ public final class MultiSlideExistingImageWorkflow {
      * range. Says nothing when autofocus is on.
      */
     private static boolean confirmFocusWithAutofocusOff(QuPathGUI gui, List<SlotState> states) {
-        if (!QPPreferenceDialog.getDisableAllAutofocus()) {
+        if (!qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition()) {
             return true;
         }
         @SuppressWarnings("unchecked")

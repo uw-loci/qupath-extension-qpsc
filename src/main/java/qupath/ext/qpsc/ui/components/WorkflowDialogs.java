@@ -188,7 +188,7 @@ public final class WorkflowDialogs {
             // minutes before the first position, with nothing else moving here.
             AutofocusCurvePane autofocusPane = new AutofocusCurvePane();
             // With every autofocus disabled, say so instead of replaying an earlier search.
-            boolean autofocusOff = qupath.ext.qpsc.preferences.QPPreferenceDialog.getDisableAllAutofocus();
+            boolean autofocusOff = qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition();
             autofocusPane.setVisible(autofocusOff);
             autofocusPane.setManaged(autofocusOff);
             if (autofocusOff) {

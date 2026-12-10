@@ -27,7 +27,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.model.AcquisitionPlan;
 import qupath.ext.qpsc.model.TimeLapseEstimate;
-import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.service.autofocus.AutofocusFeed;
 import qupath.ext.qpsc.service.mda.LiveDimensionDecomposer;
 import qupath.ext.qpsc.ui.QpscWindows;
@@ -327,7 +326,7 @@ public class DualProgressDialog {
         // survey can take minutes before the first tile, with nothing else moving here.
         // With every autofocus disabled, say so instead: the feed would otherwise replay the
         // last search it saw (from the Live Viewer or an earlier run) as if it were this one.
-        boolean autofocusOff = QPPreferenceDialog.getDisableAllAutofocus();
+        boolean autofocusOff = qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition();
         autofocusPane.setVisible(autofocusOff);
         autofocusPane.setManaged(autofocusOff);
         if (autofocusOff) {

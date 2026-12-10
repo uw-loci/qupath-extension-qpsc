@@ -1326,7 +1326,7 @@ public class AcquisitionManager {
                 int wsiDarkThreshold = 20;
                 WsiTileScan afScan = null;
                 int afPreferredTile = -1;
-                if (!QPPreferenceDialog.getDisableAllAutofocus()) {
+                if (!qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition()) {
                     try {
                         Map<String, Object> afParams = configManager.getAutofocusParams(state.sample.objective());
                         if (afParams != null) {
@@ -1433,7 +1433,7 @@ public class AcquisitionManager {
                 // Score tiles from WSI to find best first AF position.
                 // The WSI already shows tissue content at each tile location --
                 // use this to avoid focusing on blank/white regions.
-                if (!QPPreferenceDialog.getDisableAllAutofocus()) {
+                if (!qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition()) {
                     try {
                         WsiTileScan scan = afScan;
                         int preferredTile = afPreferredTile;
@@ -1486,7 +1486,7 @@ public class AcquisitionManager {
                         int surveyPoints = focusSurveyPointsToRequest(
                                 QPPreferenceDialog.getFocusSurveyPoints(),
                                 QPPreferenceDialog.getFocusSurfaceMode(),
-                                QPPreferenceDialog.getDisableAllAutofocus());
+                                qupath.ext.qpsc.preferences.AutofocusPolicy.offForAcquisition());
                         if (surveyPoints == 0 && QPPreferenceDialog.getFocusSurveyPoints() > 0) {
                             logger.debug(
                                     "Focus survey not requested for {}: the focus surface or autofocus is off",
@@ -1769,7 +1769,7 @@ public class AcquisitionManager {
         int stepsPerPositionTmp = Math.max(1, Math.max(numChannelsForProgress, numAnglesForProgress));
         int nZPlanesForProgress = 1;
         if (PersistentPreferences.isZStackEnabled()) {
-            double zRange = PersistentPreferences.getZStackRange();
+            double zRange = qupath.ext.qpsc.preferences.ZStackSelection.rangeUm();
             double zStep = PersistentPreferences.getZStackStep();
             if (zStep > 0) {
                 nZPlanesForProgress = (int) Math.ceil(zRange / zStep) + 1;

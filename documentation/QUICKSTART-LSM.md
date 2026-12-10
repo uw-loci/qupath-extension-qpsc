@@ -236,7 +236,7 @@ SHG and multiphoton imaging often benefit from Z-stacks to capture signal across
 
 1. In the acquisition dialog, expand **Z-STACK OPTIONS**
 2. Check **Enable Z-stack acquisition**
-3. Set **Z range** (e.g., 20 um for typical tissue sections)
+3. Set **Distance each way** (e.g., 10 um for typical tissue sections, a 20 um stack) and check **Center Z**
 4. Set **Z step** (e.g., 2 um)
 5. Select **Projection**: Max Intensity (standard for SHG/fluorescence)
 
