@@ -1949,6 +1949,12 @@ QPSC shows a **Microscope config refused** notification with the file name and t
 
 ### Acquisition Errors
 
+#### "The acquisition you canceled is still stopping"
+
+**Meaning:** You canceled an acquisition and started another before the server had finished stopping the first. The server (2026-12-10 or later) refuses the new run until the canceled one has stopped. Older servers accepted it, which could un-cancel the first run while both drove the stage.
+
+**Solution:** Wait a few seconds and start the run again. If the message keeps coming back, check the microscope server log for the canceled run.
+
 #### "Stage position exceeds limits" / "Position out of range"
 
 **Meaning:** A tile is outside the stage's configured travel (`stage.limits` in the microscope

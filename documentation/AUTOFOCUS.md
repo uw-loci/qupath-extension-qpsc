@@ -933,7 +933,7 @@ These hints name the likely cause and suggest fixes. Common hints:
 ### Z-stack used in place of autofocus (background-correction artifacts)
 - Acquiring a Z-stack with autofocus **disabled** (`--af-disabled`) fixes the stack center at the last/drifting Z. On a brightfield slide with flat-field (background) correction, the divide correction (`image * background_mean / background_pixel`) amplifies the vignetted corners wherever the acquisition Z no longer matches the *focused* Z at which the background reference was captured -- producing bright-cornered tiles that survive the min-intensity projection.
 - Background correction is applied **per Z-plane before the projection** (verified 2026-06-21), so the projection operates on already-corrected planes; the artifact is the focus/reference mismatch, not the projection order.
-- **Fix:** re-enable autofocus (uncheck [Disable All Autofocus](#disable-all-autofocus-danger)) so tiles are acquired at the focused Z that matches the background reference, and keep only a small Z bracket (e.g. +/-5-10 um) as residual safety rather than a coarse +/-20 um stack.
+- **Fix:** re-enable autofocus (uncheck [Disable All Autofocus](#disable-all-autofocus-danger), and clear **Autofocus off for Z-stacks** under Z-STACK OPTIONS, which is on by default) so tiles are acquired at the focused Z that matches the background reference, and keep only a small Z bracket (e.g. +/-5-10 um) as residual safety rather than a coarse +/-20 um stack.
 
 ---
 
