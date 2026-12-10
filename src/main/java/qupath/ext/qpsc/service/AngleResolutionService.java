@@ -77,15 +77,31 @@ public final class AngleResolutionService {
                     e.getMessage());
         }
 
-        // Load modality-specific profile defaults (e.g. PPM exposure profiles)
-        handler.prepareForAcquisition(modality, objective, detector);
+        return asFuture(() -> {
+            // Load modality-specific profile defaults (e.g. PPM exposure profiles)
+            handler.prepareForAcquisition(modality, objective, detector);
 
-        // Resolve angles -- handler decides whether to show dialog, apply overrides, etc.
-        if (angleOverrides != null && !angleOverrides.isEmpty()) {
-            logger.info("Applying angle overrides from user dialog: {}", angleOverrides);
-            return handler.getRotationAnglesWithOverrides(modality, objective, detector, angleOverrides, wbMode);
-        } else {
+            // Resolve angles -- handler decides whether to show dialog, apply overrides, etc.
+            if (angleOverrides != null && !angleOverrides.isEmpty()) {
+                logger.info("Applying angle overrides from user dialog: {}", angleOverrides);
+                return handler.getRotationAnglesWithOverrides(modality, objective, detector, angleOverrides, wbMode);
+            }
             return handler.getRotationAngles(modality, objective, detector, wbMode);
+        });
+    }
+
+    /**
+     * Runs a call that returns a future and turns an exception it throws into a failed future,
+     * so a caller that only chains on the future still hears about it.
+     */
+    static <T> CompletableFuture<T> asFuture(java.util.function.Supplier<CompletableFuture<T>> call) {
+        try {
+            CompletableFuture<T> future = call.get();
+            return future != null
+                    ? future
+                    : CompletableFuture.failedFuture(new IllegalStateException("No result from the modality"));
+        } catch (RuntimeException e) {
+            return CompletableFuture.failedFuture(e);
         }
     }
 }
