@@ -37,8 +37,8 @@ import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UserErrors;
 
 /**
- * Sets the stage's XY travel limits ({@code stage.limits.x_um/y_um}), which apply to every insert
- * and which the microscope server enforces too; the single-slide insert is drawn from them, with
+ * Sets the stage's travel limits ({@code stage.limits.x_um/y_um/z_um}), which apply to every
+ * insert and which the microscope server enforces on every move; the single-slide insert is drawn from them, with
  * the slide in the middle. A sketch shows the stage as
  * seen from the front of the microscope, which edge is which limit, and which way round the slide
  * goes in (placement A, as scanned). Each limit is taken from the stage position with a button,
@@ -53,10 +53,15 @@ public final class SingleSlideCalibrationDialog {
     /** The four XY travel limits in stage um (Micro-Manager's coordinates). */
     public record Limits(double xLow, double xHigh, double yLow, double yHigh) {}
 
+    /** The Z (focus) travel limits in stage um. */
+    public record ZRange(double low, double high) {}
+
     /** What the Stage Map knows when the window opens. */
     public record Context(
             Path configPath,
             Limits current,
+            ZRange currentZ,
+            Double safeZUm,
             double slideWidthUm,
             double slideHeightUm,
             boolean xInverted,
@@ -120,6 +125,39 @@ public final class SingleSlideCalibrationDialog {
         return new Check(errors, warnings);
     }
 
+    /**
+     * Checks new Z limits before they are saved (pure; tested).
+     *
+     * @param nw the new Z limits
+     * @param stageZ the stage Z now, or null when unknown
+     * @param safeZ the configured safe (retract) Z, or null when there is none
+     */
+    static Check checkZ(ZRange nw, Double stageZ, Double safeZ) {
+        List<String> errors = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        if (nw.low() >= nw.high()) {
+            errors.add(
+                    String.format(Locale.ROOT, "Z low (%.1f) must be less than Z high (%.1f).", nw.low(), nw.high()));
+            return new Check(errors, warnings);
+        }
+        if (stageZ != null && (stageZ < nw.low() || stageZ > nw.high())) {
+            warnings.add(String.format(
+                    Locale.ROOT,
+                    "The stage is at Z = %.1f um, outside the new Z limits: an acquisition focused here would be"
+                            + " refused.",
+                    stageZ));
+        }
+        if (safeZ != null && (safeZ < nw.low() || safeZ > nw.high())) {
+            warnings.add(String.format(
+                    Locale.ROOT,
+                    "The safe Z the stage retracts to after a run (stage.safe_z_um = %.1f um) is outside the new"
+                            + " Z limits, so the retract would be refused. Change it in the configuration file to"
+                            + " match the new zero.",
+                    safeZ));
+        }
+        return new Check(errors, warnings);
+    }
+
     /** True when the new range sits on the other side of zero from the old one. */
     private static boolean signFlip(double oldLow, double oldHigh, double newLow, double newHigh) {
         double oldMid = (oldLow + oldHigh) / 2;
@@ -146,6 +184,10 @@ public final class SingleSlideCalibrationDialog {
         TextField xHigh = field(ctx.current().xHigh());
         TextField yLow = field(ctx.current().yLow());
         TextField yHigh = field(ctx.current().yHigh());
+        TextField zLow = ctx.currentZ() != null ? field(ctx.currentZ().low()) : new TextField();
+        TextField zHigh = ctx.currentZ() != null ? field(ctx.currentZ().high()) : new TextField();
+        zLow.setPrefColumnCount(8);
+        zHigh.setPrefColumnCount(8);
 
         Sketch sketch = new Sketch(ctx);
         Runnable redraw = () -> sketch.draw(parse(xLow), parse(xHigh), parse(yLow), parse(yHigh));
@@ -165,13 +207,23 @@ public final class SingleSlideCalibrationDialog {
         grid.add(bold("Limit"), 0, 0);
         grid.add(bold("Saved"), 1, 0);
         grid.add(bold("New (um)"), 2, 0);
-        addRow(grid, 1, "X low", ctx.current().xLow(), xLow, true, position);
-        addRow(grid, 2, "X high", ctx.current().xHigh(), xHigh, true, position);
-        addRow(grid, 3, "Y low", ctx.current().yLow(), yLow, false, position);
-        addRow(grid, 4, "Y high", ctx.current().yHigh(), yHigh, false, position);
+        addRow(grid, 1, "X low", ctx.current().xLow(), xLow, 0, position);
+        addRow(grid, 2, "X high", ctx.current().xHigh(), xHigh, 0, position);
+        addRow(grid, 3, "Y low", ctx.current().yLow(), yLow, 1, position);
+        addRow(grid, 4, "Y high", ctx.current().yHigh(), yHigh, 1, position);
+        Label zHeading = bold("Z (focus)");
+        zHeading.setPadding(new Insets(6, 0, 0, 0));
+        grid.add(zHeading, 0, 5, 4, 1);
+        addRow(grid, 6, "Z low", ctx.currentZ() != null ? ctx.currentZ().low() : null, zLow, 2, position);
+        addRow(grid, 7, "Z high", ctx.currentZ() != null ? ctx.currentZ().high() : null, zHigh, 2, position);
+        Label zNote = new Label(zNote(ctx));
+        zNote.setWrapText(true);
+        zNote.setMinHeight(Region.USE_PREF_SIZE);
+        zNote.setStyle("-fx-font-size: 11px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        grid.add(zNote, 0, 8, 4, 1);
 
-        Label how = new Label("Drive the stage to each end of travel you can reach safely, then press its Use"
-                + " current button. QPSC does not drive past the saved limits, so to move a limit outward use"
+        Label how = new Label("For X and Y, drive the stage to each end of travel you can reach safely, then"
+                + " press its Use current button. QPSC does not drive past the saved limits, so to move a limit outward use"
                 + " the stage controller's joystick or Micro-Manager. Where the objective could touch the"
                 + " stage, the holder or the slide clips, do not drive there: keep the saved value or type"
                 + " one. The values are Micro-Manager's, the numbers QPSC shows; some stage controllers'"
@@ -212,7 +264,15 @@ public final class SingleSlideCalibrationDialog {
                 }
             }
             Limits nw = new Limits(v[0], v[1], v[2], v[3]);
-            readStage(position, stagePos -> save(stage, ctx, nw, stagePos, status));
+            Double zl = parse(zLow);
+            Double zh = parse(zHigh);
+            if ((zl == null) != (zh == null)) {
+                status.setText("Give both Z limits, or leave both empty.");
+                status.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                return;
+            }
+            ZRange nz = zl == null ? null : new ZRange(zl, zh);
+            readStage(position, stagePos -> save(stage, ctx, nw, nz, stagePos, status));
         });
 
         redraw.run();
@@ -225,8 +285,19 @@ public final class SingleSlideCalibrationDialog {
         });
     }
 
-    private static void save(Stage stage, Context ctx, Limits nw, double[] stagePos, Label status) {
-        Check c = check(ctx.current(), nw, stagePos, ctx.slideWidthUm(), ctx.slideHeightUm());
+    private static void save(Stage stage, Context ctx, Limits nw, ZRange nz, double[] stagePos, Label status) {
+        Check xy = check(ctx.current(), nw, stagePos, ctx.slideWidthUm(), ctx.slideHeightUm());
+        Check z = nz == null
+                ? new Check(List.of(), List.of())
+                : checkZ(
+                        nz,
+                        stagePos != null && stagePos.length > 2 && !Double.isNaN(stagePos[2]) ? stagePos[2] : null,
+                        ctx.safeZUm());
+        List<String> errs = new ArrayList<>(xy.errors());
+        errs.addAll(z.errors());
+        List<String> warns = new ArrayList<>(xy.warnings());
+        warns.addAll(z.warnings());
+        Check c = new Check(errs, warns);
         if (!c.errors().isEmpty()) {
             status.setText("Not saved: " + String.join(" ", c.errors()));
             status.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
@@ -253,6 +324,10 @@ public final class SingleSlideCalibrationDialog {
             write(ctx.configPath(), "x_um", "high", nw.xHigh());
             write(ctx.configPath(), "y_um", "low", nw.yLow());
             write(ctx.configPath(), "y_um", "high", nw.yHigh());
+            if (nz != null) {
+                write(ctx.configPath(), "z_um", "low", nz.low());
+                write(ctx.configPath(), "z_um", "high", nz.high());
+            }
         } catch (Exception ex) {
             UserErrors.show(
                     logger, "Stage Travel Limits - Error", "The stage limits were not saved: " + ex.getMessage());
@@ -268,6 +343,16 @@ public final class SingleSlideCalibrationDialog {
                 fmt(nw.yHigh()),
                 fmt(ctx.current().yLow()),
                 fmt(ctx.current().yHigh()));
+        if (nz != null) {
+            logger.info(
+                    "Stage Z limits saved: [{} .. {}] (was {})",
+                    fmt(nz.low()),
+                    fmt(nz.high()),
+                    ctx.currentZ() == null
+                            ? "not set"
+                            : "[" + fmt(ctx.currentZ().low()) + " .. "
+                                    + fmt(ctx.currentZ().high()) + "]");
+        }
         status.setText("Saved. The Stage Map and the server now use the new limits.");
         status.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS + ";");
         if (ctx.onSaved() != null) {
@@ -285,21 +370,34 @@ public final class SingleSlideCalibrationDialog {
     }
 
     private static void addRow(
-            GridPane grid, int row, String name, double saved, TextField field, boolean isX, Label position) {
-        Button use = new Button("Use current " + (isX ? "X" : "Y"));
+            GridPane grid, int row, String name, Double saved, TextField field, int axis, Label position) {
+        String axisName = axis == 0 ? "X" : axis == 1 ? "Y" : "Z";
+        Button use = new Button("Use current " + axisName);
         use.setOnAction(e -> {
             use.setDisable(true);
-            readStage(position, xy -> {
+            readStage(position, p -> {
                 use.setDisable(false);
-                if (xy != null) {
-                    field.setText(String.format(Locale.ROOT, "%.1f", isX ? xy[0] : xy[1]));
+                if (p != null && p.length > axis && !Double.isNaN(p[axis])) {
+                    field.setText(String.format(Locale.ROOT, "%.1f", p[axis]));
                 }
             });
         });
         grid.add(new Label(name), 0, row);
-        grid.add(new Label(fmt(saved)), 1, row);
+        grid.add(new Label(saved == null ? "not set" : fmt(saved)), 1, row);
         grid.add(field, 2, row);
         grid.add(use, 3, row);
+    }
+
+    /** The line under the Z rows: what the Z limits do and where the stage is against them (pure; tested). */
+    static String zNote(Context ctx) {
+        String base = "The server refuses any move to a Z outside these limits, including the focus planes of a"
+                + " Z-stack. They are in the stage's own numbers, so they move with its zero: after the stage"
+                + " controller is switched off or re-zeroed, focus on the sample and set them again. Keep Z low"
+                + " short of where the objective would touch the slide.";
+        if (ctx.currentZ() == null) {
+            return base + " The configuration has no Z limits yet; Z moves are not checked.";
+        }
+        return base;
     }
 
     /**
@@ -309,20 +407,30 @@ public final class SingleSlideCalibrationDialog {
     private static void readStage(Label position, java.util.function.Consumer<double[]> then) {
         Thread t = new Thread(
                 () -> {
-                    double[] xy = null;
+                    double[] xyz = null;
                     String text;
                     try {
                         MicroscopeController mc = MicroscopeController.getInstance();
                         if (mc == null || !mc.isConnected()) {
                             text = "Stage: not connected";
                         } else {
-                            xy = mc.getStagePositionXY();
-                            text = String.format(Locale.ROOT, "Stage: X = %.1f   Y = %.1f um", xy[0], xy[1]);
+                            double[] xy = mc.getStagePositionXY();
+                            double z = Double.NaN;
+                            try {
+                                z = mc.getStagePositionZ();
+                            } catch (Exception zEx) {
+                                logger.debug("Could not read the stage Z: {}", zEx.getMessage());
+                            }
+                            xyz = new double[] {xy[0], xy[1], z};
+                            text = Double.isNaN(z)
+                                    ? String.format(Locale.ROOT, "Stage: X = %.1f   Y = %.1f um", xy[0], xy[1])
+                                    : String.format(
+                                            Locale.ROOT, "Stage: X = %.1f   Y = %.1f   Z = %.1f um", xy[0], xy[1], z);
                         }
                     } catch (Exception ex) {
                         text = "Stage: unavailable (" + ex.getMessage() + ")";
                     }
-                    double[] result = xy;
+                    double[] result = xyz;
                     String shown = text;
                     Platform.runLater(() -> {
                         position.setText(shown);

@@ -76,8 +76,8 @@ public final class ServerErrorText {
                     + " outside the stage limits in this microscope's configuration (stage.limits)."
                     + " If the sample is in focus near there, the stage's zero has moved since the limits"
                     + " were set, usually because the stage controller was switched off or re-zeroed."
-                    + " Set the limits again for the current zero (Stage Map > Stage Limits... for X and Y;"
-                    + " stage.limits.z_um in the configuration file for Z), or put the zero back."
+                    + " Set the limits again for the current zero in Stage Map > Stage Limits... (X, Y and Z),"
+                    + " or put the zero back."
                     + " Saved alignments and insert calibrations use the old zero too.";
         }
         return null;

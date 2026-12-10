@@ -1017,6 +1017,8 @@ public class StageMapWindow {
         Double xHigh = configManager.getDouble("stage", "limits", "x_um", "high");
         Double yLow = configManager.getDouble("stage", "limits", "y_um", "low");
         Double yHigh = configManager.getDouble("stage", "limits", "y_um", "high");
+        Double zLow = configManager.getDouble("stage", "limits", "z_um", "low");
+        Double zHigh = configManager.getDouble("stage", "limits", "z_um", "high");
         if (xLow == null || xHigh == null || yLow == null || yHigh == null) {
             showWarning(
                     "Not Calibratable",
@@ -1032,6 +1034,8 @@ public class StageMapWindow {
                 new SingleSlideCalibrationDialog.Context(
                         java.nio.file.Paths.get(configPath),
                         new SingleSlideCalibrationDialog.Limits(xLow, xHigh, yLow, yHigh),
+                        zLow != null && zHigh != null ? new SingleSlideCalibrationDialog.ZRange(zLow, zHigh) : null,
+                        configManager.getDouble("stage", "safe_z_um"),
                         slide != null ? slide[0] : 0,
                         slide != null ? slide[1] : 0,
                         selected.isXAxisInverted(),

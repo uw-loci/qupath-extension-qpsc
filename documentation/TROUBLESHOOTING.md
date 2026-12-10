@@ -1973,8 +1973,8 @@ pass of a batch there is no dialog: the warning is logged and sent as a notifica
 see "Tiles held after a run stopped" below. The error dialog names the axis and the value the
 server refused (for example, "Z = -113.4 um"). It explains that the stage's zero has probably
 moved since the limits were set, usually because the stage controller was switched off or
-re-zeroed. Set the limits again for the current zero (**Stage Map > Stage Limits...** for X and Y;
-`stage.limits.z_um` in the microscope configuration for Z), or put the zero back. Saved alignments
+re-zeroed. Set the limits again for the current zero in **Stage Map > Stage Limits...** (X, Y
+and, under **Z (focus)**, Z), or put the zero back. Saved alignments
 and insert calibrations use the old zero too.
 
 **Solution:**
