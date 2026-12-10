@@ -1964,7 +1964,12 @@ limit, up to 67 um past X -56723 um. The acquisition would stop at tile 741.tif.
 pass of a batch there is no dialog: the warning is logged and sent as a notification.
 
 **If a run stops there anyway:** the tiles acquired up to that point are kept, not deleted;
-see "Tiles held after a run stopped" below.
+see "Tiles held after a run stopped" below. The error dialog names the axis and the value the
+server refused (for example, "Z = -113.4 um"). It explains that the stage's zero has probably
+moved since the limits were set, usually because the stage controller was switched off or
+re-zeroed. Set the limits again for the current zero (**Stage Map > Stage Limits...** for X and Y;
+`stage.limits.z_um` in the microscope configuration for Z), or put the zero back. Saved alignments
+and insert calibrations use the old zero too.
 
 **Solution:**
 1. Check `stage.limits` in the microscope config against the stage's real travel
