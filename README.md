@@ -100,6 +100,7 @@ running**. See the [Installation Guide](documentation/INSTALLATION.md) for the f
 - **Sunburst Calibration (PPM Reference Slide)**: Hue-to-angle mapping from a reference slide with radial spoke detection
 - **LC-PolScope Setup**: One window that takes the camera settings, the calibration and the background in order, with a live "Ready to acquire?" status (available only on LC-PolScope microscopes)
 - **LC-PolScope Calibration**: Find the liquid-crystal compensator's extinction point and swing states to calibrate the polarization palette (available only on LC-PolScope microscopes)
+- **Repeat LC Calibration (drift test)**: Run the calibration at one field on a fixed schedule and log each palette to measure liquid-crystal drift; nothing is applied (available only on LC-PolScope microscopes)
 - **JAI Noise Characterization**: Measure camera noise statistics with Quick/Full/Custom presets
 - **Autofocus Editor**: Configure focus parameters per objective
 - **Autofocus Benchmark**: Systematically find optimal autofocus settings by testing parameter combinations
