@@ -77,6 +77,7 @@ The **QP Scope** entry in the menu bar shows a colored dot so it stands out when
 | LC-PolScope Setup | Get the LC-PolScope ready in order: camera settings, calibration, background, with a live status of what is still missing | Scope > LC-PolScope > LC-PolScope Setup... |
 | LC-PolScope Calibration | Calibrate the universal compensator: find the extinction point and swing states | Scope > LC-PolScope > Calibrate Liquid Crystals... |
 | Repeat LC Calibration | Calibrate again and again at one field and log each palette, to measure liquid-crystal drift; never applied | Scope > LC-PolScope > Repeat LC Calibration (drift test)... |
+| Take Dark Frame | Block the light by hand, then save the mean of N frames and their statistics | Scope > LC-PolScope > Take Dark Frame... |
 | **PPM Analysis Extension** (separate extension) | | |
 | [PPM Hue Range Filter](https://github.com/uw-loci/qupath-extension-ppm/blob/master/documentation/ppm-hue-range-filter.md) | Interactive HSV filtering for PPM images | Extensions > PPM Analysis > PPM Hue Range Filter... |
 | [PPM Polarity Plot](https://github.com/uw-loci/qupath-extension-ppm/blob/master/documentation/ppm-polarity-plot.md) | Polar histogram visualization of fiber orientations | Extensions > PPM Analysis > PPM Polarity Plot... |
@@ -414,6 +415,27 @@ Files in the folder:
   configuration file and the note.
 
 **Access:** Extensions > QP Scope > [Modality Name] > Repeat LC Calibration (drift test)... (only visible when using an LC-PolScope microscope)
+
+### Take Dark Frame
+
+The LC-PolScope has no lamp or shutter the software can switch, so a dark frame is taken with the
+light blocked by hand.
+
+1. Block the light. Choose how in the dialog:
+   - **Lamp off**: removes the lamp's light. Room light that reaches the camera stays in the frame.
+   - **Light path covered** (camera port capped, or an opaque card in the path): no light at all;
+     the frame is the camera's own offset.
+2. **Exposure (ms)** defaults to the acquisition's exposure from the microscope configuration
+   (0 = the camera's current one). **Frames** defaults to 20. **Folder** defaults to
+   `calibrations/lcpolscope/dark` in the open project. **Note** is saved with the statistics.
+3. Press **Take dark frame**, then unblock the light when the result appears.
+
+The server writes `dark_<lamp_off|covered>_<time>.tif` (the mean frame, 32-bit float) and a `.json`
+with the mean, median, spread across the field, frame-to-frame noise and each frame's mean. The
+result window compares the median with `reconstruction.black_level` from the configuration.
+Nothing is applied. Needs the command server from 2026-12-11 or later.
+
+**Access:** Extensions > QP Scope > [Modality Name] > Take Dark Frame... (only visible when using an LC-PolScope microscope)
 
 ---
 

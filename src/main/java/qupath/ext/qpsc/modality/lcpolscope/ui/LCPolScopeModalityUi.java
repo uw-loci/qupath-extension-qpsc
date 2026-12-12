@@ -76,7 +76,14 @@ public class LCPolScopeModalityUi implements ModalityUi {
                         "Run the calibration at the current field every few minutes for hours and log each "
                                 + "palette, to measure how the liquid crystals drift. Nothing is applied: the active "
                                 + "calibration, the configuration and the backgrounds are not changed.",
-                        () -> qupath.ext.qpsc.modality.lcpolscope.workflow.LCRepeatCalibrationWorkflow.run()));
+                        () -> qupath.ext.qpsc.modality.lcpolscope.workflow.LCRepeatCalibrationWorkflow.run()),
+                new ModalityMenuItem(
+                        "lcDarkFrame",
+                        "Take Dark Frame...",
+                        "Block the light by hand (lamp off, or the light path covered), then average frames at "
+                                + "the acquisition exposure and save the mean frame and its statistics. Nothing is "
+                                + "applied.",
+                        () -> qupath.ext.qpsc.modality.lcpolscope.workflow.LCDarkFrameWorkflow.run()));
     }
 
     @Override

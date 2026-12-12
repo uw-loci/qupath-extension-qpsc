@@ -49,6 +49,7 @@ watched_files:
   - src/main/java/qupath/ext/qpsc/modality/ui/BrightfieldModalityUi.java
   - src/main/java/qupath/ext/qpsc/modality/lcpolscope/workflow/LCCalibrationWorkflow.java
   - src/main/java/qupath/ext/qpsc/modality/lcpolscope/workflow/LCRepeatCalibrationWorkflow.java
+  - src/main/java/qupath/ext/qpsc/modality/lcpolscope/workflow/LCDarkFrameWorkflow.java
   - src/main/java/qupath/ext/qpsc/controller/FocusApproachValidationWorkflow.java
   - src/main/java/qupath/ext/qpsc/controller/RegisterObjectiveWorkflow.java
   - src/main/java/qupath/ext/qpsc/modality/ppm/workflow/BirefringenceOptimizationWorkflow.java
@@ -1277,6 +1278,8 @@ key_invariants:
 ```
 
 Repeat LC Calibration (drift test), `LCRepeatCalibrationWorkflow.run()`, menu id `lcRepeatCalibration`: sends the same LCCALIB command on a fixed schedule from one field and appends one row per run to `repeat_calibration.csv` in the chosen folder (state palettes in waves, the extinction state's change since the first successful run in nm). It never calls Apply: it writes nothing to DS19 or the backgrounds. Two failed runs in a row stop it.
+
+Take Dark Frame, `LCDarkFrameWorkflow.run()`, menu id `lcDarkFrame`: the operator blocks the light, then DARKFRM averages the frames on the server and writes `dark_<label>_<time>.tif` and `.json`. Writes nothing to DS19.
 
 ### W37: StitchingQueueWindow (UI singleton)
 

@@ -304,6 +304,8 @@ public class MicroscopeSocketClient implements AutoCloseable {
         MMPRESET("mmpreset"),
         /** Which part of the microscope is not answering (length-prefixed JSON reply). */
         HWSTAT("hwstat__"),
+        /** Dark frame with the light blocked by hand (length-prefixed JSON request and reply). */
+        DARKFRM("darkfrm_"),
         /** Simple white balance calibration at single exposure */
         WBSIMPLE("wbsimple"),
         /** PPM white balance calibration at 4 angles */
@@ -1278,6 +1280,32 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 MountedHardware.forget();
             }
         }
+    }
+
+    /**
+     * Takes a dark frame: the server snaps {@code frames} frames at {@code exposureMs} (0 or less:
+     * the camera's current exposure), restores the exposure, and writes the mean frame as
+     * {@code dark_<label>_<time>.tif} with its statistics as {@code .json} in {@code outputFolder}.
+     * The operator blocks the light first; the server cannot.
+     *
+     * @return the statistics ({@code mean}, {@code median}, {@code temporal_noise},
+     *     {@code frame_means}, {@code image_path}, ...) or an {@code error}; empty when the
+     *     server did not answer (one older than the command)
+     */
+    public Optional<com.google.gson.JsonObject> darkFrame(
+            String outputFolder, double exposureMs, int frames, String label, String note) throws IOException {
+        com.google.gson.JsonObject request = new com.google.gson.JsonObject();
+        request.addProperty("output", outputFolder);
+        request.addProperty("exposure_ms", exposureMs);
+        request.addProperty("frames", frames);
+        request.addProperty("label", label);
+        request.addProperty("note", note == null ? "" : note);
+        byte[] body = request.toString().getBytes(StandardCharsets.UTF_8);
+        ByteBuffer payload = ByteBuffer.allocate(4 + body.length).order(ByteOrder.BIG_ENDIAN);
+        payload.putInt(body.length);
+        payload.put(body);
+        int timeoutMs = (int) Math.min(Integer.MAX_VALUE, 30_000L + frames * (long) (Math.max(exposureMs, 0) + 1000));
+        return requestJsonReport(Command.DARKFRM, payload.array(), timeoutMs);
     }
 
     /**
