@@ -22,6 +22,7 @@ import qupath.ext.qpsc.model.Channel;
 import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.ui.ThemeColors;
+import qupath.ext.qpsc.ui.liveviewer.LiveTone;
 
 /**
  * The LC-PolScope controls of the Live Viewer camera tab, built into the panel through
@@ -70,7 +71,7 @@ public final class LCLiveCameraControls {
                         .count()
                 > 1;
         Label expLabel = new Label("Exposure, all states (ms):");
-        expLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+        expLabel.getStyleClass().add("q-ls-head");
         TextField expField = new TextField(fmtNum(configured));
         expField.setPrefWidth(70);
         expField.setTooltip(new Tooltip("One exposure for all five states. Per-state differences bias "
@@ -113,19 +114,19 @@ public final class LCLiveCameraControls {
             Label warn = new Label(
                     "The configured states have different exposures; Save to Profile sets them all " + "to this one.");
             warn.setWrapText(true);
-            warn.setStyle("-fx-font-size: 9px; -fx-text-fill: " + ThemeColors.WARNING + ";");
+            warn.getStyleClass().add("q-tiny");
+            LiveTone.WARN.apply(warn);
             host.content().getChildren().add(warn);
         }
 
         // State selector: look at any one state live, at the shared exposure.
         Label viewLabel = new Label("View state:");
-        viewLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+        viewLabel.getStyleClass().add("q-ls-head");
         ToggleGroup group = new ToggleGroup();
         javafx.scene.layout.FlowPane stateRow = new javafx.scene.layout.FlowPane(6, 2);
         for (Channel ch : states) {
             boolean extinction = LCPolScopeModalityHandler.EXTINCTION_CHANNEL_ID.equals(ch.id());
             RadioButton rb = new RadioButton(ch.id() + (extinction ? " (ext.)" : ""));
-            rb.setStyle("-fx-font-size: 10px;");
             rb.setToggleGroup(group);
             rb.setTooltip(new Tooltip(
                     extinction
@@ -149,17 +150,14 @@ public final class LCLiveCameraControls {
 
         // Measure every state at the shared exposure; suggest an exposure for a target.
         Label targetLabel = new Label("Target, % of full scale:");
-        targetLabel.setStyle("-fx-font-size: 10px;");
         TextField targetField = new TextField("75");
         targetField.setPrefWidth(40);
         targetField.setTooltip(new Tooltip("Where the brightest swing state's 99.9th percentile should land. "
                 + "75% leaves room for brighter parts of the slide; the calibration warns above 90%."));
         Button measureBtn = new Button("Measure all states");
-        measureBtn.setStyle("-fx-font-size: 10px;");
         measureBtn.setTooltip(new Tooltip("Applies each state at this exposure, snaps it, and shows how bright "
                 + "it is against the camera's range. Do it on the area you will image, or on clear glass."));
         Button useBtn = new Button("Use suggested");
-        useBtn.setStyle("-fx-font-size: 10px;");
         useBtn.setDisable(true);
         VBox resultBox = new VBox(2);
         java.util.concurrent.atomic.AtomicReference<Double> suggestion =
@@ -237,7 +235,6 @@ public final class LCLiveCameraControls {
 
         // Save the one exposure to all five states.
         Button saveBtn = new Button("Save to Profile");
-        saveBtn.setStyle("-fx-font-size: 10px;");
         saveBtn.setTooltip(new Tooltip("Writes this exposure to every state under modalities." + modality
                 + ".channels, for every objective of this microscope. A background collected at another "
                 + "exposure is flagged at acquisition, so collect it again afterwards."));
@@ -257,15 +254,17 @@ public final class LCLiveCameraControls {
         GridPane grid = new GridPane();
         grid.setHgap(8);
         grid.setVgap(1);
+        // 10 px for the dense table (the q-tiny size); cells keep the normal text color.
+        grid.getStyleClass().add("q-tiny");
         String[] headers = {"State", "Mean", "Bright (p99.9)", "% of full"};
         for (int c = 0; c < headers.length; c++) {
             Label h = new Label(headers[c]);
-            h.setStyle("-fx-font-size: 9px; -fx-font-weight: bold;");
+            h.getStyleClass().add("q-ls-bold");
             grid.add(h, c, 0);
         }
         int row = 1;
         for (var r : LCStateSignal.rows(report)) {
-            String color = r.clipped() ? ThemeColors.ERROR : (r.extinction() ? ThemeColors.MUTED : ThemeColors.NORMAL);
+            LiveTone tone = r.clipped() ? LiveTone.ERR : (r.extinction() ? LiveTone.MUTED : LiveTone.NORMAL);
             String[] cells = {
                 r.id() + (r.extinction() ? " (ext.)" : ""),
                 String.format("%.0f", r.mean()),
@@ -276,20 +275,19 @@ public final class LCLiveCameraControls {
             };
             for (int c = 0; c < cells.length; c++) {
                 Label l = new Label(cells[c]);
-                l.setStyle("-fx-font-size: 9px; -fx-text-fill: " + color + ";");
+                tone.apply(l);
                 grid.add(l, c, row);
             }
             row++;
         }
         Label verdict = new Label(LCStateSignal.verdict(report));
         verdict.setWrapText(true);
-        verdict.setStyle("-fx-font-size: 10px;");
         box.getChildren().addAll(grid, verdict);
         for (String p : LCStateSignal.cameraProblems(report)) {
             Label l = new Label(p);
             l.setWrapText(true);
-            l.setStyle("-fx-font-size: 9px; -fx-text-fill: "
-                    + (p.startsWith("Must fix") ? ThemeColors.ERROR : ThemeColors.WARNING) + ";");
+            l.getStyleClass().add("q-tiny");
+            (p.startsWith("Must fix") ? LiveTone.ERR : LiveTone.WARN).apply(l);
             box.getChildren().add(l);
         }
         return box;
@@ -298,7 +296,7 @@ public final class LCLiveCameraControls {
     private static Label mutedNote(String text) {
         Label l = new Label(text);
         l.setWrapText(true);
-        l.setStyle("-fx-font-size: 9px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        l.getStyleClass().add("q-tiny");
         return l;
     }
 

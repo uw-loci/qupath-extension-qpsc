@@ -56,9 +56,11 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import javafx.util.Duration;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.acquisition.StagePositionManager;
@@ -72,7 +74,6 @@ import qupath.ext.qpsc.project.QPProjectFunctions;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.service.microscope.MountedHardware;
 import qupath.ext.qpsc.ui.DialogOwner;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.VirtualJoystick;
 import qupath.ext.qpsc.utilities.AffineTransformManager;
@@ -398,12 +399,11 @@ public class StageControlPanel extends VBox {
         fovStepCombo.setPrefWidth(90);
 
         fovInfoLabel = new Label(res.getString("stageMovement.fov.unavailable"));
-        fovInfoLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(fovInfoLabel);
 
         // Sample movement checkbox
         sampleMovementCheckbox = new CheckBox("Sample Movement");
         sampleMovementCheckbox.setSelected(PersistentPreferences.getStageControlSampleMovement());
-        sampleMovementCheckbox.setStyle("-fx-font-size: 10px;");
         Tooltip sampleMvmtTooltip = new Tooltip("When unchecked, controls match MicroManager stage behavior.\n"
                 + "When checked, inverts X axis so sample appears to move with controls.");
         sampleMvmtTooltip.setShowDelay(Duration.millis(300));
@@ -436,17 +436,17 @@ public class StageControlPanel extends VBox {
 
         // Go to centroid components
         goToCentroidBtn = new Button("Go to Centroid");
-        goToCentroidBtn.setStyle("-fx-font-size: 10px;");
         centroidStatus = new Label();
-        centroidStatus.setStyle("-fx-font-size: 10px;");
         availableLabel = new Label("Images with alignments:");
-        availableLabel.setStyle("-fx-font-size: 10px;");
         availableLabel.setVisible(false);
         availableLabel.setManaged(false);
         alignmentListView = new ListView<>();
         alignmentListView.setPrefHeight(60);
         alignmentListView.setVisible(false);
         alignmentListView.setManaged(false);
+
+        // One compact text size for the whole panel (qpsc.css, block phase2:live-stage).
+        getStyleClass().add("q-ls-panel");
 
         // Build the UI
         VBox content = buildContent();
@@ -479,17 +479,13 @@ public class StageControlPanel extends VBox {
 
         // Create UI controls for move-to-position (placed in Navigate tab below Z scroll)
         Label xLabel = new Label("X:");
-        xLabel.setStyle("-fx-font-size: 10px;");
         xField.setPrefWidth(70);
         Label yLabel = new Label("Y:");
-        yLabel.setStyle("-fx-font-size: 10px;");
         yField.setPrefWidth(70);
         Button moveXYBtn = new Button("Move XY");
-        moveXYBtn.setStyle("-fx-font-size: 10px;");
-        xyStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(xyStatus);
 
         Label zLabel = new Label("Go to Z (um):");
-        zLabel.setStyle("-fx-font-size: 10px;");
         zField.setPrefWidth(70);
         Tooltip zFieldTooltip =
                 new Tooltip("Current Z position in micrometers.\n" + "Use mouse scroll wheel to adjust focus.");
@@ -497,10 +493,9 @@ public class StageControlPanel extends VBox {
         Tooltip.install(zField, zFieldTooltip);
 
         Button moveZBtn = new Button("Move Z");
-        moveZBtn.setStyle("-fx-font-size: 10px;");
 
         Button zHelpBtn = new Button("?");
-        zHelpBtn.setStyle("-fx-font-size: 9px; -fx-min-width: 18px; -fx-min-height: 18px; -fx-padding: 0;");
+        zHelpBtn.getStyleClass().add("q-ls-help");
         Tooltip zHelpTooltip =
                 new Tooltip("Z Focus Control via Mouse Scroll Wheel\n" + "=========================================\n\n"
                         + "Hover your mouse over any of these controls and scroll:\n"
@@ -515,7 +510,7 @@ public class StageControlPanel extends VBox {
         zHelpTooltip.setHideDelay(Duration.millis(200));
         Tooltip.install(zHelpBtn, zHelpTooltip);
 
-        zStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(zStatus);
 
         // Z scroll handler (streams the wheel to the stage like a focus knob)
         javafx.event.EventHandler<ScrollEvent> zScrollHandler = event -> handleZScroll(event, zStepField);
@@ -524,11 +519,9 @@ public class StageControlPanel extends VBox {
         zStepField.setOnScroll(zScrollHandler);
 
         Label rLabel = new Label("R:");
-        rLabel.setStyle("-fx-font-size: 10px;");
         rField.setPrefWidth(70);
         Button moveRBtn = new Button("Move R");
-        moveRBtn.setStyle("-fx-font-size: 10px;");
-        rStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(rStatus);
 
         // Wire up move button handlers
         moveXYBtn.setOnAction(e -> handleMoveXY());
@@ -551,20 +544,18 @@ public class StageControlPanel extends VBox {
 
         // Banner shown when Live View is off: movement is gated.
         movementDisabledBanner = new Label("Movement disabled - Live View is Off");
-        movementDisabledBanner.setStyle(
-                "-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + ThemeColors.WARNING + ";"
-                        + " -fx-background-color: " + "ladder(-fx-background, #3A2A15 49%, #fff3e0 50%)"
-                        + "; -fx-padding: 4 8 4 8;"
-                        + " -fx-border-color: #ff9933; -fx-border-width: 1;");
+        movementDisabledBanner.getStyleClass().add("q-ls-banner-warn");
+        movementDisabledBanner.setGraphic(warnIcon());
+        // Wraps rather than cutting: the whole sentence is the message.
+        movementDisabledBanner.setWrapText(true);
+        movementDisabledBanner.setMinHeight(Region.USE_PREF_SIZE);
         movementDisabledBanner.setMaxWidth(Double.MAX_VALUE);
         movementDisabledBanner.setVisible(false);
         movementDisabledBanner.setManaged(false);
 
         // Step size settings with tooltips
         Label stepLabel = new Label("Step:");
-        stepLabel.setStyle("-fx-font-size: 10px;");
         Label valueUmLabel = new Label("um");
-        valueUmLabel.setStyle("-fx-font-size: 10px;");
 
         // Add tooltip to xyStepField
         Tooltip xyStepTooltip = new Tooltip("Step size in micrometers for arrow keys and joystick movement.\n"
@@ -577,7 +568,6 @@ public class StageControlPanel extends VBox {
         valueRow.setAlignment(Pos.CENTER_LEFT);
 
         Button refreshFovBtn = new Button("Refresh FoV");
-        refreshFovBtn.setStyle("-fx-font-size: 10px;");
         Tooltip.install(refreshFovBtn, new Tooltip(res.getString("stageMovement.fov.refreshTooltip")));
         refreshFovBtn.setOnAction(e -> {
             queryFov();
@@ -586,7 +576,7 @@ public class StageControlPanel extends VBox {
 
         // Help button for step controls
         Button stepHelpBtn = new Button("?");
-        stepHelpBtn.setStyle("-fx-font-size: 9px; -fx-min-width: 18px; -fx-min-height: 18px; -fx-padding: 0;");
+        stepHelpBtn.getStyleClass().add("q-ls-help");
         Tooltip stepHelpTooltip = new Tooltip("XY Step Size Controls\n" + "======================\n\n"
                 + "FOV Presets:\n"
                 + "  - 1 FOV: Move one full field of view\n"
@@ -615,26 +605,16 @@ public class StageControlPanel extends VBox {
         HBox stepRow2 = new HBox(4, valueRow, sampleMovementCheckbox);
         stepRow2.setAlignment(Pos.CENTER_LEFT);
 
-        // Navigation grid: arrows around joystick
-        // Single-step buttons: half dimensions (up/down half height, left/right half width)
-        String singleUpDownStyle =
-                "-fx-font-size: 10px; -fx-min-width: 28px; -fx-min-height: 14px; -fx-max-height: 14px; -fx-padding: 0;";
-        String singleLeftRightStyle =
-                "-fx-font-size: 10px; -fx-min-width: 14px; -fx-max-width: 14px; -fx-min-height: 28px; -fx-padding: 0;";
-        upBtn.setStyle(singleUpDownStyle);
-        downBtn.setStyle(singleUpDownStyle);
-        leftBtn.setStyle(singleLeftRightStyle);
-        rightBtn.setStyle(singleLeftRightStyle);
-
-        // Double-step buttons: same half dimensions as single buttons
-        String doubleUpDownStyle =
-                "-fx-font-size: 10px; -fx-min-width: 28px; -fx-min-height: 14px; -fx-max-height: 14px; -fx-padding: 0;";
-        String doubleLeftRightStyle =
-                "-fx-font-size: 10px; -fx-min-width: 14px; -fx-max-width: 14px; -fx-min-height: 28px; -fx-padding: 0;";
-        upBtn2x.setStyle(doubleUpDownStyle);
-        downBtn2x.setStyle(doubleUpDownStyle);
-        leftBtn2x.setStyle(doubleLeftRightStyle);
-        rightBtn2x.setStyle(doubleLeftRightStyle);
+        // Navigation grid: arrows around joystick. Icon buttons (one chevron = one step, two =
+        // two steps), flat across the joystick axis; the tooltips and accessible text say it in words.
+        arrowButton(upBtn, "up", 1, "Move up one step");
+        arrowButton(downBtn, "down", 1, "Move down one step");
+        arrowButton(leftBtn, "back", 1, "Move left one step");
+        arrowButton(rightBtn, "forward", 1, "Move right one step");
+        arrowButton(upBtn2x, "up", 2, "Move up two steps");
+        arrowButton(downBtn2x, "down", 2, "Move down two steps");
+        arrowButton(leftBtn2x, "back", 2, "Move left two steps");
+        arrowButton(rightBtn2x, "forward", 2, "Move right two steps");
 
         // Add tooltips to arrow buttons
         Tooltip arrowTooltip = new Tooltip("Click or use WASD/Arrow keys to move by the step amount.");
@@ -696,7 +676,7 @@ public class StageControlPanel extends VBox {
         GridPane.setHalignment(downBtn2x, HPos.CENTER);
 
         Label keyboardHint = new Label("WASD / Arrows / Drag joystick");
-        keyboardHint.setStyle("-fx-font-size: 9px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        keyboardHint.getStyleClass().add("q-tiny");
 
         VBox navSection = new VBox(4, navGrid, keyboardHint);
         navSection.setAlignment(Pos.CENTER);
@@ -710,12 +690,12 @@ public class StageControlPanel extends VBox {
 
         // XY status shown below navigation grid
         Label navXyStatus = new Label();
-        navXyStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(navXyStatus);
         navXyStatus.textProperty().bind(xyStatus.textProperty());
 
         // --- Move-to-position controls ---
         Label moveToLabel = new Label("Move to Position");
-        moveToLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+        moveToLabel.getStyleClass().add("q-ls-head");
 
         HBox moveXyRow = new HBox(4, xLabel, xField, yLabel, yField, moveXYBtn);
         moveXyRow.setAlignment(Pos.CENTER_LEFT);
@@ -775,7 +755,6 @@ public class StageControlPanel extends VBox {
         // vertically -- the column is too narrow for label + field + help on
         // one line without truncation.
         Label zStepHere = new Label("Step (um):");
-        zStepHere.setStyle("-fx-font-size: 10px;");
         HBox stepFieldRow = new HBox(4, zStepField, zHelpBtn);
         stepFieldRow.setAlignment(Pos.CENTER_LEFT);
         VBox stepBlock = new VBox(2, zStepHere, stepFieldRow);
@@ -804,7 +783,7 @@ public class StageControlPanel extends VBox {
         }
 
         Label zBarLabel = new Label("Z Focus");
-        zBarLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+        zBarLabel.getStyleClass().add("q-ls-head");
 
         // Layout order:
         //  1. Banner (visible only when Live View is off)
@@ -852,7 +831,6 @@ public class StageControlPanel extends VBox {
 
         // Add point button
         Button addPointBtn = new Button("Add Current Point...");
-        addPointBtn.setStyle("-fx-font-size: 10px;");
         Tooltip addPointTooltip = new Tooltip("Save the current stage position with a custom name.");
         addPointTooltip.setShowDelay(Duration.millis(300));
         Tooltip.install(addPointBtn, addPointTooltip);
@@ -863,25 +841,21 @@ public class StageControlPanel extends VBox {
 
         // Action buttons
         Button goToXYBtn = new Button("Go to XY");
-        goToXYBtn.setStyle("-fx-font-size: 10px;");
         Tooltip goXYTooltip = new Tooltip("Move to selected point's XY position, keeping current Z.");
         goXYTooltip.setShowDelay(Duration.millis(300));
         Tooltip.install(goToXYBtn, goXYTooltip);
 
         Button goToXYZBtn = new Button("Go to XYZ");
-        goToXYZBtn.setStyle("-fx-font-size: 10px;");
         Tooltip goXYZTooltip = new Tooltip("Move to selected point's full XYZ position.");
         goXYZTooltip.setShowDelay(Duration.millis(300));
         Tooltip.install(goToXYZBtn, goXYZTooltip);
 
         Button removeBtn = new Button("Remove");
-        removeBtn.setStyle("-fx-font-size: 10px;");
         Tooltip removeTooltip = new Tooltip("Remove the selected point from the list.");
         removeTooltip.setShowDelay(Duration.millis(300));
         Tooltip.install(removeBtn, removeTooltip);
 
         Button clearAllBtn = new Button("Clear All");
-        clearAllBtn.setStyle("-fx-font-size: 10px;");
         Tooltip clearTooltip = new Tooltip("Remove all saved points.");
         clearTooltip.setShowDelay(Duration.millis(300));
         Tooltip.install(clearAllBtn, clearTooltip);
@@ -893,7 +867,7 @@ public class StageControlPanel extends VBox {
 
         // Status label
         savedPointsStatus = new Label();
-        savedPointsStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(savedPointsStatus);
 
         savedPointsContent
                 .getChildren()
@@ -931,12 +905,48 @@ public class StageControlPanel extends VBox {
      * this, the outer panel scroll moved the tab headers off-screen when a tab's
      * content was taller than the window.
      */
+    /** A warning icon in the warning token color (q-ls-banner-warn / q-ls-tab-warn). */
+    private static FontIcon warnIcon() {
+        FontIcon icon = new FontIcon("ion4-md-warning");
+        icon.getStyleClass().add("q-icon-sm");
+        return icon;
+    }
+
+    /**
+     * Turns a stage arrow button into an icon button: {@code count} chevrons pointing
+     * {@code direction} ("up", "down", "back", "forward"), sized flat across the joystick axis.
+     */
+    private static void arrowButton(Button b, String direction, int count, String words) {
+        boolean vertical = direction.equals("up") || direction.equals("down");
+        javafx.scene.layout.Pane icons = vertical ? new VBox(-7) : new HBox(-6);
+        for (int i = 0; i < count; i++) {
+            FontIcon chevron = new FontIcon("ion4-ios-arrow-" + direction);
+            icons.getChildren().add(chevron);
+        }
+        if (icons instanceof VBox v) {
+            v.setAlignment(Pos.CENTER);
+        } else if (icons instanceof HBox h) {
+            h.setAlignment(Pos.CENTER);
+        }
+        icons.setMouseTransparent(true);
+        b.setText("");
+        b.setGraphic(icons);
+        b.setAccessibleText(words);
+        b.getStyleClass().add("q-ls-arrow");
+        double along = count == 1 ? 18 : 24;
+        double w = vertical ? 32 : along;
+        double h = vertical ? along : 32;
+        b.setMinSize(w, h);
+        b.setPrefSize(w, h);
+        b.setMaxSize(w, h);
+    }
+
     private static ScrollPane tabScroll(javafx.scene.Node content) {
         ScrollPane sp = new ScrollPane(content);
         sp.setFitToWidth(true);
         sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         sp.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        sp.setStyle("-fx-background-color: transparent;");
+        sp.getStyleClass().add("q-ls-tab-scroll");
         return sp;
     }
 
@@ -1077,14 +1087,12 @@ public class StageControlPanel extends VBox {
         hwGrid.setHgap(4);
         hwGrid.setVgap(2);
         Label detLabel = new Label("Det:");
-        detLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+        detLabel.getStyleClass().add("q-ls-head");
         Label detValue = new Label(shortenId(currentCameraDetectorId));
-        detValue.setStyle("-fx-font-size: 10px;");
         detValue.setTooltip(new Tooltip(currentCameraDetectorId));
         Label objLabel = new Label("Obj:");
-        objLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+        objLabel.getStyleClass().add("q-ls-head");
         Label objValue = new Label(shortenId(currentCameraObjectiveId));
-        objValue.setStyle("-fx-font-size: 10px;");
         objValue.setTooltip(new Tooltip(currentCameraObjectiveId));
         hwGrid.add(detLabel, 0, 0);
         hwGrid.add(detValue, 1, 0);
@@ -1102,7 +1110,6 @@ public class StageControlPanel extends VBox {
         // dialog sees it, and rebuilds the modality-specific content so
         // per-objective exposures/gains reload.
         Button refreshHardwareBtn = new Button("Refresh from MM");
-        refreshHardwareBtn.setStyle("-fx-font-size: 10px;");
         refreshHardwareBtn.setTooltip(
                 new Tooltip("Re-read the current objective and detector from Micro-Manager's live pixel size.\n"
                         + "Use this after manually rotating the objective turret so QPSC\n"
@@ -1166,8 +1173,12 @@ public class StageControlPanel extends VBox {
                     currentCameraDetectorId);
         };
         refreshHardwareBtn.setOnAction(e -> refreshHardware.accept(true));
-        hwGrid.add(refreshHardwareBtn, 2, 0, 1, 2);
-        GridPane.setMargin(refreshHardwareBtn, new Insets(0, 0, 0, 6));
+        // Under the two rows, not beside them: beside them it squeezed "Det:" and "Obj:" to "...".
+        hwGrid.add(refreshHardwareBtn, 0, 2, 2, 1);
+        GridPane.setMargin(refreshHardwareBtn, new Insets(4, 0, 0, 0));
+        detLabel.setMinWidth(Region.USE_PREF_SIZE);
+        objLabel.setMinWidth(Region.USE_PREF_SIZE);
+        refreshHardwareBtn.setMinWidth(Region.USE_PREF_SIZE);
 
         // Modality dropdown -- backed by ModalityState so changes here
         // propagate to other open dialogs (Wizard, Background Collection,
@@ -1190,11 +1201,10 @@ public class StageControlPanel extends VBox {
             modalityCombo.setValue(modalityCombo.getItems().get(0));
         }
         modalityCombo.setMaxWidth(Double.MAX_VALUE);
-        modalityCombo.setStyle("-fx-font-size: 10px;");
 
         HBox modRow = new HBox(4, new Label("Modality:"), modalityCombo);
         modRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        ((Label) modRow.getChildren().get(0)).setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+        ((Label) modRow.getChildren().get(0)).getStyleClass().add("q-ls-head");
         HBox.setHgrow(modalityCombo, javafx.scene.layout.Priority.ALWAYS);
 
         // Modality-specific content area (rebuilt on modality change)
@@ -1202,13 +1212,12 @@ public class StageControlPanel extends VBox {
 
         // Status label (shared across modalities)
         cameraStatusLabel = new Label();
-        cameraStatusLabel.setStyle("-fx-font-size: 10px;");
         cameraStatusLabel.setWrapText(true);
 
         // Full Camera Control button (shared)
         Button fullControlBtn = new Button("Full Camera Control...");
         fullControlBtn.setMaxWidth(Double.MAX_VALUE);
-        fullControlBtn.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+        fullControlBtn.getStyleClass().add("q-ls-head");
         fullControlBtn.setOnAction(e -> {
             try {
                 qupath.ext.qpsc.controller.QPScopeController.getInstance().startWorkflow("cameraControl");
@@ -1221,7 +1230,6 @@ public class StageControlPanel extends VBox {
         // live image showing relative FoV sizes for all configured objectives.
         ToggleButton fovOverlayBtn = new ToggleButton("Show Objective FoVs");
         fovOverlayBtn.setMaxWidth(Double.MAX_VALUE);
-        fovOverlayBtn.setStyle("-fx-font-size: 10px;");
         fovOverlayBtn.setTooltip(new Tooltip("Overlay color-coded rectangles on the live image showing each\n"
                 + "objective's FoV relative to the current one. Useful for\n"
                 + "framing decisions when switching magnifications."));
@@ -1258,13 +1266,13 @@ public class StageControlPanel extends VBox {
         Runnable actuatorUnsub = qupath.ext.qpsc.service.ModalityActuator.getInstance()
                 .addStatusListener(status -> {
                     cameraStatusLabel.setText(status.text());
-                    String color =
+                    LiveTone tone =
                             switch (status.phase()) {
-                                case SWITCHING -> "#666";
-                                case SUCCEEDED -> "green";
-                                case FAILED -> "red";
+                                case SWITCHING -> LiveTone.MUTED;
+                                case SUCCEEDED -> LiveTone.OK;
+                                case FAILED -> LiveTone.ERR;
                             };
-                    cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + color + ";");
+                    tone.apply(cameraStatusLabel);
                 });
         // External modality changes (Wizard, Background Collection, etc.) keep
         // this combo + its content panel in sync.
@@ -1318,7 +1326,7 @@ public class StageControlPanel extends VBox {
         cameraScroll.setFitToWidth(true);
         cameraScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         cameraScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        cameraScroll.setStyle("-fx-background-color: transparent;");
+        cameraScroll.getStyleClass().add("q-ls-tab-scroll");
         tab.setContent(cameraScroll);
 
         // Auto re-detect hardware whenever the user opens the Camera tab. By then
@@ -1410,7 +1418,7 @@ public class StageControlPanel extends VBox {
         @Override
         public void setStatus(String text, String color) {
             cameraStatusLabel.setText(text);
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + color + ";");
+            LiveTone.fromColor(color).apply(cameraStatusLabel);
         }
 
         @Override
@@ -1475,7 +1483,7 @@ public class StageControlPanel extends VBox {
     @SuppressWarnings("unchecked")
     private void buildPpmCameraContent(String modality) {
         Label header = new Label("Apply WB Preset (PPM)");
-        header.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+        header.getStyleClass().add("q-ls-head");
         cameraModContent.getChildren().add(header);
 
         boolean anyPresets = false;
@@ -1538,7 +1546,7 @@ public class StageControlPanel extends VBox {
                     double uncrossedDeg = ppmAngles.getOrDefault("uncrossed", 90.0);
 
                     Button btn = createPresetButton("Uncrossed (Simple WB)", formatExpDetail(sExp));
-                    btn.setStyle(btn.getStyle() + " -fx-text-fill: -fx-accent;");
+                    btn.getStyleClass().add("q-ls-accent");
                     btn.setOnAction(e -> applyWbPreset("uncrossed", uncrossedDeg, sExp, sGain));
                     cameraModContent.getChildren().addAll(btn, createDetailLabel(formatExpDetail(sExp)));
                     anyPresets = true;
@@ -1661,7 +1669,7 @@ public class StageControlPanel extends VBox {
 
         if (!channels.isEmpty()) {
             Label header = new Label("Per-channel controls");
-            header.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+            header.getStyleClass().add("q-ls-head");
             cameraModContent.getChildren().add(header);
 
             // Resolve the profile we'll send APPLYCH against. The radio
@@ -1692,7 +1700,7 @@ public class StageControlPanel extends VBox {
             Label expCol = new Label("Exp (ms)");
             Label intCol = new Label("Intensity");
             for (Label l : new Label[] {prevCol, idCol, expCol, intCol}) {
-                l.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+                l.getStyleClass().add("q-ls-head");
                 // GridPane otherwise sizes column 0 to the narrow RadioButton
                 // below, truncating the "Preview" header to "...". Force each
                 // header to its preferred width so the text always renders.
@@ -1712,11 +1720,11 @@ public class StageControlPanel extends VBox {
             noneRadio.setToggleGroup(previewGroup);
             noneRadio.setSelected(true); // Start in deactivated state.
             Label noneLabel = new Label("(None -- deactivate all)");
-            noneLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+            LiveTone.MUTED.apply(noneLabel);
             noneRadio.setOnAction(e -> {
                 if (resolvedProfile == null) {
                     cameraStatusLabel.setText("No matching profile for modality " + modality);
-                    cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                    LiveTone.ERR.apply(cameraStatusLabel);
                     return;
                 }
                 applyChannelInBackground(resolvedProfile, "");
@@ -1737,7 +1745,6 @@ public class StageControlPanel extends VBox {
                 // not a dye name that may not apply to their sample. The dye id
                 // follows in parens since it is still the filename key.
                 Label channelLabel = new Label(formatChannelLabel(ch));
-                channelLabel.setStyle("-fx-font-size: 10px;");
                 if (ch.displayName() != null && !ch.displayName().equals(ch.id())) {
                     channelLabel.setTooltip(new Tooltip(ch.displayName()));
                 }
@@ -1783,10 +1790,10 @@ public class StageControlPanel extends VBox {
                         try {
                             MicroscopeController.getInstance().getSocketClient().setExposures(new float[] {(float) v});
                             Platform.runLater(() -> showCameraStatus(
-                                    "Channel " + chIdLocal + " exposure -> " + v + " ms", ThemeColors.SUCCESS));
+                                    "Channel " + chIdLocal + " exposure -> " + v + " ms", LiveTone.OK));
                         } catch (Exception ex) {
-                            Platform.runLater(() ->
-                                    showCameraStatus("Exposure update failed: " + ex.getMessage(), ThemeColors.ERROR));
+                            Platform.runLater(
+                                    () -> showCameraStatus("Exposure update failed: " + ex.getMessage(), LiveTone.ERR));
                         }
                     });
                 });
@@ -1829,8 +1836,7 @@ public class StageControlPanel extends VBox {
                                     mc.getSocketClient().setProperty(pr.device(), pr.property(), valueStr);
                                     Platform.runLater(() -> {
                                         cameraStatusLabel.setText("Channel " + ch.id() + " intensity -> " + v);
-                                        cameraStatusLabel.setStyle(
-                                                "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                                        LiveTone.OK.apply(cameraStatusLabel);
                                     });
                                 } catch (Exception ex) {
                                     logger.warn(
@@ -1841,8 +1847,7 @@ public class StageControlPanel extends VBox {
                                             ex.getMessage());
                                     Platform.runLater(() -> {
                                         cameraStatusLabel.setText("Intensity update failed: " + ex.getMessage());
-                                        cameraStatusLabel.setStyle(
-                                                "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                                        LiveTone.ERR.apply(cameraStatusLabel);
                                     });
                                 }
                             },
@@ -1860,7 +1865,7 @@ public class StageControlPanel extends VBox {
                     qupath.ext.qpsc.preferences.PersistentPreferences.setLastFocusChannelId(ch.id());
                     if (resolvedProfile == null) {
                         cameraStatusLabel.setText("No matching profile for modality " + modality);
-                        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                        LiveTone.ERR.apply(cameraStatusLabel);
                         return;
                     }
                     // Drive the hardware to this channel: cube/shutter switch +
@@ -1893,7 +1898,7 @@ public class StageControlPanel extends VBox {
             qupath.ext.qpsc.modality.widefield.IntensityLimits.applyAsync(
                     cameraChannelDefs, cameraChannelIntSpinners, msg -> {
                         cameraStatusLabel.setText(msg);
-                        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.WARNING + ";");
+                        LiveTone.WARN.apply(cameraStatusLabel);
                     });
 
             // Named channel-preset bar -- shares the WidefieldChannelPresetStore
@@ -1905,7 +1910,7 @@ public class StageControlPanel extends VBox {
             Label liveNote = new Label("Tip: select a channel radio first to switch the cube/light path; "
                     + "then the Exp/Intensity spinners drive the hardware live via SETEXP/SETPROP.");
             liveNote.setWrapText(true);
-            liveNote.setStyle("-fx-font-size: 9px; -fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-style: italic;");
+            liveNote.getStyleClass().add("q-tiny");
             cameraModContent.getChildren().addAll(new Separator(), liveNote);
 
             // Persist the spinner-tuned values to YAML so they survive
@@ -1990,7 +1995,7 @@ public class StageControlPanel extends VBox {
         alert.setTitle("Save to microscope YAML");
         alert.setHeaderText(header);
         Label content = new Label(details);
-        content.setStyle("-fx-font-family: monospace;");
+        content.getStyleClass().add("q-ls-mono");
         content.setWrapText(true);
         alert.getDialogPane().setContent(content);
         ButtonType saveType = new ButtonType("Save", ButtonBar.ButtonData.OK_DONE);
@@ -2017,7 +2022,6 @@ public class StageControlPanel extends VBox {
      */
     private Button collectBackgroundButton(String modality) {
         Button collect = new Button(qupath.ext.qpsc.controller.BackgroundCollectionWorkflow.COLLECT_NOW);
-        collect.setStyle("-fx-font-size: 10px;");
         boolean pending = modality != null && modality.equals(backgroundRecollectModality);
         collect.setVisible(pending);
         collect.setManaged(pending);
@@ -2035,7 +2039,7 @@ public class StageControlPanel extends VBox {
 
     private Node buildBrightfieldSaveToProfileButton(String modality) {
         Button saveBtn = new Button("Save to Profile");
-        saveBtn.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+        saveBtn.getStyleClass().add("q-ls-head");
         saveBtn.setTooltip(new Tooltip("Captures the current LIVE camera settings (GETILLM lamp intensity + "
                 + "GETEXP exposure) for acquisition_profiles."
                 + (cameraActiveProfile == null ? "<profile>" : cameraActiveProfile) + ".\n\n"
@@ -2061,17 +2065,17 @@ public class StageControlPanel extends VBox {
         final String profileKey = cameraActiveProfile;
         if (profileKey == null) {
             cameraStatusLabel.setText("No profile selected -- cannot save");
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+            LiveTone.ERR.apply(cameraStatusLabel);
             return;
         }
         final String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
         if (configPath == null || configPath.isBlank()) {
             cameraStatusLabel.setText("No config path configured");
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+            LiveTone.ERR.apply(cameraStatusLabel);
             return;
         }
         cameraStatusLabel.setText("Reading current lamp level...");
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(cameraStatusLabel);
 
         // Step 1: read the LIVE lamp power (GETILLM is a socket round-trip, so
         // off the FX thread). Step 2: confirm on the FX thread, showing the exact
@@ -2092,8 +2096,7 @@ public class StageControlPanel extends VBox {
                         logger.error("Read lamp level failed: {}", ex.getMessage(), ex);
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Save failed: " + ex.getMessage());
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(cameraStatusLabel);
                         });
                         return;
                     }
@@ -2135,8 +2138,7 @@ public class StageControlPanel extends VBox {
                                 + "field).";
                         if (!confirmSaveToYaml("Save camera settings to acquisition profile?", details)) {
                             cameraStatusLabel.setText("Save canceled");
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+                            LiveTone.MUTED.apply(cameraStatusLabel);
                             return;
                         }
                         // Persist the live exposure as the Camera default so the
@@ -2167,16 +2169,14 @@ public class StageControlPanel extends VBox {
                                         Platform.runLater(() -> {
                                             cameraStatusLabel.setText("Saved: " + result.message);
                                             backgroundRecollectModality = modality;
-                                            cameraStatusLabel.setStyle(
-                                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                                            LiveTone.OK.apply(cameraStatusLabel);
                                             rebuildCameraModContent(modality);
                                         });
                                     } catch (Exception ex) {
                                         logger.error("Save brightfield profile failed: {}", ex.getMessage(), ex);
                                         Platform.runLater(() -> {
                                             cameraStatusLabel.setText("Save failed: " + ex.getMessage());
-                                            cameraStatusLabel.setStyle(
-                                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                                            LiveTone.ERR.apply(cameraStatusLabel);
                                         });
                                     }
                                 },
@@ -2199,7 +2199,7 @@ public class StageControlPanel extends VBox {
      */
     private Node buildFluorescenceSaveToProfileButton(String modality) {
         Button saveBtn = new Button("Save to Profile");
-        saveBtn.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+        saveBtn.getStyleClass().add("q-ls-head");
         StringBuilder lines = new StringBuilder();
         for (var ch : cameraChannelDefs.values()) {
             lines.append("  ").append(ch.id());
@@ -2241,7 +2241,7 @@ public class StageControlPanel extends VBox {
         Label caption = new Label("Makes " + what + " the system default: written to the microscope "
                 + "configuration file, so background collection and acquisition use these values too.");
         caption.setWrapText(true);
-        caption.setStyle("-fx-font-size: 9px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        caption.getStyleClass().add("q-tiny");
         return caption;
     }
 
@@ -2249,12 +2249,12 @@ public class StageControlPanel extends VBox {
         final String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
         if (configPath == null || configPath.isBlank()) {
             cameraStatusLabel.setText("No config path configured");
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+            LiveTone.ERR.apply(cameraStatusLabel);
             return;
         }
         if (cameraChannelDefs.isEmpty()) {
             cameraStatusLabel.setText("No channels to save");
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+            LiveTone.ERR.apply(cameraStatusLabel);
             return;
         }
         // Snapshot spinner state on the FX thread so the worker reads
@@ -2293,12 +2293,12 @@ public class StageControlPanel extends VBox {
                 .append(".channels[*]\n(exposure_ms + the intensity device property).");
         if (!confirmSaveToYaml("Save channel settings to YAML?", confirmDetails.toString())) {
             cameraStatusLabel.setText("Save canceled");
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+            LiveTone.MUTED.apply(cameraStatusLabel);
             return;
         }
 
         cameraStatusLabel.setText("Saving " + defSnap.size() + " channels...");
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(cameraStatusLabel);
 
         Thread t = new Thread(
                 () -> {
@@ -2361,16 +2361,14 @@ public class StageControlPanel extends VBox {
                             if (finalWrites > 0) {
                                 backgroundRecollectModality = modality;
                             }
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                            LiveTone.OK.apply(cameraStatusLabel);
                             rebuildCameraModContent(modality);
                         });
                     } catch (Exception ex) {
                         logger.error("Save fluorescence channels failed: {}", ex.getMessage(), ex);
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Save failed: " + ex.getMessage());
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -2418,15 +2416,14 @@ public class StageControlPanel extends VBox {
     // --- Shared Camera Tab builders ---
 
     /** Shows a line in the Camera tab's status label in the given theme color. FX thread only. */
-    private void showCameraStatus(String text, String color) {
+    private void showCameraStatus(String text, LiveTone tone) {
         cameraStatusLabel.setText(text);
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + color + ";");
+        tone.apply(cameraStatusLabel);
     }
 
     /** Build an exposure control row (label + text field; applies on Enter/focus-loss). */
     private Node buildExposureControl() {
         Label expLabel = new Label("Exposure (ms):");
-        expLabel.setStyle("-fx-font-size: 10px;");
         TextField expField = new TextField();
         expField.setPrefWidth(80);
         expField.setPromptText("e.g., 33");
@@ -2484,7 +2481,7 @@ public class StageControlPanel extends VBox {
             try {
                 exp = Float.parseFloat(text);
             } catch (NumberFormatException ex) {
-                showCameraStatus("Not a number: " + text, ThemeColors.ERROR);
+                showCameraStatus("Not a number: " + text, LiveTone.ERR);
                 return;
             }
             CAMERA_IO.execute(() -> {
@@ -2496,7 +2493,7 @@ public class StageControlPanel extends VBox {
                         // Persist so the Bounded Acquisition workflow inherits this
                         // value when building the command for non-rotation modalities.
                         qupath.ext.qpsc.preferences.PersistentPreferences.setLastUnifiedExposureMs(exp);
-                        showCameraStatus("Exposure: " + exp + " ms", ThemeColors.SUCCESS);
+                        showCameraStatus("Exposure: " + exp + " ms", LiveTone.OK);
                     });
                     try {
                         var verify = client.getExposures();
@@ -2512,7 +2509,7 @@ public class StageControlPanel extends VBox {
                     }
                 } catch (Exception ex) {
                     logger.warn("Failed to set exposure: {}", ex.getMessage());
-                    Platform.runLater(() -> showCameraStatus("Failed: " + ex.getMessage(), ThemeColors.ERROR));
+                    Platform.runLater(() -> showCameraStatus("Failed: " + ex.getMessage(), LiveTone.ERR));
                 }
             });
         };
@@ -2613,7 +2610,6 @@ public class StageControlPanel extends VBox {
             }
 
             Label label = new Label(illumLabel + ":");
-            label.setStyle("-fx-font-size: 10px;");
 
             Slider slider = new Slider(min, max, current);
             slider.setPrefWidth(120);
@@ -2622,11 +2618,9 @@ public class StageControlPanel extends VBox {
 
             TextField valueField = new TextField(String.format(Locale.ROOT, "%.0f", current));
             valueField.setPrefWidth(60);
-            valueField.setStyle("-fx-font-size: 10px;");
 
             ToggleButton onOffBtn = new ToggleButton(illumResult.isOn() ? "ON" : "OFF");
             onOffBtn.setSelected(illumResult.isOn());
-            onOffBtn.setStyle("-fx-font-size: 9px; -fx-padding: 2 6;");
             onOffBtn.selectedProperty().addListener((obs, oldVal, newVal) -> {
                 onOffBtn.setText(newVal ? "ON" : "OFF");
                 float power = newVal ? (float) slider.getValue() : 0f;
@@ -2680,7 +2674,7 @@ public class StageControlPanel extends VBox {
             topRow.setAlignment(Pos.CENTER_LEFT);
             HBox bottomRow = new HBox(6);
             Label valLabel = new Label("Intensity:");
-            valLabel.setStyle("-fx-font-size: 9px;");
+            valLabel.getStyleClass().add("q-tiny");
             javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
             HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
             bottomRow.getChildren().addAll(valLabel, valueField, spacer, onOffBtn);
@@ -2775,7 +2769,7 @@ public class StageControlPanel extends VBox {
     private void applyProfileInBackground(String selectedProfile, String modality) {
         if (selectedProfile == null) return;
         cameraStatusLabel.setText("Applying profile: " + selectedProfile + "...");
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(cameraStatusLabel);
         Thread t = new Thread(
                 () -> {
                     try {
@@ -2784,8 +2778,7 @@ public class StageControlPanel extends VBox {
                         logger.error("Failed to apply profile '{}': {}", selectedProfile, ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Failed: " + ex.getMessage());
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -2817,10 +2810,10 @@ public class StageControlPanel extends VBox {
             rebuildCameraModContent(modality);
             if (mismatch == null) {
                 cameraStatusLabel.setText("Profile applied: " + profile);
-                cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                LiveTone.OK.apply(cameraStatusLabel);
             } else {
                 cameraStatusLabel.setText("Applied, but: " + mismatch);
-                cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.WARNING + ";");
+                LiveTone.WARN.apply(cameraStatusLabel);
             }
         });
     }
@@ -2913,7 +2906,7 @@ public class StageControlPanel extends VBox {
             if (matchingProfiles.isEmpty()) return null;
 
             Label label = new Label("Profile:");
-            label.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+            label.getStyleClass().add("q-ls-head");
             ComboBox<String> profileCombo = new ComboBox<>();
             profileCombo.getItems().addAll(matchingProfiles);
             // Preserve the existing dropdown selection across rebuilds. Without
@@ -2945,7 +2938,6 @@ public class StageControlPanel extends VBox {
                 applyProfileInBackground(newV, modality);
             });
             profileCombo.setMaxWidth(Double.MAX_VALUE);
-            profileCombo.setStyle("-fx-font-size: 10px;");
             HBox.setHgrow(profileCombo, javafx.scene.layout.Priority.ALWAYS);
 
             HBox row = new HBox(4, label, profileCombo);
@@ -2963,11 +2955,9 @@ public class StageControlPanel extends VBox {
      */
     private Node buildPresetButtons(String modality) {
         Button saveBtn = new Button("Save Preset");
-        saveBtn.setStyle("-fx-font-size: 10px;");
         saveBtn.setOnAction(e -> saveCurrentPreset(modality));
 
         Button loadBtn = new Button("Load Preset");
-        loadBtn.setStyle("-fx-font-size: 10px;");
         loadBtn.setOnAction(e -> loadAndApplyPreset(modality));
 
         // Check if a preset exists
@@ -3036,7 +3026,7 @@ public class StageControlPanel extends VBox {
             if (radio != null && !radio.isSelected()) {
                 radio.setSelected(true);
             }
-            setChannelStatus("Applied: " + state.channelId(), ThemeColors.SUCCESS);
+            setChannelStatus("Applied: " + state.channelId(), LiveTone.OK);
             return;
         }
         // Either nothing is applied, or something changed the light path without saying
@@ -3048,7 +3038,7 @@ public class StageControlPanel extends VBox {
                 state.known()
                         ? "Illumination off -- pick a channel to resume preview."
                         : "Light path changed elsewhere -- pick a channel to resume preview.",
-                ThemeColors.MUTED);
+                LiveTone.MUTED);
     }
 
     /**
@@ -3056,11 +3046,11 @@ public class StageControlPanel extends VBox {
      * doing, so it is rewritten on every state change: a leftover green "Applied: DAPI"
      * after an acquisition left the hardware on TRITC is the same lie as a stale radio.
      */
-    private void setChannelStatus(String text, String colour) {
+    private void setChannelStatus(String text, LiveTone tone) {
         if (cameraStatusLabel == null) return;
         Runnable set = () -> {
             cameraStatusLabel.setText(text);
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + colour + ";");
+            tone.apply(cameraStatusLabel);
         };
         if (Platform.isFxApplicationThread()) {
             set.run();
@@ -3104,7 +3094,7 @@ public class StageControlPanel extends VBox {
         if (profileName == null) return;
         String label = (channelId == null || channelId.isEmpty()) ? "None" : channelId;
         cameraStatusLabel.setText("Applying " + label + "...");
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(cameraStatusLabel);
         Thread t = new Thread(
                 () -> {
                     try {
@@ -3140,8 +3130,7 @@ public class StageControlPanel extends VBox {
                         logger.error("APPLYCH({}, {}) failed: {}", profileName, label, ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Channel apply failed: " + ex.getMessage());
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3173,7 +3162,6 @@ public class StageControlPanel extends VBox {
         ComboBox<String> combo = new ComboBox<>();
         combo.setPromptText("(no preset)");
         combo.setPrefWidth(160);
-        combo.setStyle("-fx-font-size: 10px;");
         combo.setTooltip(
                 new Tooltip("Select a saved channel preset to populate the per-channel exposure / intensity spinners.\n"
                         + "Presets are shared with the bounded-acquisition Fluorescence panel, and the list\n"
@@ -3205,7 +3193,6 @@ public class StageControlPanel extends VBox {
         });
 
         Button saveBtn = new Button("Save...");
-        saveBtn.setStyle("-fx-font-size: 10px;");
         saveBtn.setTooltip(new Tooltip("Save the per-channel exposure / intensity spinner state as a named preset.\n"
                 + "The active preview channel (or none) becomes the preset's 'selected' channel."));
         saveBtn.setOnAction(e -> {
@@ -3219,7 +3206,7 @@ public class StageControlPanel extends VBox {
                 String error = qupath.ext.qpsc.modality.widefield.WidefieldChannelPresetStore.validateName(name);
                 if (error != null) {
                     cameraStatusLabel.setText(error);
-                    cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                    LiveTone.ERR.apply(cameraStatusLabel);
                     return;
                 }
                 boolean overwrite = qupath.ext.qpsc.modality.widefield.WidefieldChannelPresetStore.loadNames()
@@ -3228,12 +3215,11 @@ public class StageControlPanel extends VBox {
                         name, getActiveChannelId(), snapshotChannelState());
                 refresh.run();
                 cameraStatusLabel.setText((overwrite ? "Updated preset: " : "Saved preset: ") + name);
-                cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                LiveTone.OK.apply(cameraStatusLabel);
             });
         });
 
         Button deleteBtn = new Button("Delete");
-        deleteBtn.setStyle("-fx-font-size: 10px;");
         deleteBtn.setTooltip(new Tooltip("Delete the currently-selected preset."));
         deleteBtn.disableProperty().bind(combo.valueProperty().isNull());
         deleteBtn.setOnAction(e -> {
@@ -3242,11 +3228,11 @@ public class StageControlPanel extends VBox {
             qupath.ext.qpsc.modality.widefield.WidefieldChannelPresetStore.deletePreset(name);
             refresh.run();
             cameraStatusLabel.setText("Deleted preset: " + name);
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+            LiveTone.OK.apply(cameraStatusLabel);
         });
 
         Label label = new Label("Preset:");
-        label.setStyle("-fx-font-size: 10px; -fx-font-weight: bold;");
+        label.getStyleClass().add("q-ls-head");
         // Two-row layout: combo on the Presets line, Save/Delete on the next
         // line. The Camera tab is narrow enough that a single-row layout
         // truncates the label to "Pr..." and the buttons to one letter each.
@@ -3298,7 +3284,7 @@ public class StageControlPanel extends VBox {
         var preset = qupath.ext.qpsc.modality.widefield.WidefieldChannelPresetStore.loadPreset(name);
         if (preset == null) {
             cameraStatusLabel.setText("Preset '" + name + "' has no stored data.");
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+            LiveTone.ERR.apply(cameraStatusLabel);
             return;
         }
         String singleSelectedId = null;
@@ -3341,7 +3327,7 @@ public class StageControlPanel extends VBox {
             }
         }
         cameraStatusLabel.setText("Applied preset: " + name);
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+        LiveTone.OK.apply(cameraStatusLabel);
     }
 
     // Matches an excitation wavelength like "385 nm" / "385nm" anywhere in a
@@ -3453,8 +3439,7 @@ public class StageControlPanel extends VBox {
 
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Preset saved");
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                            LiveTone.OK.apply(cameraStatusLabel);
                             // Re-enable load button
                             rebuildCameraModContent(modality);
                         });
@@ -3463,8 +3448,7 @@ public class StageControlPanel extends VBox {
                         logger.error("Failed to save preset: {}", ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Save failed: " + ex.getMessage());
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3479,12 +3463,12 @@ public class StageControlPanel extends VBox {
         String presetStr = PersistentPreferences.getStringPreference(presetKey, null);
         if (presetStr == null || presetStr.isEmpty()) {
             cameraStatusLabel.setText("No saved preset");
-            cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+            LiveTone.MUTED.apply(cameraStatusLabel);
             return;
         }
 
         cameraStatusLabel.setText("Applying preset...");
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(cameraStatusLabel);
 
         Thread t = new Thread(
                 () -> {
@@ -3581,8 +3565,7 @@ public class StageControlPanel extends VBox {
 
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Preset applied");
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                            LiveTone.OK.apply(cameraStatusLabel);
                             rebuildCameraModContent(modality);
                         });
                         logger.info("Applied camera preset: {}", presetStr);
@@ -3590,8 +3573,7 @@ public class StageControlPanel extends VBox {
                         logger.error("Failed to apply preset: {}", ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Load failed: " + ex.getMessage());
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3605,20 +3587,19 @@ public class StageControlPanel extends VBox {
     private Button createPresetButton(String label, String tooltipDetail) {
         Button btn = new Button(label);
         btn.setMaxWidth(Double.MAX_VALUE);
-        btn.setStyle("-fx-font-size: 10px;");
         btn.setTooltip(new Tooltip("Apply: " + tooltipDetail));
         return btn;
     }
 
     private Label createDetailLabel(String detail) {
         Label lbl = new Label("  " + detail);
-        lbl.setStyle("-fx-font-size: 9px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        lbl.getStyleClass().add("q-tiny");
         return lbl;
     }
 
     private void addNoPresetsLabel() {
         Label lbl = new Label("No WB presets available.\nRun White Balance calibration first.");
-        lbl.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(lbl);
         lbl.setWrapText(true);
         cameraModContent.getChildren().add(lbl);
     }
@@ -3639,7 +3620,7 @@ public class StageControlPanel extends VBox {
      */
     private void applyPresetNoRotation(String name, float[] exposures, float[] gains) {
         cameraStatusLabel.setText("Applying " + name + "...");
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(cameraStatusLabel);
 
         Thread thread = new Thread(
                 () -> {
@@ -3648,8 +3629,7 @@ public class StageControlPanel extends VBox {
                         if (controller == null) {
                             Platform.runLater(() -> {
                                 cameraStatusLabel.setText("Not connected");
-                                cameraStatusLabel.setStyle(
-                                        "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                                LiveTone.ERR.apply(cameraStatusLabel);
                             });
                             return;
                         }
@@ -3659,15 +3639,13 @@ public class StageControlPanel extends VBox {
                                 () -> controller.getSocketClient().setCameraSettings(individual, exposures, gains));
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Applied: " + name);
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                            LiveTone.OK.apply(cameraStatusLabel);
                         });
                     } catch (Exception ex) {
                         logger.error("Failed to apply preset: {}", ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Failed: " + ex.getMessage());
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3681,7 +3659,7 @@ public class StageControlPanel extends VBox {
      */
     private void applyWbPreset(String angleName, double angleDeg, float[] exposures, float[] gains) {
         cameraStatusLabel.setText("Applying " + angleName + "...");
-        cameraStatusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(cameraStatusLabel);
 
         Thread thread = new Thread(
                 () -> {
@@ -3690,8 +3668,7 @@ public class StageControlPanel extends VBox {
                         if (controller == null) {
                             Platform.runLater(() -> {
                                 cameraStatusLabel.setText("Not connected");
-                                cameraStatusLabel.setStyle(
-                                        "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                                LiveTone.ERR.apply(cameraStatusLabel);
                             });
                             return;
                         }
@@ -3700,15 +3677,13 @@ public class StageControlPanel extends VBox {
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText(
                                     "Applied: " + capitalize(angleName) + " (" + (int) angleDeg + " deg)");
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                            LiveTone.OK.apply(cameraStatusLabel);
                         });
                     } catch (Exception ex) {
                         logger.error("Failed to apply WB preset: {}", ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Failed: " + ex.getMessage());
-                            cameraStatusLabel.setStyle(
-                                    "-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3935,15 +3910,15 @@ public class StageControlPanel extends VBox {
         movementDisabledBanner.visibleProperty().bind(moveDisabled);
         movementDisabledBanner.managedProperty().bind(moveDisabled);
 
-        // Navigate tab title turns orange when Live View is off so the gated
-        // state is visible from any tab. Tab.setStyle is the cheapest way to
-        // alter the rendered header without a graphic that would push the text
-        // off-center.
+        // Navigate tab title turns to the warning color, with a warning icon, when Live View is
+        // off, so the gated state is visible from any tab (not by color alone).
         Runnable applyTabStyle = () -> {
+            navigateTab.getStyleClass().remove("q-ls-tab-warn");
             if (internalLiveActive.get()) {
-                navigateTab.setStyle("");
+                navigateTab.setGraphic(null);
             } else {
-                navigateTab.setStyle("-fx-text-base-color: #b35900; -fx-font-weight: bold;");
+                navigateTab.getStyleClass().add("q-ls-tab-warn");
+                navigateTab.setGraphic(warnIcon());
             }
         };
         applyTabStyle.run();
