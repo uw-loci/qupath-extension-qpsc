@@ -123,9 +123,8 @@ revisiting a few spots on a slide for hours. A Points region is never stitched: 
 a Points region keeps all its tiles, whatever **Tile Handling Method** says (Delete or Zip would
 otherwise remove its only images). Like any annotation, a Points annotation is acquired only when
 its class is ticked under Annotation Class Selection: an unclassified one is skipped, so give it a
-class (for example Tissue) first. The preview counts
-one tile per point. Use several Points annotations for separate groups of positions; each is acquired
-as its own region, one after another. A Points step saved with **Align and Save Workflow...** is
+class (for example Tissue) first. The preview counts one tile per point. Use several Points annotations
+for separate groups of positions; each is acquired as its own region, one after another. A Points step saved with **Align and Save Workflow...** is
 still stitched when it is replayed in a Workflow Chain.
 
 ### Hardware Configuration
