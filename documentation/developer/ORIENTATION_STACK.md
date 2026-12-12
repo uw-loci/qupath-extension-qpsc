@@ -15,7 +15,10 @@
 >   camera for the placement used: `companionBake = rawToCamera XOR
 >   slideRotationFlipFlags(placement)` (`LightPath.companionBake`).
 > - **The corrected companion is one "(Camera View)" entry** (was `(flipped X|Y|XY)`);
->   detection is by the `camera_view` metadata flag (`isCameraView`), not the name.
+>   detection is by the `camera_view` metadata flag (`isCameraView`), not the name. The
+>   name carries the microscope (`ImageMetadataManager.cameraViewName`, e.g.
+>   `S.svs (PPM Camera View)`); a companion reused by another microscope that needs the
+>   same flip is renamed for it when opened.
 > - `LightPathModel` remains the YAML/token reader that `LightPath` wraps; the global
 >   `slide_insertion` YAML is now only a fallback default for unstamped entries.
 >

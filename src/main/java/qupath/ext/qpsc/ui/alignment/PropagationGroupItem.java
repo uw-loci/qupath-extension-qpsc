@@ -52,7 +52,7 @@ public final class PropagationGroupItem {
 
     private static String shortLabel(String imageName) {
         if (imageName == null) return "";
-        if (imageName.endsWith(ImageMetadataManager.CAMERA_VIEW_SUFFIX)) return "Camera View";
+        if (ImageMetadataManager.hasCameraViewSuffix(imageName)) return "Camera View";
         return "base";
     }
 

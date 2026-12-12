@@ -180,10 +180,50 @@ public class ImageMetadataManager {
     // Set explicitly at creation; never inferred from the entry name.
     public static final String CAMERA_VIEW = "camera_view";
 
-    // The single suffix appended to a base entry's name to form its corrected
-    // companion. Replaces the old three-way "(flipped X|Y|XY)" naming: the axes
-    // are now recorded in metadata (LP_BAKED_PARITY_*), so the name is uniform.
-    public static final String CAMERA_VIEW_SUFFIX = "(Camera View)";
+    private static final java.util.regex.Pattern CAMERA_VIEW_ENDING =
+            java.util.regex.Pattern.compile("\\s*\\((?:[^()]*\\s)?Camera View\\)$");
+
+    /**
+     * The ending of a corrected companion's name: {@code "(PPM Camera View)"}, naming the
+     * microscope whose camera it is turned to match, or {@code "(Camera View)"} when the
+     * microscope's name is unknown. The flip axes are in metadata, not in the name.
+     *
+     * @param microscope the microscope name, or null
+     */
+    public static String cameraViewSuffix(String microscope) {
+        return microscope == null || microscope.isBlank() ? "(Camera View)" : "(" + microscope.trim() + " Camera View)";
+    }
+
+    /** Whether {@code name} ends with a Camera View ending, with or without a microscope name. */
+    public static boolean hasCameraViewSuffix(String name) {
+        return name != null && CAMERA_VIEW_ENDING.matcher(name).find();
+    }
+
+    /** {@code name} without its Camera View ending (unchanged when it has none). */
+    public static String stripCameraViewSuffix(String name) {
+        return name == null ? null : CAMERA_VIEW_ENDING.matcher(name).replaceFirst("");
+    }
+
+    /**
+     * {@code name} with its Camera View ending (if any) replaced by the one for
+     * {@code microscope}: the companion name for a base entry, or a reused companion renamed
+     * for the microscope now using it.
+     */
+    public static String cameraViewName(String name, String microscope) {
+        return stripCameraViewSuffix(name) + " " + cameraViewSuffix(microscope);
+    }
+
+    /** The active microscope's configured name for a Camera View ending, or null when unknown. */
+    public static String activeMicroscopeName() {
+        try {
+            var mgr = qupath.ext.qpsc.config.MicroscopeConfigManager.getInstanceIfAvailable();
+            String name = mgr == null ? null : mgr.getMicroscopeName();
+            return name == null || name.isBlank() || "Unknown".equals(name) ? null : name;
+        } catch (RuntimeException e) {
+            logger.debug("No microscope name for the Camera View ending: {}", e.getMessage());
+            return null;
+        }
+    }
 
     // PPM analysis metadata
     public static final String PPM_CALIBRATION = "ppm_calibration";

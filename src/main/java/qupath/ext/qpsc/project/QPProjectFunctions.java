@@ -780,7 +780,8 @@ public class QPProjectFunctions {
             // Single uniform companion name -- the flip axes are recorded in metadata
             // (light-path baked parity), so the name does not encode them.
             String baseName = originalEntry.getImageName();
-            String flippedName = baseName + " " + ImageMetadataManager.CAMERA_VIEW_SUFFIX;
+            String flippedName =
+                    ImageMetadataManager.cameraViewName(baseName, ImageMetadataManager.activeMicroscopeName());
             flippedEntry.setImageName(flippedName);
 
             // Image data for the new entry, built on the server in hand rather than
@@ -1097,8 +1098,8 @@ public class QPProjectFunctions {
                         case ROTATE_270 -> " (rotated 270)";
                         default -> " (rotated)";
                     };
-            String composedName =
-                    originalEntry.getImageName() + rotSuffix + " " + ImageMetadataManager.CAMERA_VIEW_SUFFIX;
+            String composedName = ImageMetadataManager.cameraViewName(
+                    originalEntry.getImageName() + rotSuffix, ImageMetadataManager.activeMicroscopeName());
             composedEntry.setImageName(composedName);
 
             ImageData<BufferedImage> composedData = new ImageData<>(composedServer);

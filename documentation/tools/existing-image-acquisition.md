@@ -248,7 +248,7 @@ When you start this workflow, QPSC checks whether the opened image is an orphane
 **To fix (when dialog appears):**
 
 1. Click **OK** to close the dialog and cancel the workflow.
-2. Open the base image (the one without the "(Camera View)" suffix) from the project pane.
+2. Open the base image (the one without a "(... Camera View)" ending, such as "(PPM Camera View)") from the project pane.
 3. Re-run the Existing Image Acquisition workflow on the base.
 4. When convenient, you can delete the orphaned companion from the project — it is no longer needed.
 

@@ -270,6 +270,20 @@ public final class ImageFlipHelper {
             logger.info(
                     "validateAndFlipIfNeeded: flipped sibling already exists ({}); switching open entry",
                     sibling.getImageName());
+            // One companion serves every microscope that needs this flip; its name says which
+            // microscope's camera it was last opened for.
+            String microscope = ImageMetadataManager.activeMicroscopeName();
+            if (microscope != null) {
+                String renamed = ImageMetadataManager.cameraViewName(sibling.getImageName(), microscope);
+                if (!renamed.equals(sibling.getImageName())) {
+                    logger.info(
+                            "validateAndFlipIfNeeded: renaming companion '{}' to '{}' for {}",
+                            sibling.getImageName(),
+                            renamed,
+                            microscope);
+                    sibling.setImageName(renamed);
+                }
+            }
             // Re-mirror so the sibling reflects the base's current LIVE annotations
             // (including any drawn since the sibling was created) and re-runs don't
             // accumulate duplicates -- the open entry is still the base here.

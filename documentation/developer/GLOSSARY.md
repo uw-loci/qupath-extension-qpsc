@@ -75,7 +75,7 @@ Flipped and inverted are independent, and `COORDINATE_TRANSFORMS.md` and `ORIENT
 | parent entry | The image one step up the chain. | `sourceEntry` for this |
 | source entry | The image a workflow was started from. | |
 | sub-acquisition | An image acquired from a region of another image. Prefer this over `subImage` when the acquisition is meant. | `derived` |
-| Camera View entry | A display copy of an entry with a flip applied, named `(Camera View)`. Annotations live on the unflipped entry, and this copy is not authoritative for flip state. | `flipped duplicate`, `flipped sibling` |
+| Camera View entry | A display copy of an entry with a flip applied, named `(<microscope> Camera View)`, for example `(PPM Camera View)` (plain `(Camera View)` when the microscope name is unknown). Annotations live on the unflipped entry, and this copy is not authoritative for flip state. | `flipped duplicate`, `flipped sibling` |
 
 ## Names that must not change
 

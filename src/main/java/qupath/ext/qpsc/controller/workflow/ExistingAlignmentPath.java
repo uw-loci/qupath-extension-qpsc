@@ -773,10 +773,7 @@ public class ExistingAlignmentPath {
             // Fall back to entry name stripped of the "(Camera View)" suffix and extension
             String name = currentEntry.getImageName();
             if (name != null) {
-                if (name.endsWith(ImageMetadataManager.CAMERA_VIEW_SUFFIX)) {
-                    name = name.substring(0, name.length() - ImageMetadataManager.CAMERA_VIEW_SUFFIX.length())
-                            .trim();
-                }
+                name = ImageMetadataManager.stripCameraViewSuffix(name).trim();
                 name = qupath.lib.common.GeneralTools.stripExtension(name);
                 logger.info("Derived base_image from entry name: '{}'", name);
                 return name;

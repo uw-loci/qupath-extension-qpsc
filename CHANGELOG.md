@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Camera View images name their microscope.** A new corrected companion is named for the microscope whose camera it is turned to match, for example `S.svs (PPM Camera View)` or `S.svs (rotated 90) (LCPolScope Camera View)`, so a project shared by several microscopes shows which one each belongs to. The name comes from `microscope.name` in the configuration. There is one companion per image and rotation: when another microscope needs the same flip, the companion is reused and renamed for it when a workflow switches to it; one that needs a different flip rebuilds it, as before. Existing `(Camera View)` entries get the microscope name the same way.
+
 - **Autofocus off for time-lapse.** TIME-LAPSE OPTIONS has an **Autofocus off for time-lapse** box (on by default). While a time-lapse is enabled and the box is checked, the run sends `--af-disabled`, so every timepoint is taken at the same Z, whatever the autofocus settings say. Clear it to refocus during the time-lapse as configured.
 
 - **Repeat LC Calibration (drift test).** Under the LC-PolScope menu. Runs **Calibrate Liquid Crystals** at the current field on a fixed schedule (for example every 20 minutes, 18 runs), and writes each run's palette to `repeat_calibration.csv` together with the change of the extinction state's LC-A and LC-B since the first run, in nm. Nothing is applied: the active calibration, the configuration and the backgrounds stay as they are. **Stop after this run** ends the series, and two failed runs in a row also stop it. A note field (for example the lamp-on time) is saved with the settings.

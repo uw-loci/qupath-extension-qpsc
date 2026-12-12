@@ -152,7 +152,8 @@ public class ManualAlignmentPath {
             if (!flip[0] && !flip[1]) {
                 return null;
             }
-            return openEntry.getImageName() + " " + ImageMetadataManager.CAMERA_VIEW_SUFFIX;
+            return ImageMetadataManager.cameraViewName(
+                    openEntry.getImageName(), ImageMetadataManager.activeMicroscopeName());
         } catch (Exception e) {
             logger.warn("Could not resolve expected flipped-sibling name: {}", e.getMessage());
             return null;

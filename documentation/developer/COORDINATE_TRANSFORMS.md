@@ -4,8 +4,10 @@
 > **removed**. The net parity baked into an entry's pixels is now
 > `ImageMetadataManager.bakedParity(entry)` (from the light-path metadata set); read
 > that wherever this doc says "isFlippedX/Y". The corrected companion is a single
-> **"(Camera View)"** entry (was `(flipped X|Y|XY)`), detected by the `camera_view`
-> flag (`isCameraView`), not the name. Orientation composition lives in
+> **"(<microscope> Camera View)"** entry, for example `(PPM Camera View)` (was
+> `(flipped X|Y|XY)`; plain `(Camera View)` when the microscope name is unknown or for
+> entries named before 2026-12-12), detected by the `camera_view` flag (`isCameraView`),
+> not the name. Orientation composition lives in
 > `utilities/lightpath.LightPath`; the companion is baked as `companionBake =
 > rawToCamera XOR slideRotationFlipFlags(placement)`, where placement is the
 > **per-slide** `lp_slide_insertion`. The single-bake invariant is unchanged (the
