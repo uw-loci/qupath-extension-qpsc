@@ -497,9 +497,11 @@
 .qpsc-root .q-wbg-wizard > .q-band .button .ikonli-font-icon { -fx-icon-color: -q-mod-band; -fx-icon-size: 13px; }
 .qpsc-root .q-wbg-wizard > .q-band .button.q-wbg-winbtn { -fx-padding: 4 5 4 5; }
 
-/* One checklist step: its own quiet surface inside the Checklist card. */
+/* One checklist step: framed on the card surface. Not on the window color: a button edge there
+   is 3.40:1, and Windows' fractional layout blends a 1 px edge down to 2.75 (CI, 2026-12-12). */
 .qpsc-root .q-wbg-step {
-    -fx-background-color: -q-window; -fx-background-radius: 6; -fx-padding: 6 10 6 10;
+    -fx-background-color: -q-line, -q-card; -fx-background-insets: 0, 1; -fx-background-radius: 6, 5;
+    -fx-padding: 6 10 6 10;
     -fx-spacing: 10; -fx-alignment: center-left; }
 .qpsc-root .q-wbg-step-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -q-text; }
 .qpsc-root .q-wbg-step-desc { -fx-font-size: 11px; -fx-text-fill: -q-text-2; }
