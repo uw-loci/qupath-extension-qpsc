@@ -760,6 +760,8 @@ Controls what happens to intermediate tile images after stitching completes.
 
 **Important:** On acquisition or refinement failure, the temporary tiles of regions that did not finish are always deleted regardless of this preference. The preference applies only to successful runs. This prevents incomplete or corrupt tile sets from accumulating on disk. Regions that finished earlier in the same run keep their tiles, because they may still be stitching when a later region is canceled.
 
+**Points regions:** a run that includes a Points annotation keeps all its tiles whatever this preference says. Points regions are not stitched, so their tiles are the only images they produce. See [Acquire from Existing Image](tools/existing-image-acquisition.md).
+
 **Protected files:** Cleanup never deletes anything in a `_protected` folder inside an acquisition folder, such as the backgrounds a run used. Only the raw tile images outside that folder are removed.
 
 **Derived images not computed:** With **Delete**, if the microscope server could not compute an LC-PolScope run's retardance and orientation images, it leaves a `RECONSTRUCTION_NOT_RUN.txt` note in the tile folder. QPSC then asks whether to **Keep tiles** or **Delete tiles** before cleanup, and gives the server's reason. The tiles are the only raw data those images can be computed from. This question needs a microscope server from 2026-12-08 or later.
