@@ -80,6 +80,8 @@ dependencies {
     shadow(libs.extensionmanager)
     shadow(libs.bundles.logging)
     shadow(libs.qupath.fxtras)
+    // Ionicons font icons for the modality cue and the shared UI kit (ui/style); provided by QuPath.
+    shadow(libs.bundles.ikonli)
 
     // QuPath's log-viewer API (provided at runtime by QuPath) -- lets the bug
     // reporter capture the live log in memory when file logging is disabled.
@@ -130,6 +132,7 @@ dependencies {
     testImplementation("org.assertj:assertj-core:3.24.2")
     testImplementation(libs.bundles.logging)
     testImplementation(libs.qupath.fxtras)
+    testImplementation(libs.bundles.ikonli)
     testImplementation("org.openjfx:javafx-base:$javafxVersion")
     testImplementation("org.openjfx:javafx-graphics:$javafxVersion")
     testImplementation("org.openjfx:javafx-controls:$javafxVersion")
