@@ -566,7 +566,7 @@ public class BackgroundCollectionController {
 
         // Modality selection
         GridPane modalityPane = formGrid();
-        GridPane folderPane = formGrid();
+        VBox folderPane = new VBox(4);
 
         Label modalityLabel = new Label("Modality:");
         modalityLabel.setTooltip(new Tooltip("Select the imaging modality for background collection"));
@@ -674,8 +674,9 @@ public class BackgroundCollectionController {
         HBox.setHgrow(outputPathField, javafx.scene.layout.Priority.ALWAYS);
         outputPathField.setMinWidth(0);
         browseButton.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        folderPane.add(outputLabel, 0, 0);
-        folderPane.add(outputPane, 1, 0);
+        // Label above the field, as for the profile list below: both hold long names, and the
+        // whole card width goes to them.
+        folderPane.getChildren().addAll(outputLabel, outputPane);
 
         // Set default output path
         setDefaultOutputPath();
@@ -821,6 +822,7 @@ public class BackgroundCollectionController {
         // and go with the modality and camera, and the messages in the last card must stay in view
         // with the rest (a section rail would hide them behind another section).
         Card hardwareCard = new Card("Hardware", "ion4-md-construct", modalityPane, profileRow, lampRow);
+        backgroundProfileSelector.setLabelAbove(true);
         Card profileCard = new Card("Background Profile", "ion4-md-folder", folderPane, backgroundProfileSelector);
         Card wbCard = hideWhenEmpty(new Card(
                 "White Balance and Exposure Mode",
