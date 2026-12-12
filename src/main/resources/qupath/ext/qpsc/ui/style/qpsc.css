@@ -22,7 +22,6 @@
 .qpsc-root {
     -q-window: -fx-background;
     -fx-faint-focus-color: transparent;
-    -fx-font-size: 13px;
 }
 
 /* Every pair below measured (WCAG 2.1) against window #F4F4F4 and card #FFFFFF:
@@ -207,12 +206,18 @@
     -fx-border-width: 4 0 1 0; -fx-padding: 8 16 8 16; -fx-spacing: 12; -fx-alignment: center-left; }
 .qpsc-root .q-cue-header .q-cue-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -q-text; }
 
-/* ------------------------------------------------------------------ controls (Modena, flattened) */
+/* ------------------------------------------------------------------ controls (Modena, flattened)
+
+   Phase 1 rule: on every QPSC window these rules change colors, edges and radii only, never a
+   padding, a size or a font size. Those windows were laid out for Modena's metrics (and Windows
+   draws 12 px text where Linux draws 13 px), so a roomier padding cuts labels in dense toolbars
+   (the Live Viewer did, 2026-12-12). The roomier metrics of the approved design live in the
+   "kit metrics" block at the end and apply only inside kit containers (.q-body, .q-actions). */
 
 .qpsc-root .button, .qpsc-root .toggle-button, .qpsc-root .color-picker, .qpsc-root .menu-button,
 .qpsc-root .split-menu-button {
     -fx-background-color: -q-line, -q-card; -fx-background-insets: 0, 1;
-    -fx-background-radius: 6, 5; -fx-padding: 6 14 6 14; -fx-text-fill: -q-text; }
+    -fx-background-radius: 6, 5; -fx-text-fill: -q-text; }
 .qpsc-root .button:hover, .qpsc-root .toggle-button:hover, .qpsc-root .menu-button:hover {
     -fx-background-color: -q-line, -q-window; }
 .qpsc-root .button:armed { -fx-background-color: -q-text-2, -q-window; }
@@ -251,7 +256,7 @@
    !important, so this must be too). */
 .qpsc-root .text-field, .qpsc-root .password-field {
     -fx-background-color: -q-line, -q-field; -fx-background-insets: 0, 1;
-    -fx-background-radius: 6, 5; -fx-padding: 6 8 6 8; -fx-text-fill: -q-text;
+    -fx-background-radius: 6, 5; -fx-text-fill: -q-text;
     -fx-prompt-text-fill: -q-text-2 !important; -fx-highlight-fill: -q-accent; -fx-highlight-text-fill: -q-on-accent; }
 .qpsc-root .text-field:focused { -fx-background-color: -q-accent, -q-field; -fx-background-insets: 0, 2; }
 .qpsc-root .text-field.q-invalid { -fx-background-color: -q-err, -q-field; -fx-background-insets: 0, 2; }
@@ -264,7 +269,7 @@
 /* ComboBox and ChoiceBox. */
 .qpsc-root .combo-box-base, .qpsc-root .choice-box {
     -fx-background-color: -q-line, -q-field; -fx-background-insets: 0, 1;
-    -fx-background-radius: 6, 5; -fx-padding: 0; }
+    -fx-background-radius: 6, 5; }
 .qpsc-root .combo-box-base:focused, .qpsc-root .choice-box:focused {
     -fx-background-color: -q-accent, -q-field; -fx-background-insets: 0, 2; }
 /* Modena sets -fx-background: transparent on the button cell (to draw it over the field). With
@@ -272,18 +277,17 @@
    real color so any host-theme ladder (QuPath's own -fx-text-background-color) still resolves. */
 .qpsc-root .combo-box > .list-cell {
     -fx-background: -fx-control-inner-background; -fx-background-color: transparent;
-    -fx-padding: 6 8 6 8; -fx-text-fill: -q-text; -fx-text-overrun: ellipsis; }
-.qpsc-root .choice-box > .label { -fx-padding: 6 8 6 8; -fx-text-fill: -q-text; }
+    -fx-text-fill: -q-text; -fx-text-overrun: ellipsis; }
+.qpsc-root .choice-box > .label { -fx-text-fill: -q-text; }
 .qpsc-root .combo-box-base > .arrow-button, .qpsc-root .choice-box > .open-button {
-    -fx-background-color: transparent; -fx-padding: 0 10 0 6; }
+    -fx-background-color: transparent; }
 .qpsc-root .combo-box-base > .arrow-button > .arrow, .qpsc-root .choice-box > .open-button > .arrow {
     -fx-background-color: -q-text-2; }
 /* An editable ComboBox, a DatePicker and a Spinner hold a .text-field: keep it from drawing a
    second border inside the outer one. */
 .qpsc-root .combo-box-base > .text-field, .qpsc-root .spinner > .text-field {
     -fx-background-color: transparent; -fx-background-insets: 0; -fx-background-radius: 0; }
-.qpsc-root .color-picker { -fx-padding: 0; }
-.qpsc-root .color-picker > .color-picker-label { -fx-padding: 5 8 5 8; -fx-text-fill: -q-text; }
+.qpsc-root .color-picker > .color-picker-label { -fx-text-fill: -q-text; }
 .qpsc-root .color-picker > .arrow-button { -fx-background-color: transparent; }
 
 /* Spinner. */
@@ -291,19 +295,18 @@
     -fx-background-color: -q-line, -q-field; -fx-background-insets: 0, 1; -fx-background-radius: 6, 5; }
 .qpsc-root .spinner:focused, .qpsc-root .spinner:contains-focus {
     -fx-background-color: -q-accent, -q-field; -fx-background-insets: 0, 2; }
-.qpsc-root .spinner > .text-field { -fx-padding: 6 8 6 8; }
 .qpsc-root .spinner > .increment-arrow-button, .qpsc-root .spinner > .decrement-arrow-button {
-    -fx-background-color: transparent; -fx-padding: 4 9 4 9; }
+    -fx-background-color: transparent; }
 .qpsc-root .spinner > .increment-arrow-button:hover, .qpsc-root .spinner > .decrement-arrow-button:hover {
     -fx-background-color: -q-window; -fx-background-radius: 4; }
 .qpsc-root .spinner > .increment-arrow-button > .increment-arrow,
 .qpsc-root .spinner > .decrement-arrow-button > .decrement-arrow { -fx-background-color: -q-text-2; }
 
 /* CheckBox and RadioButton: 3:1 edge, accent fill when on, mark in the on-accent color. */
-.qpsc-root .check-box, .qpsc-root .radio-button { -fx-text-fill: -q-text; -fx-label-padding: 0 0 0 6; }
+.qpsc-root .check-box, .qpsc-root .radio-button { -fx-text-fill: -q-text; }
 .qpsc-root .check-box > .box {
     -fx-background-color: -q-line, -q-field; -fx-background-insets: 0, 1;
-    -fx-background-radius: 3, 2; -fx-padding: 0.2em; }
+    -fx-background-radius: 3, 2; }
 .qpsc-root .check-box:focused > .box { -fx-background-color: -q-accent, -q-field; -fx-background-insets: 0, 2; }
 .qpsc-root .check-box:selected > .box, .qpsc-root .check-box:indeterminate > .box {
     -fx-background-color: -q-accent; -fx-background-insets: 0; -fx-background-radius: 3; }
@@ -317,12 +320,12 @@
 .qpsc-root .check-box:disabled:selected > .box > .mark { -fx-background-color: -q-disabled; }
 .qpsc-root .radio-button > .radio {
     -fx-background-color: -q-line, -q-field; -fx-background-insets: 0, 1;
-    -fx-background-radius: 1em; -fx-padding: 0.3em; }
+    -fx-background-radius: 1em; }
 .qpsc-root .radio-button:focused > .radio { -fx-background-color: -q-accent, -q-field; -fx-background-insets: 0, 2; }
 .qpsc-root .radio-button:selected > .radio { -fx-background-color: -q-accent; -fx-background-insets: 0; }
 .qpsc-root .radio-button:selected:focused > .radio {
     -fx-background-color: -q-text, -q-accent; -fx-background-insets: -1, 1; }
-.qpsc-root .radio-button > .radio > .dot { -fx-background-color: transparent; -fx-background-radius: 1em; -fx-padding: 0.25em; }
+.qpsc-root .radio-button > .radio > .dot { -fx-background-color: transparent; }
 .qpsc-root .radio-button:selected > .radio > .dot { -fx-background-color: -q-on-accent; }
 .qpsc-root .radio-button:disabled { -fx-text-fill: -q-disabled; }
 .qpsc-root .radio-button:disabled > .radio { -fx-background-color: -q-disabled, -q-card; -fx-background-insets: 0, 1; }
@@ -331,24 +334,22 @@
    the accent (through -fx-selection-bar above, so Modena's own row rules stay in charge). */
 .qpsc-root .list-view, .qpsc-root .table-view, .qpsc-root .tree-table-view, .qpsc-root .tree-view {
     -fx-background-color: -q-line, -q-field; -fx-background-insets: 0, 1;
-    -fx-background-radius: 6, 5; -fx-padding: 1; }
+    -fx-background-radius: 6, 5; }
 .qpsc-root .list-view:focused, .qpsc-root .table-view:focused, .qpsc-root .tree-table-view:focused,
-.qpsc-root .tree-view:focused { -fx-background-color: -q-accent, -q-field; -fx-background-insets: 0, 2; -fx-padding: 2; }
+.qpsc-root .tree-view:focused { -fx-background-color: -q-accent, -q-field; -fx-background-insets: 0, 2; }
 .qpsc-root .table-view .column-header-background, .qpsc-root .tree-table-view .column-header-background {
     -fx-background-color: -q-line, -q-card; -fx-background-insets: 0, 0 0 1 0; -fx-background-radius: 5 5 0 0; }
 .qpsc-root .table-view .column-header, .qpsc-root .tree-table-view .column-header,
 .qpsc-root .table-view .filler, .qpsc-root .tree-table-view .filler {
-    -fx-background-color: -q-line, -q-card; -fx-background-insets: 0, 0 1 1 0; -fx-size: 28; }
+    -fx-background-color: -q-line, -q-card; -fx-background-insets: 0, 0 1 1 0; }
 .qpsc-root .table-view .column-header .label, .qpsc-root .tree-table-view .column-header .label {
-    -fx-text-fill: -q-text-2; -fx-font-size: 11px; -fx-font-weight: bold; -fx-alignment: center-left;
-    -fx-padding: 0 6 0 6; }
+    -fx-text-fill: -q-text-2; -fx-font-weight: bold; }
 .qpsc-root .table-view .placeholder .label, .qpsc-root .list-view .placeholder .label { -fx-text-fill: -q-text-2; }
 
 /* TitledPane (for windows not yet converted to cards). */
 .qpsc-root .titled-pane { -fx-text-fill: -q-text; }
 .qpsc-root .titled-pane > .title {
-    -fx-background-color: -q-line, -q-card; -fx-background-insets: 0, 1; -fx-background-radius: 6, 5;
-    -fx-padding: 7 10 7 10; }
+    -fx-background-color: -q-line, -q-card; -fx-background-insets: 0, 1; -fx-background-radius: 6, 5; }
 .qpsc-root .titled-pane:expanded > .title { -fx-background-radius: 6 6 0 0, 5 5 0 0; }
 .qpsc-root .titled-pane > .title:hover { -fx-background-color: -q-line, -q-window; }
 .qpsc-root .titled-pane:focused > .title { -fx-background-color: -q-accent, -q-card; -fx-background-insets: 0, 2; }
@@ -420,11 +421,9 @@
 .qpsc-root .context-menu .separator:horizontal .line { -fx-border-color: -q-line transparent transparent transparent; }
 .qpsc-root .tooltip, .qpsc-root.tooltip {
     -fx-background-color: -q-line, -q-card; -fx-background-insets: 0, 1; -fx-background-radius: 6, 5;
-    -fx-padding: 6 10 6 10; -fx-text-fill: -q-text; -fx-font-size: 12px; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.18), 6, 0, 0, 2); }
+    -fx-text-fill: -q-text; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.18), 6, 0, 0, 2); }
 .qpsc-root .combo-box-popup > .list-view, .qpsc-popup-root .combo-box-popup > .list-view {
     -fx-background-color: -q-line, -q-field; -fx-background-insets: 0, 1; -fx-background-radius: 0, 0; }
-.qpsc-popup-root .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
-    -fx-padding: 5 8 5 8; }
 
 /* Dialog panes (Alert, Dialog, TextInputDialog, ChoiceDialog, qupath.fx Dialogs). */
 .qpsc-root.dialog-pane > .button-bar > .container, .qpsc-root .dialog-pane > .button-bar > .container {
@@ -443,3 +442,23 @@
 .qpsc-root .q-band .button:focused {
     -fx-background-color: -q-on-mod, -q-mod-band, -q-on-mod; -fx-background-insets: 0, 2, 3; }
 
+/* ------------------------------------------------------------------ kit metrics
+   The approved design's sizes, only for controls inside the kit's containers (a converted
+   window's body and action bar). */
+.qpsc-root .q-body, .qpsc-root .q-actions, .qpsc-root .q-rail { -fx-font-size: 13px; }
+.qpsc-root .q-body .button, .qpsc-root .q-actions .button, .qpsc-root .q-body .toggle-button,
+.qpsc-root .q-body .menu-button { -fx-padding: 6 14 6 14; }
+.qpsc-root .q-body .text-field, .qpsc-root .q-body .password-field { -fx-padding: 6 8 6 8; }
+.qpsc-root .q-body .combo-box > .list-cell, .qpsc-root .q-body .choice-box > .label { -fx-padding: 6 8 6 8; }
+.qpsc-root .q-body .combo-box-base > .arrow-button { -fx-padding: 0 10 0 6; }
+.qpsc-root .q-body .color-picker { -fx-padding: 0; }
+.qpsc-root .q-body .color-picker > .color-picker-label { -fx-padding: 5 8 5 8; }
+.qpsc-root .q-body .spinner > .text-field { -fx-padding: 6 8 6 8; }
+.qpsc-root .q-body .spinner > .increment-arrow-button, .qpsc-root .q-body .spinner > .decrement-arrow-button {
+    -fx-padding: 4 9 4 9; }
+.qpsc-root .q-body .check-box, .qpsc-root .q-body .radio-button { -fx-label-padding: 0 0 0 6; }
+.qpsc-root .q-body .check-box > .box { -fx-padding: 0.2em; }
+.qpsc-root .q-body .radio-button > .radio { -fx-padding: 0.3em; }
+.qpsc-root .q-body .table-view .column-header, .qpsc-root .q-body .table-view .filler { -fx-size: 28; }
+.qpsc-root .q-body .table-view .column-header .label { -fx-font-size: 11px; -fx-alignment: center-left; -fx-padding: 0 6 0 6; }
+.qpsc-root .q-body .titled-pane > .title { -fx-padding: 7 10 7 10; }
