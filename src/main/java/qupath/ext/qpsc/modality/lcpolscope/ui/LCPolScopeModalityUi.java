@@ -69,7 +69,14 @@ public class LCPolScopeModalityUi implements ModalityUi {
                                 + "measures how dark extinction can be made, so anything birefringent in the "
                                 + "field makes the result worse. Reports an extinction ratio as its quality "
                                 + "figure -- 100 or above is good; this instrument has reached 267.",
-                        () -> LCCalibrationWorkflow.run()));
+                        () -> LCCalibrationWorkflow.run()),
+                new ModalityMenuItem(
+                        "lcRepeatCalibration",
+                        "Repeat LC Calibration (drift test)...",
+                        "Run the calibration at the current field every few minutes for hours and log each "
+                                + "palette, to measure how the liquid crystals drift. Nothing is applied: the active "
+                                + "calibration, the configuration and the backgrounds are not changed.",
+                        () -> qupath.ext.qpsc.modality.lcpolscope.workflow.LCRepeatCalibrationWorkflow.run()));
     }
 
     @Override

@@ -48,6 +48,7 @@ watched_files:
   - src/main/java/qupath/ext/qpsc/modality/widefield/ui/WidefieldModalityUi.java
   - src/main/java/qupath/ext/qpsc/modality/ui/BrightfieldModalityUi.java
   - src/main/java/qupath/ext/qpsc/modality/lcpolscope/workflow/LCCalibrationWorkflow.java
+  - src/main/java/qupath/ext/qpsc/modality/lcpolscope/workflow/LCRepeatCalibrationWorkflow.java
   - src/main/java/qupath/ext/qpsc/controller/FocusApproachValidationWorkflow.java
   - src/main/java/qupath/ext/qpsc/controller/RegisterObjectiveWorkflow.java
   - src/main/java/qupath/ext/qpsc/modality/ppm/workflow/BirefringenceOptimizationWorkflow.java
@@ -1274,6 +1275,8 @@ key_invariants:
   - "The server's `assessment` of `unreliable` overrides the ratio band: the headline, the dialog's Apply confirmation and the log warning follow it, whatever the ratio. The client does not re-derive reliability; it reads `reliability_issues` from the server result."
   - "Modality NAME vs TYPE: dispatch keys off the NAME (`lcpolscope` / `lcps` prefixes in DS41); the YAML `type:` is `polarized`, deliberately shared with PPM so LC-PolScope inherits the right sample-physics defaults. Writing `type: lcpolscope` in a YAML yields a modality that resolves to nothing."
 ```
+
+Repeat LC Calibration (drift test), `LCRepeatCalibrationWorkflow.run()`, menu id `lcRepeatCalibration`: sends the same LCCALIB command on a fixed schedule from one field and appends one row per run to `repeat_calibration.csv` in the chosen folder (state palettes in waves, the extinction state's change since the first successful run in nm). It never calls Apply: it writes nothing to DS19 or the backgrounds. Two failed runs in a row stop it.
 
 ### W37: StitchingQueueWindow (UI singleton)
 

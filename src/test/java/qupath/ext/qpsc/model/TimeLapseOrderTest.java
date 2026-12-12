@@ -100,8 +100,11 @@ class TimeLapseOrderTest {
     void theTimepointIsCountedWithinItsSeries() {
         var perPlane = new TimeLapseEstimate.Series(6, 2);
         assertThat(TimeLapseEstimate.timepointOf(0, perPlane, 2)).isZero();
-        assertThat(TimeLapseEstimate.timepointOf(2, perPlane, 2)).isEqualTo(1);
-        assertThat(TimeLapseEstimate.timepointOf(4, perPlane, 2)).isZero();
+        // A file counts in the timepoint it belongs to: file 2 ends timepoint 0 of plane 1.
+        assertThat(TimeLapseEstimate.timepointOf(2, perPlane, 2)).isZero();
+        assertThat(TimeLapseEstimate.timepointOf(3, perPlane, 2)).isEqualTo(1);
+        assertThat(TimeLapseEstimate.timepointOf(4, perPlane, 2)).isEqualTo(1);
+        assertThat(TimeLapseEstimate.timepointOf(5, perPlane, 2)).isZero();
         assertThat(TimeLapseEstimate.timepointOf(24, perPlane, 2)).isEqualTo(1);
     }
 

@@ -76,6 +76,7 @@ The **QP Scope** entry in the menu bar shows a colored dot so it stands out when
 | **LC-PolScope Modality Submenu** (conditional -- only with LC-PolScope modality) | | |
 | LC-PolScope Setup | Get the LC-PolScope ready in order: camera settings, calibration, background, with a live status of what is still missing | Scope > LC-PolScope > LC-PolScope Setup... |
 | LC-PolScope Calibration | Calibrate the universal compensator: find the extinction point and swing states | Scope > LC-PolScope > Calibrate Liquid Crystals... |
+| Repeat LC Calibration | Calibrate again and again at one field and log each palette, to measure liquid-crystal drift; never applied | Scope > LC-PolScope > Repeat LC Calibration (drift test)... |
 | **PPM Analysis Extension** (separate extension) | | |
 | [PPM Hue Range Filter](https://github.com/uw-loci/qupath-extension-ppm/blob/master/documentation/ppm-hue-range-filter.md) | Interactive HSV filtering for PPM images | Extensions > PPM Analysis > PPM Hue Range Filter... |
 | [PPM Polarity Plot](https://github.com/uw-loci/qupath-extension-ppm/blob/master/documentation/ppm-polarity-plot.md) | Polar histogram visualization of fiber orientations | Extensions > PPM Analysis > PPM Polarity Plot... |
@@ -379,6 +380,40 @@ removes it), and the box asks for a new background after Calibrate + Apply. A ba
 across the field (the server's `swing_field_variation` above 0.25) still warns about specimen.
 
 **Access:** Extensions > QP Scope > [Modality Name] > Calibrate Liquid Crystals... (only visible when using an LC-PolScope microscope)
+
+### Repeat LC Calibration (drift test)
+
+Runs **Calibrate Liquid Crystals** again and again at the current stage position and logs each
+result, to measure how the two liquid crystals drift over hours (for example after the lamp is
+switched on). Nothing is applied: the active calibration, the microscope configuration and the
+backgrounds stay as they are.
+
+1. Move to a clear, specimen-free field and leave the stage, slide and lamp alone.
+2. Open **Repeat LC Calibration (drift test)...**. Set **Interval (min)** (from one run's start to
+   the next; default 20) and **Runs** (default 18, about 6 h). **Folder** defaults to
+   `calibrations/lcpolscope/repeat_<date>_<time>` in the open project. **Note** is saved with the
+   settings; use it for the lamp-on time and the room temperature, which the software cannot read.
+3. Press **Start**. The **LC Calibration Repeats** window shows when the next run starts and one
+   line per run: extinction ratio, the extinction state's LC-A and LC-B in waves, and their change
+   since the first run in nm. **Stop after this run** ends the series once the run in progress
+   finishes.
+
+Each run uses the exposure and black level from the microscope configuration, as Calibrate Liquid
+Crystals does, takes about 2.5 minutes, and pauses Live. Runs keep to the schedule: a run that
+starts late does not move the later ones. Two failed runs in a row stop the series. The Flash4 has
+failed just after 12:00 and 00:00, so a run across those times may fail.
+
+Files in the folder:
+- `lc_calibration_<time>.json`: each run's full result, as Calibrate Liquid Crystals writes it.
+- `repeat_calibration.csv`: one row per run, with the start time, minutes since the first run,
+  result, extinction ratio, wavelength, every state's LC-A and LC-B in waves,
+  `extinction_lc_a_change_nm` and `extinction_lc_b_change_nm` (State0 minus the first successful
+  run's, times the wavelength), black level used and measured, extinction and swing-contrast
+  counts, run time, the run's JSON file, and the error of a failed run.
+- `repeat_calibration_settings.txt`: interval, runs, exposure, black level, field fraction, the
+  configuration file and the note.
+
+**Access:** Extensions > QP Scope > [Modality Name] > Repeat LC Calibration (drift test)... (only visible when using an LC-PolScope microscope)
 
 ---
 

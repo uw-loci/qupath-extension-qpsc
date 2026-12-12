@@ -234,12 +234,9 @@ public final class WorkflowDialogs {
             AtomicLong startTime = new AtomicLong(0);
             AtomicLong lastProgressTime = new AtomicLong(System.currentTimeMillis());
             AtomicInteger lastSeenProgress = new AtomicInteger(0);
-            // Time-lapse: the timepoint in progress, when it was first seen, and the file count
-            // then, so the time per file is measured within a timepoint (never across a wait).
-            AtomicInteger timepointSeen = new AtomicInteger(-1);
-            AtomicLong timepointStart = new AtomicLong(0);
-            AtomicInteger timepointStartFiles = new AtomicInteger(0);
-            double[] msPerFile = {0.0};
+            // Time-lapse: time per file is measured within a timepoint, never across a wait.
+            final TimeLapseEstimate.Clock timeLapseClock =
+                    new TimeLapseEstimate.Clock(series, timepointsFinal, intervalSec);
 
             // Build the Timeline
             final Timeline timeline = new Timeline();
@@ -296,24 +293,7 @@ public final class WorkflowDialogs {
                     long elapsed = now - startTime.get();
                     long remMs = (long) ((elapsed / (double) current) * (totalFiles - current));
                     if (timepointsFinal > 1) {
-                        if (timepoint != timepointSeen.get()) {
-                            timepointSeen.set(timepoint);
-                            timepointStart.set(now);
-                            timepointStartFiles.set(current);
-                        }
-                        int filesInTimepoint = current - timepointStartFiles.get();
-                        if (filesInTimepoint > 0) {
-                            msPerFile[0] = (now - timepointStart.get()) / (double) filesInTimepoint;
-                        } else if (msPerFile[0] <= 0) {
-                            msPerFile[0] = elapsed / (double) current;
-                        }
-                        remMs = TimeLapseEstimate.remainingMs(
-                                series,
-                                timepointsFinal,
-                                intervalSec,
-                                current,
-                                msPerFile[0],
-                                now - timepointStart.get());
+                        remMs = timeLapseClock.remainingMs(now, startTime.get(), current);
                     }
 
                     // Format time more nicely

@@ -175,7 +175,9 @@ class LCPolScopeModalityHandlerTest {
         // whole submenu on a microscope whose config does not declare this modality, so no
         // gating logic is needed in the handler itself.
         var contributions = new qupath.ext.qpsc.modality.lcpolscope.ui.LCPolScopeModalityUi().getMenuContributions();
-        assertEquals(2, contributions.size());
+        assertEquals(3, contributions.size());
+        assertEquals("lcRepeatCalibration", contributions.get(2).id());
+        assertNotNull(contributions.get(2).action());
         // The guided setup comes first: camera, calibration, background, in that order.
         assertEquals("lcSetup", contributions.get(0).id());
         assertTrue(contributions.get(0).label().contains("Setup"));

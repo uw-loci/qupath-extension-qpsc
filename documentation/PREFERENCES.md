@@ -1381,7 +1381,7 @@ When enabled, the Java side emits `--af-disabled` on the ACQUIRE wire payload (i
 
 This is broader than [No Manual Autofocus](#no-manual-autofocus-danger): No-Manual still runs AF and only suppresses the user prompt on failure; Disable-All-Autofocus skips AF entirely.
 
-This preference does not cover Z-stacks alone: a Z-stack also runs without autofocus while **Autofocus off for Z-stacks** is checked under Z-STACK OPTIONS in the acquisition dialog (on by default). Clear that box to let a Z-stack autofocus as configured here.
+This preference does not cover Z-stacks alone: a Z-stack also runs without autofocus while **Autofocus off for Z-stacks** is checked under Z-STACK OPTIONS in the acquisition dialog (on by default). Clear that box to let a Z-stack autofocus as configured here. The same holds for a time-lapse with **Autofocus off for time-lapse** checked under TIME-LAPSE OPTIONS (on by default).
 
 **This preference is the single on/off switch.** The Acquisition Wizard shows a read-only `Autofocus: enabled / DISABLED` status that reflects this preference and links you back here -- there is no separate wizard toggle. (A former wizard "Disable Autofocus" checkbox wrote this very preference; it was removed because it made operators think there were two independent settings.)
 

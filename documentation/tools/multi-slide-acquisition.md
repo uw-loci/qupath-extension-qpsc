@@ -187,8 +187,9 @@ Setting a slide up again measures its focus afresh and replaces it.
 #### With autofocus off
 
 When **Disable All Autofocus (Danger)** is on in
-Preferences, or when the run is a Z-stack and **Autofocus off for Z-stacks** is
-checked under Z-STACK OPTIONS (on by default), every tile is taken at the focus
+Preferences, when the run is a Z-stack and **Autofocus off for Z-stacks** is
+checked under Z-STACK OPTIONS, or when it is a time-lapse and **Autofocus off for
+time-lapse** is checked under TIME-LAPSE OPTIONS (both on by default), every tile is taken at the focus
 found during set-up. Before the
 unattended pass starts, **Acquire All Set-Up** compares each set-up slide's
 focus points: how far apart they are in Z, highest minus lowest. If any

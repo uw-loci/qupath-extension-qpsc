@@ -252,7 +252,7 @@ public class LCCalibrationWorkflow {
      * The states all share one exposure by contract (see the YAML), so the first one stands for
      * all of them.
      */
-    private static Double acquisitionExposureMs() {
+    static Double acquisitionExposureMs() {
         MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstanceIfAvailable();
         if (mgr == null) {
             String path = QPPreferenceDialog.getMicroscopeConfigFileProperty();
@@ -276,7 +276,7 @@ public class LCCalibrationWorkflow {
 
     /** {@code reconstruction.black_level} from the microscope YAML, or null when unset or 0 (0 means
      *  "no clamp" to the reconstruction, not a measurement). */
-    private static Double configuredBlackLevel() {
+    static Double configuredBlackLevel() {
         MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstanceIfAvailable();
         if (mgr == null) {
             String path = QPPreferenceDialog.getMicroscopeConfigFileProperty();

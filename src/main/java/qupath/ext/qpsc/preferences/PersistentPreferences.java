@@ -1883,6 +1883,21 @@ public class PersistentPreferences {
         return timeLapseIntervalSecProperty.get();
     }
 
+    private static final BooleanProperty timeLapseAutofocusOffProperty =
+            PathPrefs.createPersistentPreference("qpscTimeLapseAutofocusOff", true);
+
+    /**
+     * Whether a time-lapse runs without autofocus ("Autofocus off for time-lapse" under
+     * TIME-LAPSE OPTIONS), whatever the autofocus settings say. On by default.
+     */
+    public static boolean isTimeLapseAutofocusOff() {
+        return timeLapseAutofocusOffProperty.get();
+    }
+
+    public static void setTimeLapseAutofocusOff(boolean off) {
+        timeLapseAutofocusOffProperty.set(off);
+    }
+
     public static void setTimeLapseIntervalSec(double v) {
         timeLapseIntervalSecProperty.set(v);
     }

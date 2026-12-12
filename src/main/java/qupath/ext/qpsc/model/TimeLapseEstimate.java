@@ -13,7 +13,8 @@ public final class TimeLapseEstimate {
     private TimeLapseEstimate() {}
 
     /**
-     * The timepoint (0-based) that {@code filesDone} of a region's files has reached.
+     * The timepoint (0-based) of the last file done: the last file of a timepoint still
+     * belongs to it, so the wait before the next one is counted as that wait, not as files.
      *
      * @param filesDone files of the region done so far
      * @param expectedFiles files of the region over all its timepoints
@@ -24,7 +25,7 @@ public final class TimeLapseEstimate {
             return 0;
         }
         int perTimepoint = Math.max(1, expectedFiles / timepoints);
-        return Math.min(timepoints - 1, Math.max(0, filesDone) / perTimepoint);
+        return Math.min(timepoints - 1, lastFileIndex(filesDone) / perTimepoint);
     }
 
     /**
@@ -50,7 +51,7 @@ public final class TimeLapseEstimate {
             double msPerFile,
             long msSinceTimepointStart) {
         int perTp = Math.max(1, filesPerTimepoint);
-        int tp = Math.min(Math.max(1, timepoints) - 1, Math.max(0, filesDone) / perTp);
+        int tp = Math.min(Math.max(1, timepoints) - 1, lastFileIndex(filesDone) / perTp);
         int leftInCurrent = Math.max(0, perTp * (tp + 1) - filesDone);
         double finishCurrent = leftInCurrent * msPerFile;
         int after = timepoints - tp - 1;
@@ -94,7 +95,7 @@ public final class TimeLapseEstimate {
         return new Series(1, perRegion);
     }
 
-    /** The timepoint (0-based) {@code filesDone} has reached within its series. */
+    /** The timepoint (0-based) of the last file done, within its series. */
     public static int timepointOf(int filesDone, Series series, int timepoints) {
         if (timepoints <= 1) {
             return 0;
@@ -105,7 +106,7 @@ public final class TimeLapseEstimate {
         if (done >= perSeries * series.count()) {
             return timepoints - 1;
         }
-        return (int) ((done % perSeries) / perTp);
+        return (int) ((lastFileIndex(filesDone) % perSeries) / perTp);
     }
 
     /**
@@ -123,10 +124,80 @@ public final class TimeLapseEstimate {
         int perTp = Math.max(1, series.filesPerTimepoint());
         int perSeries = perTp * Math.max(1, timepoints);
         int done = Math.max(0, filesDone);
-        int current = Math.min(series.count() - 1, done / perSeries);
+        int current = Math.min(series.count() - 1, lastFileIndex(done) / perSeries);
         int doneInSeries = done - current * perSeries;
         long rest = remainingMs(timepoints, intervalSec, perTp, doneInSeries, msPerFile, msSinceTimepointStart);
         int after = Math.max(0, series.count() - current - 1);
         return rest + after * remainingMs(timepoints, intervalSec, perTp, 0, msPerFile, 0);
+    }
+
+    /** 0-based index of the last file done; 0 before any. */
+    private static int lastFileIndex(int filesDone) {
+        return Math.max(0, filesDone - 1);
+    }
+
+    /**
+     * Time left as a progress window sees it: called on every refresh with the files done so
+     * far. The time per file is measured inside the current timepoint only, and only when a
+     * file arrives, so the wait between timepoints is never spread over the files.
+     */
+    public static final class Clock {
+        private final Series series;
+        private final int timepoints;
+        private final double intervalSec;
+        private int seen = -1;
+        private long tpStart;
+        private long baseTime;
+        private int baseFiles;
+        private int lastFiles;
+        private double msPerFile;
+
+        /**
+         * @param series the region's series ({@link #series})
+         * @param timepoints timepoints in the region
+         * @param intervalSec interval between timepoint starts, in seconds
+         */
+        public Clock(Series series, int timepoints, double intervalSec) {
+            this.series = series;
+            this.timepoints = timepoints;
+            this.intervalSec = intervalSec;
+        }
+
+        /**
+         * @param nowMs the time of this refresh
+         * @param runStartMs when the first file was seen
+         * @param filesDone files of the region done so far (at least 1)
+         * @return the time left, in ms
+         */
+        public long remainingMs(long nowMs, long runStartMs, int filesDone) {
+            int tp = timepointOf(filesDone, series, timepoints);
+            if (tp != seen) {
+                if (seen < 0) {
+                    // The first file seen: time per file is counted from it on.
+                    tpStart = runStartMs;
+                    baseTime = nowMs;
+                    baseFiles = filesDone;
+                } else {
+                    // A later timepoint started about one file time per file of it already done.
+                    int inTp = lastFileIndex(filesDone) % Math.max(1, series.filesPerTimepoint()) + 1;
+                    tpStart = nowMs - Math.round(inTp * msPerFile);
+                    baseTime = tpStart;
+                    baseFiles = filesDone - inTp;
+                }
+                seen = tp;
+            }
+            if (filesDone > lastFiles) {
+                int counted = filesDone - baseFiles;
+                if (counted > 0 && nowMs > baseTime) {
+                    msPerFile = (nowMs - baseTime) / (double) counted;
+                }
+                lastFiles = filesDone;
+            }
+            if (msPerFile <= 0) {
+                msPerFile = (nowMs - runStartMs) / (double) Math.max(1, filesDone);
+            }
+            return TimeLapseEstimate.remainingMs(
+                    series, timepoints, intervalSec, filesDone, msPerFile, nowMs - tpStart);
+        }
     }
 }

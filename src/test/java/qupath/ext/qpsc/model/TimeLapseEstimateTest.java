@@ -51,9 +51,51 @@ class TimeLapseEstimateTest {
     void timepointsAreCountedFromTheFilesDone() {
         assertThat(TimeLapseEstimate.timepointOf(0, 500, 5)).isZero();
         assertThat(TimeLapseEstimate.timepointOf(99, 500, 5)).isZero();
-        assertThat(TimeLapseEstimate.timepointOf(100, 500, 5)).isEqualTo(1);
+        assertThat(TimeLapseEstimate.timepointOf(100, 500, 5)).isZero();
+        assertThat(TimeLapseEstimate.timepointOf(101, 500, 5)).isEqualTo(1);
         assertThat(TimeLapseEstimate.timepointOf(500, 500, 5)).isEqualTo(4);
         assertThat(TimeLapseEstimate.timepointOf(40, 100, 1)).isZero();
+    }
+
+    /**
+     * The LC-PolScope run of 2026-12-11: 360 timepoints 60 s apart, 5 files of 1.5 s each.
+     * The window showed about 7.4 h left for a 6 h run, and up to 27 h on the first files of
+     * each timepoint, because the wait before a timepoint was counted as time per file.
+     */
+    @Test
+    void theWaitBetweenTimepointsIsNotCountedAsTimePerFile() {
+        int timepoints = 360;
+        int perTp = 5;
+        double interval = 60;
+        long fileMs = 1500;
+        TimeLapseEstimate.Series series = TimeLapseEstimate.series(TimeLapseOrder.REGION, perTp, perTp, 1);
+        TimeLapseEstimate.Clock clock = new TimeLapseEstimate.Clock(series, timepoints, interval);
+        long runStart = fileMs; // the window starts its clock at the first file
+        double worstError = 0;
+        for (long now = runStart; now < 10 * 60_000L; now += 500) {
+            int tp = (int) (now / 60_000L);
+            long inTp = now - tp * 60_000L;
+            int filesDone = tp * perTp + (int) Math.min(perTp, inTp / fileMs);
+            if (filesDone == 0) {
+                continue;
+            }
+            long trueLeft = (timepoints - 1) * 60_000L + perTp * fileMs - now;
+            long shown = clock.remainingMs(now, runStart, filesDone);
+            worstError = Math.max(worstError, Math.abs(shown - trueLeft) / (double) trueLeft);
+        }
+        assertThat(worstError).as("worst relative error of the time left").isLessThan(0.02);
+    }
+
+    @Test
+    void theLastFileOfATimepointStillBelongsToIt() {
+        assertThat(TimeLapseEstimate.timepointOf(5, TimeLapseEstimate.series(TimeLapseOrder.REGION, 5, 5, 1), 360))
+                .isZero();
+        assertThat(TimeLapseEstimate.timepointOf(6, TimeLapseEstimate.series(TimeLapseOrder.REGION, 5, 5, 1), 360))
+                .isEqualTo(1);
+        // All of timepoint 0 done, 52 s into it: what is left is the wait, then 359 more.
+        long ms = TimeLapseEstimate.remainingMs(
+                TimeLapseEstimate.series(TimeLapseOrder.REGION, 5, 5, 1), 360, 60, 5, 1500, 52_000);
+        assertThat(ms).isEqualTo(8_000 + 358 * 60_000L + 7_500);
     }
 
     @Test

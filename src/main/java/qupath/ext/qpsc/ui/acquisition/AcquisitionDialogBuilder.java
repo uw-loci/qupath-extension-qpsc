@@ -1146,6 +1146,19 @@ abstract class AcquisitionDialogBuilder<R> {
         });
         timeLapseEnableCheck.selectedProperty().addListener((obs, o, n) -> refreshTimeLapseOrderNote());
 
+        CheckBox timeLapseAfOffCheck = new CheckBox("Autofocus off for time-lapse");
+        timeLapseAfOffCheck.setSelected(PersistentPreferences.isTimeLapseAutofocusOff());
+        timeLapseAfOffCheck.setTooltip(new Tooltip("Run the time-lapse without autofocus, whatever the autofocus "
+                + "settings say, so every timepoint is taken at the same Z. "
+                + "Clear it to refocus during the time-lapse as the autofocus settings say."));
+        timeLapseAfOffCheck
+                .disableProperty()
+                .bind(timeLapseEnableCheck.selectedProperty().not());
+        timeLapseAfOffCheck.selectedProperty().addListener((obs, o, n) -> {
+            PersistentPreferences.setTimeLapseAutofocusOff(n);
+            updatePreviewPanel();
+        });
+
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(8);
@@ -1160,7 +1173,7 @@ abstract class AcquisitionDialogBuilder<R> {
         grid.add(timeLapseOrderCombo, 1, 3);
         refreshTimeLapseOrderNote();
 
-        VBox content = new VBox(8, timeLapseEnableCheck, grid, timeLapseOrderNote);
+        VBox content = new VBox(8, timeLapseEnableCheck, grid, timeLapseAfOffCheck, timeLapseOrderNote);
         content.setPadding(new Insets(5));
 
         TitledPane pane = new TitledPane("TIME-LAPSE OPTIONS", content);
