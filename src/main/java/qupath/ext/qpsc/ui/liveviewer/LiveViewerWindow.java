@@ -1347,7 +1347,8 @@ public class LiveViewerWindow {
         // headers stay fixed at the top; each tab's content scrolls inside its
         // own ScrollPane (see StageControlPanel.tabScroll). Wrapping the whole
         // panel in a ScrollPane used to scroll the tab headers off-screen.
-        stageControlPanel.setPrefWidth(280);
+        // 300 px: the Fluorescence channel grid (name + two spinners) needs it at 11 px.
+        stageControlPanel.setPrefWidth(300);
         stageControlPanel.setMinWidth(250);
 
         // Histogram + contrast controls (wrapped in collapsible TitledPane)

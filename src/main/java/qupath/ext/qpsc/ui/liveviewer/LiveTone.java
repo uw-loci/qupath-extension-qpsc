@@ -25,10 +25,14 @@ public enum LiveTone {
         if (label == null) {
             return;
         }
+        // Change nothing when the tone is already on: callers set it on every frame.
         for (LiveTone t : values()) {
-            if (t.styleClass != null) {
+            if (t != this && t.styleClass != null) {
                 label.getStyleClass().remove(t.styleClass);
             }
+        }
+        if (styleClass != null && label.getStyleClass().contains(styleClass)) {
+            return;
         }
         if (styleClass != null) {
             label.getStyleClass().add(styleClass);

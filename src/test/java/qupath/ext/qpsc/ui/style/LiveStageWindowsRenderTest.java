@@ -19,6 +19,7 @@ import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import qupath.ext.qpsc.ui.liveviewer.LiveTone;
 import qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow;
 import qupath.ext.qpsc.ui.stagemap.StageMapWindow;
 import qupath.ext.qpsc.ui.style.ModalityColors.Theme;
@@ -120,6 +121,22 @@ class LiveStageWindowsRenderTest {
         banner.setText("Server connected; Stage not responding since 14:02 (3 failures)");
         banner.setVisible(true);
         banner.setManaged(true);
+        // An RGB frame: the RGB Histogram box shows and the readout is at its longest.
+        Object hv = get(w, "histogramView");
+        Node rgb = (Node) get(hv, "rgbHistogram");
+        rgb.setVisible(true);
+        rgb.setManaged(true);
+        Label mean = (Label) get(hv, "meanLabel");
+        mean.setText("Mean: R=255.0  G=255.0  B=255.0  |  Sat: R=100.0%  G=100.0%  B=100.0%");
+        LiveTone.ERR.apply(mean);
+    }
+
+    /**
+     * The Camera tab's content for {@code modality}, built the way a modality switch builds it
+     * but without changing the selected modality (that is a persisted preference).
+     */
+    static Consumer<Object> cameraFor(String modality) {
+        return w -> call(get(w, "stageControlPanel"), "rebuildCameraModContent", modality);
     }
 
     static void dispose(java.util.List<Object> made) {
@@ -163,6 +180,12 @@ class LiveStageWindowsRenderTest {
                             "liveviewer_" + tabs[i] + " " + th,
                             QpscStyleRenderTest.render(
                                     "liveviewer_" + tabs[i], s -> liveViewer(tab, w -> {}, made), t, 900, 720));
+                }
+                for (String mod : new String[] {"Fluorescence", "lcpolscope", "ppm"}) {
+                    String name = "liveviewer_camera_" + mod.toLowerCase(java.util.Locale.ROOT);
+                    results.put(
+                            name + " " + th,
+                            QpscStyleRenderTest.render(name, s -> liveViewer(2, cameraFor(mod), made), t, 900, 720));
                 }
                 results.put(
                         "liveviewer_states " + th,

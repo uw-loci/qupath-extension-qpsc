@@ -1205,6 +1205,8 @@ public class StageControlPanel extends VBox {
         HBox modRow = new HBox(4, new Label("Modality:"), modalityCombo);
         modRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         ((Label) modRow.getChildren().get(0)).getStyleClass().add("q-ls-head");
+        ((Label) modRow.getChildren().get(0)).setMinWidth(Region.USE_PREF_SIZE);
+        modalityCombo.setMinWidth(0);
         HBox.setHgrow(modalityCombo, javafx.scene.layout.Priority.ALWAYS);
 
         // Modality-specific content area (rebuilt on modality change)
@@ -1730,7 +1732,8 @@ public class StageControlPanel extends VBox {
                 applyChannelInBackground(resolvedProfile, "");
             });
             grid.add(noneRadio, 0, 1);
-            grid.add(noneLabel, 1, 1);
+            // The none row has no spinners: let its words use their columns too.
+            grid.add(noneLabel, 1, 1, 3, 1);
 
             int row = 2;
             for (qupath.ext.qpsc.model.Channel ch : channels) {
@@ -1745,6 +1748,8 @@ public class StageControlPanel extends VBox {
                 // not a dye name that may not apply to their sample. The dye id
                 // follows in parens since it is still the filename key.
                 Label channelLabel = new Label(formatChannelLabel(ch));
+                // The channel name keeps its width; the spinners give way (down to 60 px).
+                channelLabel.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
                 if (ch.displayName() != null && !ch.displayName().equals(ch.id())) {
                     channelLabel.setTooltip(new Tooltip(ch.displayName()));
                 }
@@ -1759,10 +1764,12 @@ public class StageControlPanel extends VBox {
                 double initialExp = resolveChannelExposureMs(modality, ch);
                 Spinner<Double> expSpinner = new Spinner<>(0.1, 10000.0, initialExp, 1.0);
                 expSpinner.setPrefWidth(95);
+                expSpinner.setMinWidth(60);
                 expSpinner.setEditable(true);
 
                 Spinner<Double> intSpinner = new Spinner<>(0.0, 100000.0, resolveChannelIntensity(ch), 1.0);
                 intSpinner.setPrefWidth(95);
+                intSpinner.setMinWidth(60);
                 intSpinner.setEditable(true);
                 // Disable intensity spinner if the channel has no intensityProperty.
                 // There's nothing for the spinner to write to in that case.

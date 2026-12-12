@@ -83,6 +83,9 @@ public class HistogramView extends VBox {
         meanLabel = new Label("Mean: --");
         meanLabel.getStyleClass().add("q-ls-mono");
         meanLabel.setPadding(new Insets(2, 0, 2, 0));
+        // The saturation readout is long for RGB frames: wrap it rather than cut it.
+        meanLabel.setWrapText(true);
+        meanLabel.setMinHeight(Region.USE_PREF_SIZE);
 
         minLabel = new Label("Min: 0");
         minLabel.setMinWidth(LABEL_WIDTH);
@@ -171,6 +174,10 @@ public class HistogramView extends VBox {
             if (!syncingSliders && alwaysAutoScale.isSelected()) alwaysAutoScale.setSelected(false);
         });
 
+        for (javafx.scene.control.Control c :
+                new javafx.scene.control.Control[] {fullRangeBtn, autoScaleBtn, alwaysAutoScale, rgbHistogram}) {
+            c.setMinWidth(Region.USE_PREF_SIZE);
+        }
         applyLayout();
     }
 
@@ -249,9 +256,13 @@ public class HistogramView extends VBox {
             HBox maxRow = new HBox(4, maxLabel, maxSlider);
             maxRow.setAlignment(Pos.CENTER_LEFT);
 
-            HBox buttonRow = new HBox(8, fullRangeBtn, autoScaleBtn, alwaysAutoScale, rgbHistogram);
+            // Wraps onto a second row in a narrow window instead of cutting the labels.
+            javafx.scene.layout.FlowPane buttonRow =
+                    new javafx.scene.layout.FlowPane(8, 4, fullRangeBtn, autoScaleBtn, alwaysAutoScale, rgbHistogram);
             buttonRow.setAlignment(Pos.CENTER);
             buttonRow.setPadding(new Insets(2, 0, 0, 0));
+            buttonRow.setPrefWrapLength(100);
+            buttonRow.setMinWidth(0);
 
             getChildren().addAll(histRow, meanLabel, minRow, maxRow, buttonRow);
         }
@@ -350,7 +361,7 @@ public class HistogramView extends VBox {
             if (channels == 1) {
                 double satPct = 100.0 * satR / pixelCount;
                 meanLabel.setText(String.format("Mean: %.1f  |  Sat: %.1f%%", (double) sumR / pixelCount, satPct));
-                meanLabel.setTextFill(satPct > 1.0 ? Color.RED : Color.GRAY);
+                (satPct > 1.0 ? LiveTone.ERR : LiveTone.MUTED).apply(meanLabel);
             } else {
                 double satPctR = 100.0 * satR / pixelCount;
                 double satPctG = 100.0 * satG / pixelCount;
@@ -364,7 +375,7 @@ public class HistogramView extends VBox {
                         satPctR,
                         satPctG,
                         satPctB));
-                meanLabel.setTextFill(anySaturated ? Color.RED : Color.GRAY);
+                (anySaturated ? LiveTone.ERR : LiveTone.MUTED).apply(meanLabel);
             }
         }
 
