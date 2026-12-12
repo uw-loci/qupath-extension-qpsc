@@ -14,6 +14,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,13 +28,13 @@ import qupath.ext.qpsc.ui.calibration.CalibrationChecker;
 /**
  * The "Background profile:" row every acquisition dialog and Background Collection share: a
  * combo of the profiles under the background base folder, a Manage... button that opens
- * {@link BackgroundProfilesDialog}, and a status label for the current hardware.
+ * {@link BackgroundProfilesDialog}, and under them a status line for the current hardware.
  *
  * <p>The combo is bound to the QuPath-wide active profile ({@code activeBackgroundProfile}):
  * choosing here changes it for every dialog, and a change made elsewhere shows up here. The
  * first item, "(none)", clears it; with none active no background is collected or applied.
  */
-public class BackgroundProfileSelector extends HBox {
+public class BackgroundProfileSelector extends VBox {
 
     private static final Logger logger = LoggerFactory.getLogger(BackgroundProfileSelector.class);
 
@@ -42,6 +45,10 @@ public class BackgroundProfileSelector extends HBox {
     private final ComboBox<BackgroundProfile> combo = new ComboBox<>();
     private final Button manageButton = new Button("Manage...");
     private final Label statusLabel = new Label();
+    private final Label label = new Label("Background profile:");
+    private final HBox row = new HBox(8);
+    private final javafx.beans.property.BooleanProperty statusWanted =
+            new javafx.beans.property.SimpleBooleanProperty(true);
     private final Supplier<String> baseFolder;
     private final Runnable onChanged;
     private boolean updating;
@@ -54,17 +61,20 @@ public class BackgroundProfileSelector extends HBox {
      * @param onChanged called after the active profile changed through this combo; may be null
      */
     public BackgroundProfileSelector(Supplier<String> baseFolder, Runnable onChanged) {
-        super(8);
+        super(4);
         this.baseFolder = baseFolder;
         this.onChanged = onChanged;
-        setAlignment(Pos.CENTER_LEFT);
+        row.setAlignment(Pos.CENTER_LEFT);
 
-        Label label = new Label("Background profile:");
+        label.setMinWidth(Region.USE_PREF_SIZE);
+        label.setLabelFor(combo);
         label.setTooltip(new Tooltip("The set of flat-field backgrounds for the sample setup on the stage now:"
                 + " the slide carrier, the slide source, the slide's orientation and the mounting medium."
                 + "\nEvery acquisition records which profile it used. Choosing one here changes it everywhere."));
 
         combo.setPrefWidth(240);
+        // A long profile name shortens with an ellipsis instead of cutting the label or the button.
+        combo.setMinWidth(0);
         combo.setConverter(new StringConverter<>() {
             @Override
             public String toString(BackgroundProfile p) {
@@ -106,10 +116,20 @@ public class BackgroundProfileSelector extends HBox {
         manageButton.setOnAction(e -> BackgroundProfilesDialog.show(
                 getScene() == null ? null : getScene().getWindow(), baseFolder.get(), this::refreshProfiles));
 
+        manageButton.setMinWidth(Region.USE_PREF_SIZE);
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-font-size: 11px;");
+        statusLabel.getStyleClass().add("q-wbg-status");
 
-        getChildren().addAll(label, combo, manageButton, statusLabel);
+        statusLabel.setMinHeight(Region.USE_PREF_SIZE);
+        // Shown when wanted and when there is something to say; no blank line otherwise.
+        statusLabel
+                .visibleProperty()
+                .bind(statusWanted.and(statusLabel.textProperty().isNotEmpty()));
+        statusLabel.managedProperty().bind(statusLabel.visibleProperty());
+        // The status goes under the row: beside it, a long status took the list's room and cut
+        // the profile name.
+        row.getChildren().addAll(label, combo, manageButton);
+        getChildren().addAll(row, statusLabel);
         PersistentPreferences.activeBackgroundProfileProperty().addListener(new WeakChangeListener<>(activeListener));
         refreshProfiles();
     }
@@ -175,24 +195,47 @@ public class BackgroundProfileSelector extends HBox {
         }
         if (selectedProfile() == null) {
             statusLabel.setText("No background profile: acquisitions run without background correction.");
-            statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #E65100;");
+            showStatusClass("q-wbg-warn-text");
             return;
         }
         CalibrationChecker.StepStatus status =
                 CalibrationChecker.checkBackgroundCorrection(modality, objective, detector);
         statusLabel.setText(status.message());
-        String color =
+        showStatusClass(
                 switch (status.status()) {
-                    case READY -> "#2E7D32";
-                    case WARNING -> "#E65100";
-                    default -> "#C62828";
-                };
-        statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + color + ";");
+                    case READY -> "q-wbg-ok-text";
+                    case WARNING -> "q-wbg-warn-text";
+                    default -> "q-wbg-err-text";
+                });
+    }
+
+    /** Colors the status line through a qpsc.css class (follows the theme). */
+    private void showStatusClass(String styleClass) {
+        statusLabel.getStyleClass().removeAll("q-wbg-ok-text", "q-wbg-warn-text", "q-wbg-err-text");
+        statusLabel.getStyleClass().add(styleClass);
+    }
+
+    /**
+     * Puts the "Background profile:" label on its own line above the list and Manage..., and
+     * lets the list take the rest of the width. For narrow windows (the Acquisition Wizard),
+     * where one line left the profile name too little room.
+     */
+    public void setLabelAbove(boolean above) {
+        getChildren().remove(label);
+        row.getChildren().remove(label);
+        if (above) {
+            getChildren().add(0, label);
+            HBox.setHgrow(combo, Priority.ALWAYS);
+            combo.setMaxWidth(Double.MAX_VALUE);
+        } else {
+            row.getChildren().add(0, label);
+            HBox.setHgrow(combo, null);
+            combo.setMaxWidth(Region.USE_PREF_SIZE);
+        }
     }
 
     /** Hides or shows the status label (Background Collection has its own status panel). */
     public void setStatusVisible(boolean visible) {
-        statusLabel.setVisible(visible);
-        statusLabel.setManaged(visible);
+        statusWanted.set(visible);
     }
 }

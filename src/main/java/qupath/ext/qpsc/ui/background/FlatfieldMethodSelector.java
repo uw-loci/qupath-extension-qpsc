@@ -45,6 +45,9 @@ public class FlatfieldMethodSelector extends VBox {
                 + "A BaSiC profile is fitted from tiles, for detectors with no background image,\n"
                 + "such as a PMT. Use one or the other, not both."));
         combo.setPrefWidth(200);
+        combo.setMinWidth(0);
+        label.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        label.setLabelFor(combo);
         combo.getSelectionModel().selectedItemProperty().addListener((obs, was, now) -> {
             if (!updating && now != null) {
                 PersistentPreferences.setFlatfieldMethod(now);
@@ -82,8 +85,13 @@ public class FlatfieldMethodSelector extends VBox {
             }
         });
         folderRow.setAlignment(Pos.CENTER_LEFT);
-        folderRow.getChildren().addAll(new Label("Profile folder:"), folderField, browseButton);
+        Label folderLabel = new Label("Profile folder:");
+        folderLabel.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        folderLabel.setLabelFor(folderField);
+        folderRow.getChildren().addAll(folderLabel, folderField, browseButton);
         statusLabel.setWrapText(true);
+        statusLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        browseButton.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
 
         getChildren().addAll(methodRow, folderRow, statusLabel);
         setVisible(false);

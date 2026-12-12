@@ -462,3 +462,88 @@
 .qpsc-root .q-body .table-view .column-header, .qpsc-root .q-body .table-view .filler { -fx-size: 28; }
 .qpsc-root .q-body .table-view .column-header .label { -fx-font-size: 11px; -fx-alignment: center-left; -fx-padding: 0 6 0 6; }
 .qpsc-root .q-body .titled-pane > .title { -fx-padding: 7 10 7 10; }
+
+/* === phase2:wizard-bg begin === */
+/* Acquisition Wizard (frameless, always on top) and Background Collection. Every class below
+   starts with q-wbg-; nothing outside these two windows and their background-profile and
+   flat-field rows uses them. */
+
+/* Status words: the color says how it stands, the icon beside them says it again by shape. */
+.qpsc-root .q-wbg-ok-text { -fx-text-fill: -q-ok; }
+.qpsc-root .q-wbg-warn-text { -fx-text-fill: -q-warn; }
+.qpsc-root .q-wbg-err-text { -fx-text-fill: -q-err; }
+.qpsc-root .q-wbg-na-text { -fx-text-fill: -q-text-2; }
+.qpsc-root .q-wbg-info-text { -fx-text-fill: -q-accent; }
+.qpsc-root .q-wbg-status { -fx-font-size: 11px; }
+.qpsc-root .q-wbg-strong { -fx-font-weight: bold; }
+.qpsc-root .q-wbg-mono { -fx-font-family: monospace; -fx-font-size: 11px; -fx-text-fill: -q-text; }
+
+/* The wizard's scene root stays see-through around its rounded frame and its pill (Modena's
+   .root rule would paint it). */
+.qpsc-root.q-wbg-transparent-root { -fx-background-color: transparent; }
+
+/* The wizard's frame: rounded window surface, edge and shadow; band and action bar follow its
+   corners (1 px inside the edge). */
+.qpsc-root .q-wbg-wizard {
+    -fx-background-color: -q-window; -fx-background-radius: 8; -fx-border-color: -q-line;
+    -fx-border-radius: 8; -fx-border-width: 1;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.30), 8, 0, 0, 2); }
+.qpsc-root .q-wbg-wizard > .q-band { -fx-background-radius: 7 7 0 0; -fx-cursor: move; }
+.qpsc-root .q-wbg-wizard > .q-actions { -fx-background-radius: 0 0 7 7; -fx-padding: 8 14 8 14; }
+/* Tighter than the kit's defaults: the wizard is a tall, fixed-width window that floats over
+   QuPath, and on a 1080-line screen every row counts. */
+.qpsc-root .q-wbg-wizard > .q-body { -fx-padding: 12 14 12 14; -fx-spacing: 10; }
+.qpsc-root .q-wbg-wizard .q-card { -fx-padding: 10 14 12 14; -fx-spacing: 8; }
+.qpsc-root .q-wbg-wizard > .q-band .button .ikonli-font-icon { -fx-icon-color: -q-mod-band; -fx-icon-size: 13px; }
+.qpsc-root .q-wbg-wizard > .q-band .button.q-wbg-winbtn { -fx-padding: 4 5 4 5; }
+
+/* One checklist step: its own quiet surface inside the Checklist card. */
+.qpsc-root .q-wbg-step {
+    -fx-background-color: -q-window; -fx-background-radius: 6; -fx-padding: 6 10 6 10;
+    -fx-spacing: 10; -fx-alignment: center-left; }
+.qpsc-root .q-wbg-step-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -q-text; }
+.qpsc-root .q-wbg-step-desc { -fx-font-size: 11px; -fx-text-fill: -q-text-2; }
+
+/* Acquire tiles: the accent, on its tint; icon lines in the accent. */
+.qpsc-root .button.q-wbg-acquire {
+    -fx-background-color: -q-accent, -q-accent-tint; -fx-background-insets: 0, 2;
+    -fx-background-radius: 8, 6; -fx-padding: 8; -fx-cursor: hand; }
+.qpsc-root .button.q-wbg-acquire:hover { -fx-background-color: -q-accent, -q-card; }
+.qpsc-root .button.q-wbg-acquire:focused {
+    -fx-background-color: -q-accent, -q-card, -q-accent-tint; -fx-background-insets: 0, 2, 4;
+    -fx-background-radius: 8, 6, 5; }
+.qpsc-root .button.q-wbg-acquire:disabled {
+    -fx-background-color: -q-card; -fx-background-insets: 0; -fx-border-color: -q-disabled;
+    -fx-border-style: segments(4, 3); -fx-border-radius: 8; -fx-background-radius: 8; -fx-cursor: default; }
+.qpsc-root .q-wbg-acquire .q-wbg-acquire-title {
+    -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -q-text; -fx-text-alignment: center; }
+.qpsc-root .q-wbg-acquire:disabled .q-wbg-acquire-title { -fx-text-fill: -q-disabled; }
+.qpsc-root .q-wbg-icon-line { -fx-stroke: -q-accent; }
+.qpsc-root .q-wbg-icon-faint { -fx-stroke: -q-accent; -fx-opacity: 0.45; }
+.qpsc-root .q-wbg-icon-fill { -fx-fill: -q-accent; }
+.qpsc-root .q-wbg-icon-halo { -fx-stroke: -q-accent-tint; }
+.qpsc-root .q-wbg-acquire:hover .q-wbg-icon-halo { -fx-stroke: -q-card; }
+.qpsc-root .q-wbg-acquire:disabled .q-wbg-icon-line,
+.qpsc-root .q-wbg-acquire:disabled .q-wbg-icon-faint { -fx-stroke: -q-disabled; }
+.qpsc-root .q-wbg-acquire:disabled .q-wbg-icon-fill { -fx-fill: -q-disabled; }
+.qpsc-root .q-wbg-acquire:disabled .q-wbg-icon-halo { -fx-stroke: -q-card; }
+.qpsc-root .q-wbg-acquire:disabled .q-wbg-icon-art { -fx-opacity: 0.55; }
+
+/* The collapsed wizard: a pill in the modality's band color, the modality named in an inverted
+   chip, and the four step states as icons on a card-colored track (status colors need it). */
+.qpsc-root .q-wbg-pill {
+    -fx-background-color: -q-mod-band; -fx-background-radius: 18; -fx-padding: 6 10 6 12;
+    -fx-spacing: 8; -fx-alignment: center; -fx-cursor: hand;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.30), 6, 0, 0, 2); }
+.qpsc-root .q-wbg-pill:hover {
+    -fx-background-color: -q-on-mod, -q-mod-band; -fx-background-insets: 0, 2; -fx-background-radius: 18, 16; }
+.qpsc-root .q-wbg-pill .q-wbg-pill-title { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -q-on-mod; }
+.qpsc-root .q-wbg-pill > .ikonli-font-icon { -fx-icon-color: -q-on-mod; -fx-icon-size: 16px; }
+.qpsc-root .q-wbg-pill .q-chip { -fx-background-color: -q-on-mod; }
+.qpsc-root .q-wbg-pill .q-chip .label { -fx-text-fill: -q-mod-band; }
+.qpsc-root .q-wbg-pill .q-chip .ikonli-font-icon { -fx-icon-color: -q-mod-band; }
+.qpsc-root .q-wbg-pill-status {
+    -fx-background-color: -q-card; -fx-background-radius: 11; -fx-padding: 4 7 4 7; -fx-spacing: 4;
+    -fx-alignment: center; }
+.qpsc-root .q-wbg-pill-status .ikonli-font-icon { -fx-icon-size: 13px; }
+/* === phase2:wizard-bg end === */
