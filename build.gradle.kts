@@ -174,6 +174,9 @@ tasks.test {
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
+    // Tests read and write QuPath preferences (the acquisition dialog render test sets the
+    // microscope config); keep them out of the preferences of the QuPath used by hand.
+    systemProperty("java.util.prefs.userRoot", layout.buildDirectory.dir("test-prefs").get().asFile.absolutePath)
     // Move JavaFX JARs from classpath to module path so --add-modules can find them.
     // Temurin JDK (used in CI) does not bundle JavaFX, so the modules are only available
     // as dependency JARs which Gradle places on the classpath by default.
