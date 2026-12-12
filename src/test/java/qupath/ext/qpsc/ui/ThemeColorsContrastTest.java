@@ -188,12 +188,11 @@ class ThemeColorsContrastTest {
 
     @Test
     void aSubtreeCanDeclareItsOwnGroundAndTheLaddersFollow() throws Exception {
-        // The Stage Map is a viewer: its canvas stays dark in BOTH themes so it reads like an
-        // image rather than a form. That makes it the one place where keying off the
-        // application background is wrong -- on the light theme the ladders would put dark gray
-        // text on a near-black panel. Redefining -fx-background for that subtree tells the
-        // ladders what ground they are actually on. This test exists because that is a
-        // load-bearing one-liner in StageMapWindow whose effect is invisible from its source.
+        // A subtree that draws on a fixed dark ground in BOTH themes (a viewer, as the Stage Map
+        // window once was) is the one place where keying off the application background is
+        // wrong -- on the light theme the ladders would put dark gray text on a near-black panel.
+        // Redefining -fx-background for that subtree tells the ladders what ground they are
+        // actually on.
         AtomicReference<Color> onDarkSurface = new AtomicReference<>();
         AtomicReference<Color> onNormalSurface = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(1);

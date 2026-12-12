@@ -16,7 +16,6 @@ import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.MouseButton;
@@ -37,9 +36,9 @@ import qupath.ext.qpsc.preferences.PersistentPreferences;
 import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.project.QPProjectFunctions;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.UserErrors;
+import qupath.ext.qpsc.ui.liveviewer.LiveTone;
 import qupath.ext.qpsc.utilities.AffineTransformManager;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.ext.qpsc.utilities.ImageMetadataManager;
@@ -588,13 +587,10 @@ public class StageMapWindow {
         // Main layout
         VBox root = new VBox(8);
         root.setPadding(new Insets(10));
-        // This window is a viewer: its canvas is deliberately dark in BOTH themes so the stage
-        // map reads like an image rather than a form. Redefining -fx-background (the looked-up
-        // color, not the paint) for this subtree tells every ThemeColors ladder underneath it
-        // that the ground here is dark, so the labels pick their light-on-dark variants even
-        // while the rest of QuPath is in the light theme. Without it the ladders would key off
-        // the application background and render dark gray text on this dark panel.
-        root.setStyle("-fx-background-color: #2b2b2b; -fx-background: #2b2b2b;");
+        // The window's chrome follows the QuPath theme (qpsc.css tokens); only the map well
+        // around the canvas stays dark, because the canvas paints its own dark ground and its
+        // crosshair, field-of-view and target colors are chosen for it.
+        root.getStyleClass().add("q-ls-map-root");
 
         // Top controls: Insert selector
         FlowPane topBar = buildTopBar();
@@ -610,7 +606,7 @@ public class StageMapWindow {
         // The canvas is now a StackPane that resizes with its container
         // Just place it in a container that grows with the window
         StackPane canvasContainer = new StackPane(canvas);
-        canvasContainer.setStyle("-fx-background-color: #1a1a1a; -fx-border-color: #555; -fx-border-width: 1;");
+        canvasContainer.getStyleClass().add("q-ls-map-well");
 
         // Wrap in ScrollPane so users can scroll when the window is too small
         ScrollPane scrollPane = new ScrollPane(canvasContainer);
@@ -618,7 +614,7 @@ public class StageMapWindow {
         scrollPane.setFitToHeight(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scrollPane.setStyle("-fx-background: #1a1a1a; -fx-background-color: #1a1a1a;");
+        scrollPane.getStyleClass().add("q-ls-map-scroll");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         // Notify canvas when container size changes
@@ -638,7 +634,7 @@ public class StageMapWindow {
 
         slideFrameWarningLabel = new Label();
         slideFrameWarningLabel.setWrapText(true);
-        slideFrameWarningLabel.setStyle("-fx-text-fill: " + ThemeColors.WARNING + "; -fx-font-weight: bold;");
+        slideFrameWarningLabel.getStyleClass().addAll("q-ls-warn", "q-ls-bold");
         slideFrameWarningLabel.setVisible(false);
         slideFrameWarningLabel.setManaged(false);
         canvas.setMacroCoverageListener(gap -> Platform.runLater(() -> updateSlideFrameWarning(gap)));
@@ -646,13 +642,6 @@ public class StageMapWindow {
         root.getChildren().addAll(topBar, scrollPane, slideFrameWarningLabel, bottomBar);
 
         Scene scene = new Scene(root, WINDOW_WIDTH, WINDOW_HEIGHT);
-        scene.getStylesheets()
-                .add(
-                        getClass().getResource("/qupath/ext/qpsc/ui/stagemap/stagemap.css") != null
-                                ? getClass()
-                                        .getResource("/qupath/ext/qpsc/ui/stagemap/stagemap.css")
-                                        .toExternalForm()
-                                : "");
 
         stage.setScene(scene);
 
@@ -667,19 +656,16 @@ public class StageMapWindow {
         // FlowPane (not HBox) so a toolbar wider than the window wraps to a second row instead of
         // squeezing every control until its label clips to "...".
         FlowPane topBar = new FlowPane();
-        topBar.setHgap(8);
-        topBar.setVgap(6);
-        topBar.setPadding(new Insets(4, 6, 4, 6));
-        topBar.setAlignment(Pos.CENTER_LEFT);
+        topBar.getStyleClass().add("q-ls-map-bar");
 
         Label insertLabel = new Label("Insert:");
-        insertLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
         insertLabel.setTooltip(new Tooltip("Stage insert / slide holder type.\n"
                 + "Defines the aperture dimensions and slide positions.\n"
                 + "Configured in the YAML config file."));
 
         insertComboBox = new ComboBox<>();
-        insertComboBox.setPrefWidth(200);
+        // Sized to its longest insert name (the bar wraps instead of cutting it).
+        insertComboBox.setMinWidth(Region.USE_PREF_SIZE);
         insertComboBox.setOnAction(e -> {
             StageInsert selected = insertComboBox.getValue();
             if (selected != null) {
@@ -732,7 +718,6 @@ public class StageMapWindow {
         // alignment preset for the current target microscope. The dropdown drives macro overlay
         // orientation and the Apply-Flips toggle; the matching preset is resolved internally.
         Label presetLabel = new Label("Source:");
-        presetLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
         presetLabel.setTooltip(new Tooltip("Source scanner that produced the macro image.\n"
                 + "Used to look up the matching alignment preset for\n"
                 + "this microscope, and to stamp source_microscope\n"
@@ -762,8 +747,7 @@ public class StageMapWindow {
 
         // Movement direction warning label - shows when Live View controls move opposite to expected
         movementWarningLabel = new Label();
-        movementWarningLabel.setStyle(
-                "-fx-text-fill: " + ThemeColors.WARNING + "; -fx-font-size: 10px; -fx-font-weight: bold;");
+        movementWarningLabel.getStyleClass().addAll("q-ls-warn", "q-ls-bold");
         movementWarningLabel.setVisible(false);
         movementWarningLabel.setManaged(false);
 
@@ -773,7 +757,6 @@ public class StageMapWindow {
 
         // Button to open config folder for calibration
         Button configButton = new Button("Config");
-        configButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
         configButton.setTooltip(new Tooltip("Open the configuration folder to edit calibration values.\n"
                 + "Edit the YAML file to set aperture and slide reference points."));
         configButton.setOnAction(e -> openConfigFolder());
@@ -781,7 +764,6 @@ public class StageMapWindow {
         // Calibrate button - drive-to-point capture of the selected insert's
         // reference points, written straight back to the YAML.
         Button calibrateButton = new Button("Calibrate...");
-        calibrateButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
         calibrateButton.setTooltip(
                 new Tooltip("Calibrate the selected insert's reference points; for the single slide\n"
                         + "drawn from the stage limits, set those limits from stage positions.\n"
@@ -792,7 +774,6 @@ public class StageMapWindow {
 
         // Reload button - re-reads YAML config and updates display
         Button reloadButton = new Button("Reload");
-        reloadButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
         reloadButton.setTooltip(new Tooltip("Reload the YAML configuration from disk.\n"
                 + "Updates insert positions, slide dimensions,\n"
                 + "and stage limits without restarting.\n\n"
@@ -800,14 +781,12 @@ public class StageMapWindow {
         reloadButton.setOnAction(e -> reloadConfiguration());
 
         Button stageLimitsButton = new Button("Stage Limits...");
-        stageLimitsButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
         stageLimitsButton.setTooltip(new Tooltip("Set the stage's XY travel limits from stage positions.\n"
                 + "They apply to every insert, and the microscope server refuses moves outside them.\n"
                 + "Update them after the stage controller re-zeros (power cycle, re-home)."));
         stageLimitsButton.setOnAction(e -> openStageLimits());
 
         Button correctAlignmentButton = new Button("Correct Alignment...");
-        correctAlignmentButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
         correctAlignmentButton.setTooltip(new Tooltip("Correct the scanner alignment for the selected Source from one"
                 + " click:\ncenter the stage on a spot you can find on the slide overview, then\nShift+click it"
                 + " there. Fixes every slide from that scanner after the\nstage's zero moved (power cycle,"
@@ -817,7 +796,6 @@ public class StageMapWindow {
         // Reset View button - undo zoom/pan back to the fit-to-insert view.
         // Same action as right-click on the canvas, surfaced as a button for discoverability.
         Button resetViewButton = new Button("Reset View");
-        resetViewButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
         resetViewButton.setTooltip(new Tooltip(
                 "Reset zoom and pan back to the fit-to-insert view.\n" + "(Same as right-clicking the map.)"));
         resetViewButton.setOnAction(e -> {
@@ -829,7 +807,6 @@ public class StageMapWindow {
         // Help button - opens online documentation
         Button helpButton = DocumentationHelper.createHelpButton("stageMap");
         if (helpButton != null) {
-            helpButton.setStyle("-fx-font-size: 10; -fx-padding: 2 6;");
             helpButton.setTooltip(new Tooltip("Open online documentation for the Stage Map.\n\n"
                     + "Quick reference:\n"
                     + "- Green crosshair: Current objective position\n"
@@ -842,7 +819,6 @@ public class StageMapWindow {
 
         // Macro overlay checkbox
         macroOverlayCheckbox = new CheckBox("Overlay Macro");
-        macroOverlayCheckbox.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
         macroOverlayCheckbox.setTooltip(new Tooltip("Display the cropped macro image from alignment\n"
                 + "over the stage map at its calibrated position.\n\n"
                 + "This shows the slide-only portion of the macro\n"
@@ -883,9 +859,7 @@ public class StageMapWindow {
                 .bind(javafx.beans.binding.Bindings.when(applyFlipsCheckbox.selectedProperty())
                         .then("Camera View")
                         .otherwise("Stage View"));
-        applyFlipsCheckbox.setStyle("-fx-text-fill: " + ThemeColors.ERROR + "; -fx-font-weight: bold; "
-                + "-fx-border-color: #C62828; -fx-border-width: 1; -fx-border-radius: 2; "
-                + "-fx-padding: 2 4;");
+        applyFlipsCheckbox.getStyleClass().add("q-ls-view-toggle");
         applyFlipsCheckbox.setTooltip(new Tooltip("How the Stage Map is oriented:\n\n"
                 + "  Camera View (checked) -- oriented like the Live Viewer\n"
                 + "    and the acquisition image (what the camera sees).\n"
@@ -1045,7 +1019,7 @@ public class StageMapWindow {
                         () -> {
                             reloadConfiguration();
                             statusLabel.setText("Stage limits saved");
-                            statusLabel.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                            LiveTone.OK.apply(statusLabel);
                         }));
     }
 
@@ -1310,7 +1284,7 @@ public class StageMapWindow {
             InsertCalibrationDialog.show(stage, configPath, selected.getId(), selected.getName(), insertConfig, () -> {
                 reloadConfiguration();
                 statusLabel.setText("Insert calibration saved");
-                statusLabel.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                LiveTone.OK.apply(statusLabel);
             });
         } catch (Exception e) {
             logger.error("Insert calibration failed: {}", e.getMessage(), e);
@@ -1327,7 +1301,7 @@ public class StageMapWindow {
             String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
             if (configPath == null || configPath.isEmpty()) {
                 statusLabel.setText("No config file set");
-                statusLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                LiveTone.ERR.apply(statusLabel);
                 return;
             }
 
@@ -1372,17 +1346,17 @@ public class StageMapWindow {
 
             if (serverReconfigOk) {
                 statusLabel.setText("Config reloaded");
-                statusLabel.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                LiveTone.OK.apply(statusLabel);
             } else {
                 statusLabel.setText("Config reloaded (server reconfig failed)");
-                statusLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                LiveTone.ERR.apply(statusLabel);
             }
             logger.info("Configuration reloaded from: {}", configPath);
 
         } catch (Exception e) {
             logger.error("Failed to reload configuration: {}", e.getMessage(), e);
             statusLabel.setText("Reload failed");
-            statusLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+            LiveTone.ERR.apply(statusLabel);
         }
     }
 
@@ -1402,7 +1376,7 @@ public class StageMapWindow {
     @SuppressWarnings("unchecked")
     private void loadAndPaintAcquisitions() {
         statusLabel.setText("Loading acquisitions...");
-        statusLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(statusLabel);
 
         Thread loader = new Thread(
                 () -> {
@@ -1411,7 +1385,7 @@ public class StageMapWindow {
                         if (gui == null || gui.getProject() == null) {
                             Platform.runLater(() -> {
                                 statusLabel.setText("No project open");
-                                statusLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                                LiveTone.ERR.apply(statusLabel);
                                 showAcquisitionsCheckbox.setSelected(false);
                             });
                             return;
@@ -1541,13 +1515,13 @@ public class StageMapWindow {
                                 statusLabel.setText("No acquisitions from "
                                         + (activeForStatus == null ? "this microscope" : activeForStatus)
                                         + " (" + finalSkippedOther + " from another microscope)");
-                                statusLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
+                                LiveTone.MUTED.apply(statusLabel);
                             } else if (nothingButImports) {
                                 statusLabel.setText("No acquisitions yet (imported slides only)");
-                                statusLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
+                                LiveTone.MUTED.apply(statusLabel);
                             } else {
                                 statusLabel.setText(finalCount + " acquisitions loaded");
-                                statusLabel.setStyle("-fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                                LiveTone.OK.apply(statusLabel);
                             }
                         });
 
@@ -1555,7 +1529,7 @@ public class StageMapWindow {
                         logger.error("Failed to load acquisition thumbnails: {}", e.getMessage(), e);
                         Platform.runLater(() -> {
                             statusLabel.setText("Load failed");
-                            statusLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(statusLabel);
                             showAcquisitionsCheckbox.setSelected(false);
                         });
                     }
@@ -1606,22 +1580,25 @@ public class StageMapWindow {
         return out;
     }
 
+    /** Target readout: the info color for a reachable target, the warning color outside the insert. */
+    private void setTargetLegal(boolean legal) {
+        targetLabel.getStyleClass().removeAll("q-ls-info", "q-ls-warn");
+        targetLabel.getStyleClass().add(legal ? "q-ls-info" : "q-ls-warn");
+    }
+
     private HBox buildBottomBar() {
         HBox bottomBar = new HBox(10);
-        bottomBar.setAlignment(Pos.CENTER_LEFT);
-        bottomBar.setPadding(new Insets(5, 0, 0, 0));
+        bottomBar.getStyleClass().add("q-ls-map-bar");
 
         positionLabel = new Label("Position: -- , --");
-        positionLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-family: monospace;");
+        positionLabel.getStyleClass().addAll("q-ls-mono", "q-ls-muted");
 
         targetLabel = new Label("");
-        targetLabel.setStyle("-fx-text-fill: " + ThemeColors.INFO + "; -fx-font-family: monospace;");
+        targetLabel.getStyleClass().add("q-ls-mono");
+        setTargetLegal(true);
 
-        // Acquisition overlay controls. Explicit text-fill is required: without it,
-        // JavaFX's default checkbox label color is near-black, which disappears
-        // against the dark stage-map background in dark mode.
+        // Acquisition overlay controls.
         showAcquisitionsCheckbox = new CheckBox("Show Acquisitions");
-        showAcquisitionsCheckbox.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-size: 10;");
         showAcquisitionsCheckbox.setTooltip(new Tooltip("Show / hide the acquisition overlay.\n"
                 + "First check scans the project for per-slide alignments\n"
                 + "and paints a translucent thumbnail at each acquired\n"
@@ -1650,7 +1627,6 @@ public class StageMapWindow {
         // Per-image visibility dropdown: one CheckMenuItem per loaded thumbnail.
         // Right-click on the button surface offers Select All / Select None.
         acquisitionVisibilityMenu = new MenuButton("Images");
-        acquisitionVisibilityMenu.setStyle("-fx-font-size: 10; -fx-padding: 1 4;");
         acquisitionVisibilityMenu.setTooltip(new Tooltip("Toggle visibility of individual acquired images.\n"
                 + "Lists only what this microscope acquired; imported\n"
                 + "slides and other scopes' acquisitions are excluded.\n"
@@ -1670,7 +1646,6 @@ public class StageMapWindow {
         });
 
         Button clearAcqButton = new Button("Clear");
-        clearAcqButton.setStyle("-fx-font-size: 10; -fx-padding: 1 4;");
         clearAcqButton.setTooltip(new Tooltip("Drop the cached acquisition thumbnails and Images list.\n"
                 + "Unlike unchecking Show Acquisitions (which just hides\n"
                 + "the overlay and keeps the cache), Clear frees memory\n"
@@ -1688,7 +1663,7 @@ public class StageMapWindow {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         statusLabel = new Label("");
-        statusLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
+        LiveTone.MUTED.apply(statusLabel);
 
         bottomBar
                 .getChildren()
@@ -1841,7 +1816,7 @@ public class StageMapWindow {
         } catch (Exception e) {
             logger.error("Error loading insert configurations: {}", e.getMessage(), e);
             statusLabel.setText("Config error");
-            statusLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+            LiveTone.ERR.apply(statusLabel);
         }
     }
 
@@ -2480,7 +2455,7 @@ public class StageMapWindow {
                     canvas.updatePosition(pos[0], pos[1]);
                     positionLabel.setText(String.format("Pos: %.1f, %.1f um", pos[0], pos[1]));
                     statusLabel.setText("");
-                    statusLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
+                    LiveTone.MUTED.apply(statusLabel);
 
                     // Update target label based on mouse position
                     double[] target = canvas.getTargetPosition();
@@ -2488,10 +2463,7 @@ public class StageMapWindow {
                         StageInsert insert = insertComboBox.getValue();
                         boolean isLegal = insert != null && insert.isPositionLegal(target[0], target[1]);
                         targetLabel.setText(String.format("Target: %.1f, %.1f", target[0], target[1]));
-                        targetLabel.setStyle(
-                                isLegal
-                                        ? "-fx-text-fill: " + ThemeColors.INFO + ";"
-                                        : "-fx-text-fill: " + ThemeColors.WARNING + ";");
+                        setTargetLegal(isLegal);
                     } else {
                         targetLabel.setText("");
                     }
@@ -2549,7 +2521,7 @@ public class StageMapWindow {
                     // slide rect, and insert outline -- exactly what the user
                     // wants to keep seeing when live position polling breaks.
                     statusLabel.setText("Stage not answering - retrying every few seconds");
-                    statusLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                    LiveTone.ERR.apply(statusLabel);
                 }
             });
         }
@@ -2618,7 +2590,7 @@ public class StageMapWindow {
             if (w != null && w.canvas != null) {
                 w.canvas.setPositionPick(pick);
                 w.statusLabel.setText("Shift+click the spot the stage is on, on the slide overview");
-                w.statusLabel.setStyle("-fx-text-fill: " + ThemeColors.WARNING + ";");
+                LiveTone.WARN.apply(w.statusLabel);
             }
         });
     }
@@ -2630,7 +2602,7 @@ public class StageMapWindow {
             if (w != null && w.canvas != null) {
                 w.canvas.setPositionPick(null);
                 w.statusLabel.setText("");
-                w.statusLabel.setStyle("");
+                LiveTone.NORMAL.apply(w.statusLabel);
             }
         });
     }
@@ -2644,7 +2616,7 @@ public class StageMapWindow {
         // cache and makes the server's STATUS authoritative.
         if (MicroscopeController.getInstance().isAcquisitionActive()) {
             statusLabel.setText("Verifying acquisition state...");
-            statusLabel.setStyle("-fx-text-fill: " + ThemeColors.WARNING + ";");
+            LiveTone.WARN.apply(statusLabel);
             new Thread(
                             () -> {
                                 boolean stillActive;
@@ -2663,12 +2635,12 @@ public class StageMapWindow {
                                 Platform.runLater(() -> {
                                     if (blocked) {
                                         statusLabel.setText("Locked during acquisition");
-                                        statusLabel.setStyle("-fx-text-fill: " + ThemeColors.WARNING + ";");
+                                        LiveTone.WARN.apply(statusLabel);
                                     } else {
                                         // Stale flag was cleared inside the controller. Re-fire
                                         // the click so the user's intended move actually happens.
                                         statusLabel.setText("");
-                                        statusLabel.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
+                                        LiveTone.MUTED.apply(statusLabel);
                                         handleCanvasClick(stageX, stageY);
                                     }
                                 });
@@ -2802,7 +2774,7 @@ public class StageMapWindow {
     private void executeMove(double targetX, double targetY) {
         logger.info("Moving stage to ({}, {})", targetX, targetY);
         statusLabel.setText("Moving...");
-        statusLabel.setStyle("-fx-text-fill: " + ThemeColors.WARNING + ";");
+        LiveTone.WARN.apply(statusLabel);
 
         // The move is sent from a background thread: on the FX thread it waited for
         // the auxiliary socket, which a slow or absent server holds for its whole
@@ -2817,7 +2789,7 @@ public class StageMapWindow {
                         showError("Movement Failed", "Failed to move stage: " + e.getMessage());
                         Platform.runLater(() -> {
                             statusLabel.setText("Move failed");
-                            statusLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                            LiveTone.ERR.apply(statusLabel);
                         });
                     }
                 },
