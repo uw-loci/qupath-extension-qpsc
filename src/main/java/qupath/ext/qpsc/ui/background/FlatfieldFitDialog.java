@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import javafx.application.Platform;
-import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -100,8 +99,9 @@ public final class FlatfieldFitDialog {
         fitButton.setDefaultButton(true);
         fitButton.setOnAction(e -> fit());
 
-        VBox root = new VBox(10, advice, grid, new HBox(8, fitButton), statusLabel, previews);
-        root.setPadding(new Insets(12));
+        advice.getStyleClass().add("q-note");
+        VBox root = new VBox(advice, grid, new HBox(8, fitButton), statusLabel, previews);
+        root.getStyleClass().add("q-body");
         root.setPrefWidth(620);
         stage.setScene(new Scene(root));
         stage.show();

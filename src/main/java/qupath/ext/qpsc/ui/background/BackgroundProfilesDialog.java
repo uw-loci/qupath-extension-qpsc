@@ -46,9 +46,9 @@ import qupath.ext.qpsc.geometry.LightPathModel;
 import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.ui.DialogOwner;
 import qupath.ext.qpsc.ui.QpscWindows;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UserErrors;
 import qupath.ext.qpsc.ui.stagemap.StageInsertRegistry;
+import qupath.ext.qpsc.ui.style.QpscStyle;
 import qupath.fx.dialogs.Dialogs;
 import qupath.lib.gui.tools.GuiTools;
 
@@ -107,6 +107,8 @@ public final class BackgroundProfilesDialog {
         Stage win = new Stage();
         QpscWindows.track(win);
         win.setTitle("Background Profiles");
+        // Profiles hold backgrounds for every modality: the window belongs to none.
+        QpscStyle.markNeutral(win);
         if (owner != null) {
             win.initOwner(owner);
         }
@@ -140,14 +142,16 @@ public final class BackgroundProfilesDialog {
             @Override
             protected void updateItem(BackgroundProfile p, boolean empty) {
                 super.updateItem(p, empty);
+                getStyleClass().remove("q-wbg-strong");
                 if (empty || p == null) {
                     setText(null);
-                    setStyle("");
                     return;
                 }
                 boolean active = p.id().equals(BackgroundProfiles.activeId());
                 setText(p.displayName() + (active ? "   (active)" : ""));
-                setStyle(active ? "-fx-font-weight: bold;" : "");
+                if (active) {
+                    getStyleClass().add("q-wbg-strong");
+                }
             }
         });
         list.getSelectionModel().selectedItemProperty().addListener((obs, was, now) -> showDetail(now));
@@ -155,7 +159,7 @@ public final class BackgroundProfilesDialog {
         detail.setWrapText(true);
         detail.setMaxWidth(576);
         detail.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
-        detail.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        detail.getStyleClass().add("q-wbg-mono");
 
         Button newButton = new Button("New...");
         newButton.setOnAction(e -> edit(win, null));
@@ -200,12 +204,17 @@ public final class BackgroundProfilesDialog {
         Button close = new Button("Close");
         close.setOnAction(e -> win.close());
         HBox closeRow = new HBox(close);
-        closeRow.setAlignment(Pos.CENTER_RIGHT);
+        closeRow.getStyleClass().add("q-actions");
 
-        VBox root = new VBox(10, intro, baseRow, list, detail, buttons, wbRow, closeRow);
-        root.setPadding(new Insets(12));
+        // The buttons wrap onto a second line in a narrow window instead of cutting their names.
+        javafx.scene.layout.FlowPane buttonFlow = new javafx.scene.layout.FlowPane(8, 8);
+        buttonFlow.getChildren().setAll(buttons.getChildren());
+        VBox body = new VBox(intro, baseRow, list, detail, buttonFlow, wbRow);
+        body.getStyleClass().add("q-body");
         VBox.setVgrow(list, Priority.ALWAYS);
-        win.setScene(new Scene(root, 600, 560));
+        VBox.setVgrow(body, Priority.ALWAYS);
+        VBox root = new VBox(body, closeRow);
+        win.setScene(new Scene(root, 600, 600));
         win.setOnHidden(e -> {
             current = null;
             if (onClosed != null) {
@@ -367,6 +376,7 @@ public final class BackgroundProfilesDialog {
 
         Dialog<BackgroundProfile> dialog = new Dialog<>();
         dialog.setTitle(creating ? "New Background Profile" : "Edit Background Profile");
+        QpscStyle.markNeutral(dialog);
         dialog.initOwner(owner);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
@@ -522,10 +532,12 @@ public final class BackgroundProfilesDialog {
             okButton.setDisable(idProblem != null);
             if (idProblem != null) {
                 problems.setText(idProblem + (warnings.isEmpty() ? "" : "\n" + String.join("\n", warnings)));
-                problems.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                problems.getStyleClass().removeAll("q-wbg-err-text", "q-wbg-warn-text");
+                problems.getStyleClass().add("q-wbg-err-text");
             } else if (!warnings.isEmpty()) {
                 problems.setText(String.join("\n", warnings));
-                problems.setStyle("-fx-text-fill: " + ThemeColors.WARNING + ";");
+                problems.getStyleClass().removeAll("q-wbg-err-text", "q-wbg-warn-text");
+                problems.getStyleClass().add("q-wbg-warn-text");
             } else {
                 problems.setText("");
             }
@@ -544,7 +556,7 @@ public final class BackgroundProfilesDialog {
             Label from = new Label(describeSetupSource(setup));
             from.setWrapText(true);
             from.setMaxWidth(440);
-            from.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-size: 11px;");
+            from.getStyleClass().add("q-note");
             grid.add(from, 0, row++, 2, 1);
         }
         grid.add(new Label("Expected insert:"), 0, row);
@@ -699,6 +711,7 @@ public final class BackgroundProfilesDialog {
         }
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Adopt old background folders");
+        QpscStyle.markNeutral(dialog);
         dialog.initOwner(owner);
         dialog.getDialogPane()
                 .getButtonTypes()

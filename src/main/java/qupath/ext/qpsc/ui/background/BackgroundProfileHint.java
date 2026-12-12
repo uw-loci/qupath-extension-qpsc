@@ -2,8 +2,6 @@ package qupath.ext.qpsc.ui.background;
 
 import java.util.List;
 import javafx.application.Platform;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -18,6 +16,7 @@ import qupath.ext.qpsc.background.BackgroundProfiles;
 import qupath.ext.qpsc.background.BackgroundProfiles.BackgroundProfile;
 import qupath.ext.qpsc.config.MicroscopeConfigManager;
 import qupath.ext.qpsc.ui.QpscWindows;
+import qupath.ext.qpsc.ui.style.QpscStyle;
 
 /**
  * When the Stage Map's insert changes and exactly one background profile declares that insert,
@@ -75,6 +74,8 @@ public final class BackgroundProfileHint {
         Stage win = new Stage();
         QpscWindows.track(win);
         win.setTitle("Background profile");
+        // A background profile serves every modality.
+        QpscStyle.markNeutral(win);
         if (owner != null) {
             win.initOwner(owner);
         }
@@ -99,11 +100,13 @@ public final class BackgroundProfileHint {
         Button notNow = new Button("Not now");
         notNow.setCancelButton(true);
         notNow.setOnAction(e -> win.close());
-        HBox buttons = new HBox(8, switchButton, notNow);
-        buttons.setAlignment(Pos.CENTER_RIGHT);
+        text.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        HBox buttons = new HBox(switchButton, notNow);
+        buttons.getStyleClass().add("q-actions");
 
-        VBox root = new VBox(12, text, buttons);
-        root.setPadding(new Insets(14));
+        VBox body = new VBox(text);
+        body.getStyleClass().add("q-body");
+        VBox root = new VBox(body, buttons);
         win.setScene(new Scene(root));
         win.setOnHidden(e -> {
             if (current == win) {

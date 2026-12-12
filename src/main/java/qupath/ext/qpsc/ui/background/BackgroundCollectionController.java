@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -18,8 +19,10 @@ import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import qupath.ext.qpsc.acquisition.StagePositionManager;
 import qupath.ext.qpsc.background.BackgroundSettingsReader;
 import qupath.ext.qpsc.background.BackgroundValidityChecker;
 import qupath.ext.qpsc.config.MicroscopeConfigManager;
@@ -31,13 +34,17 @@ import qupath.ext.qpsc.model.AngleExposure;
 import qupath.ext.qpsc.model.WbMode;
 import qupath.ext.qpsc.preferences.PersistentPreferences;
 import qupath.ext.qpsc.preferences.QPPreferenceDialog;
+import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.service.microscope.MountedHardware;
 import qupath.ext.qpsc.state.ModalityState;
 import qupath.ext.qpsc.ui.DialogOwner;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.UserErrors;
 import qupath.ext.qpsc.ui.calibration.CalibrationAdviceDialog;
+import qupath.ext.qpsc.ui.style.Card;
+import qupath.ext.qpsc.ui.style.ModalityBand;
+import qupath.ext.qpsc.ui.style.QpscStyle;
+import qupath.ext.qpsc.ui.style.StatusFooter;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.fx.dialogs.Dialogs;
 
@@ -132,263 +139,7 @@ public class BackgroundCollectionController {
                     }
                 }
 
-                // Create dialog
-                Dialog<BackgroundCollectionResult> dialog = new Dialog<>();
-                // Non-modal so the operator can follow this dialog's own instructions --
-                // "position the microscope at a clean, blank area" and "set hardware via
-                // the Live Viewer Camera tab" both need windows an application-modal
-                // dialog would lock out. showAndWait() below still blocks the workflow.
-                dialog.initModality(Modality.NONE);
-                activeDialog = dialog;
-                dialog.setTitle("Background Collection");
-                dialog.setHeaderText("Configure background image acquisition for flat field correction");
-                Button adviceButton = new Button("Advice");
-                adviceButton.setTooltip(new Tooltip("Best practices for background image collection"));
-                adviceButton.setStyle("-fx-font-size: 10px;");
-                adviceButton.setOnAction(ev -> CalibrationAdviceDialog.showBackgroundAdvice());
-                Button helpButton = DocumentationHelper.createHelpButton("backgroundCollection");
-                javafx.scene.layout.HBox graphicBox = new javafx.scene.layout.HBox(8, adviceButton);
-                if (helpButton != null) graphicBox.getChildren().add(helpButton);
-                dialog.setGraphic(graphicBox);
-
-                // Reload config to pick up any recent WB calibration changes
-                // (WB writes directly to the YAML; the in-memory cache may be stale)
-                try {
-                    String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
-                    if (configPath != null) {
-                        MicroscopeConfigManager.getInstance(configPath).reload(configPath);
-                        logger.info("Reloaded config before background collection dialog");
-                    }
-                } catch (Exception ex) {
-                    logger.debug("Could not reload config: {}", ex.getMessage());
-                }
-
-                // Create UI - wrap content in ScrollPane to handle variable height
-                VBox content = createDialogContent();
-
-                // Install the ModalityState -> combo sync listener now that we
-                // have the Dialog handle (so we can detach on close).
-                ModalityState modalityState = ModalityState.getInstance();
-                javafx.beans.value.ChangeListener<String> stateListener = (obs, oldV, newV) -> {
-                    if (newV != null
-                            && !newV.equals(modalityComboBox.getValue())
-                            && modalityComboBox.getItems().contains(newV)) {
-                        modalityComboBox.setValue(newV);
-                    }
-                };
-                modalityState.modalityProperty().addListener(stateListener);
-                dialog.setOnHidden(ev -> {
-                    modalityState.modalityProperty().removeListener(stateListener);
-                    activeDialog = null;
-                });
-                ScrollPane scrollPane = new ScrollPane(content);
-                scrollPane.setFitToWidth(true);
-                scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-                scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-
-                dialog.getDialogPane().setContent(scrollPane);
-                dialog.getDialogPane().setPrefWidth(620);
-                dialog.getDialogPane().setPrefHeight(580);
-                dialog.getDialogPane().setMinHeight(400);
-                dialog.setResizable(true);
-
-                // Add buttons
-                ButtonType okButtonType = new ButtonType("Acquire Backgrounds", ButtonBar.ButtonData.OK_DONE);
-                dialog.getDialogPane().getButtonTypes().addAll(okButtonType, ButtonType.CANCEL);
-                UIFunctions.neverDefaultButton(dialog.getDialogPane().lookupButton(okButtonType));
-
-                // Disable OK button initially
-                Button okButton = (Button) dialog.getDialogPane().lookupButton(okButtonType);
-                okButton.setDisable(true);
-
-                // Enable OK when valid modality and objective are selected
-                modalityComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
-                    boolean isValid = newVal != null
-                            && objectiveComboBox.getValue() != null
-                            && !outputPathField.getText().trim().isEmpty();
-                    okButton.setDisable(!isValid);
-                    if (newVal != null) {
-                        updateObjectiveSelection(newVal);
-                        updateProfileAndLampRow();
-                        updateExposureModeSelectorVisibility();
-                        updateTargetIntensityVisibility();
-                        // Only update exposure controls if both modality and objective are selected
-                        if (objectiveComboBox.getValue() != null) {
-                            updateExposureControlsWithBackground(newVal, objectiveComboBox.getValue());
-                        }
-                    } else {
-                        // Clear objectives when modality is cleared
-                        objectiveComboBox.getItems().clear();
-                        objectiveComboBox.setDisable(true);
-                        clearExposureControls();
-                        updateExposureModeSelectorVisibility();
-                    }
-                });
-
-                // Add objective change listener
-                objectiveComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
-                    boolean isValid = modalityComboBox.getValue() != null
-                            && newVal != null
-                            && !outputPathField.getText().trim().isEmpty();
-                    okButton.setDisable(!isValid);
-                    updateProfileAndLampRow();
-                    updateExposureModeSelectorVisibility();
-                    // Update exposure controls when objective changes (if modality is also selected)
-                    if (newVal != null && modalityComboBox.getValue() != null) {
-                        updateExposureControlsWithBackground(modalityComboBox.getValue(), newVal);
-                    } else {
-                        clearExposureControls();
-                    }
-                });
-
-                // Detector listener: storage path + WB validity panel + exposure
-                // controls are all detector-scoped, so refresh everything that
-                // sources from `detectorComboBox.getValue()`.
-                detectorComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
-                    if (newVal != null && !newVal.isEmpty()) {
-                        PersistentPreferences.setLastDetector(newVal);
-                    }
-                    // Camera-type (JAI vs mono) is detector-specific, so re-evaluate
-                    // both the WB controls and target-intensity visibility plus the
-                    // exposure pane (which is hidden for RGB+WB-on) and the
-                    // exposure-mode selector (RGB hides it entirely).
-                    loadTargetIntensityFromConfig();
-                    updateTargetIntensityVisibility();
-                    updateWbControlsVisibility();
-                    updateExposurePaneVisibility();
-                    updateExposureModeSelectorVisibility();
-                    if (modalityComboBox.getValue() != null && objectiveComboBox.getValue() != null) {
-                        updateExposureControlsWithBackground(modalityComboBox.getValue(), objectiveComboBox.getValue());
-                    }
-                });
-
-                outputPathField.textProperty().addListener((obs, oldVal, newVal) -> {
-                    boolean isValid = modalityComboBox.getValue() != null
-                            && objectiveComboBox.getValue() != null
-                            && !newVal.trim().isEmpty();
-                    okButton.setDisable(!isValid);
-                });
-
-                // If modality was pre-selected from preferences, trigger objective
-                // population now (listeners were not yet attached when setValue was called
-                // inside createDialogContent, so we need to manually kick off the chain).
-                if (modalityComboBox.getValue() != null) {
-                    logger.info(
-                            "Background dialog: modality pre-selected='{}', triggering objective population",
-                            modalityComboBox.getValue());
-                    updateObjectiveSelection(modalityComboBox.getValue());
-                    // updateObjectiveSelection sets the objective value if a match is found,
-                    // which triggers the objectiveComboBox listener (line ~121) that calls
-                    // updateExposureControlsWithBackground. Only call it explicitly if the
-                    // listener didn't fire (objective still null after population).
-                    if (objectiveComboBox.getValue() != null) {
-                        logger.info(
-                                "Background dialog: objective pre-selected='{}' via preferences",
-                                objectiveComboBox.getValue());
-                        // Listener already called updateExposureControlsWithBackground;
-                        // just enable the OK button if output path is set.
-                        okButton.setDisable(outputPathField.getText().trim().isEmpty());
-                    } else {
-                        logger.warn(
-                                "Background dialog: no objective was pre-selected "
-                                        + "(lastObjective='{}' not found in available objectives)",
-                                qupath.ext.qpsc.state.ObjectiveState.getInstance()
-                                        .getObjective());
-                    }
-                }
-
-                // Add a status label at the bottom for acquisition progress
-                Label acquiringLabel = new Label();
-                acquiringLabel.setStyle(
-                        "-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + ThemeColors.INFO + ";");
-                acquiringLabel.setVisible(false);
-                acquiringLabel.setWrapText(true);
-                // Add it below the scroll pane
-                VBox dialogContent = new VBox(8, scrollPane, acquiringLabel);
-                dialog.getDialogPane().setContent(dialogContent);
-
-                // Intercept OK button to run acquisition while keeping dialog open
-                okButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-                    // Prevent dialog from closing
-                    event.consume();
-
-                    BackgroundCollectionResult result = createResult();
-                    if (result == null) return;
-
-                    // Mode C (OVERRIDE) confirmation: the adaptive target will
-                    // overwrite the profile's nominal exposure for this BG. The
-                    // resulting background will be tagged to the profile but its
-                    // exposure will not match the profile - flag it explicitly.
-                    if (PersistentPreferences.BG_EXPOSURE_MODE_OVERRIDE.equals(result.exposureMode())) {
-                        if (!confirmOverrideMode(result.profileKey(), result.targetIntensity())) {
-                            return;
-                        }
-                    }
-
-                    // Remember the output path for next time
-                    saveOutputPath(result.outputPath());
-
-                    // Save exposure changes to YAML config
-                    saveExposureChangesToConfig(result.modality(), result.angleExposures());
-
-                    // Disable all controls during acquisition
-                    okButton.setDisable(true);
-                    Button cancelBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
-                    if (cancelBtn != null) cancelBtn.setDisable(true);
-                    acquiringLabel.setText("Acquiring background images, please wait...");
-                    acquiringLabel.setVisible(true);
-
-                    // Run acquisition in background
-                    java.util.concurrent.CompletableFuture.runAsync(() -> {
-                                qupath.ext.qpsc.controller.BackgroundCollectionWorkflow
-                                        .executeBackgroundAcquisitionDirect(
-                                                result.modality(),
-                                                result.objective(),
-                                                result.detector(),
-                                                result.angleExposures(),
-                                                result.outputPath(),
-                                                result.backgroundProfile(),
-                                                result.wbMode(),
-                                                result.targetIntensity(),
-                                                result.profileKey(),
-                                                result.exposureMode(),
-                                                result.positions());
-                            })
-                            .thenRun(() -> {
-                                Platform.runLater(() -> {
-                                    acquiringLabel.setText("Background collection complete!");
-                                    acquiringLabel.setStyle(
-                                            "-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: "
-                                                    + ThemeColors.SUCCESS + ";");
-                                    // Complete with null -- acquisition already ran above.
-                                    // Completing with result would trigger run()'s thenAccept
-                                    // and execute the acquisition a second time.
-                                    future.complete(null);
-                                    // Close dialog after a brief pause
-                                    new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1.5))
-                                            .onFinishedProperty()
-                                            .set(e2 -> dialog.close());
-                                    javafx.animation.PauseTransition pause =
-                                            new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1.5));
-                                    pause.setOnFinished(e2 -> dialog.close());
-                                    pause.play();
-                                });
-                            })
-                            .exceptionally(ex -> {
-                                Platform.runLater(() -> {
-                                    acquiringLabel.setText("Acquisition failed: " + ex.getMessage());
-                                    acquiringLabel.setStyle(
-                                            "-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: "
-                                                    + ThemeColors.ERROR + ";");
-                                    okButton.setDisable(false);
-                                    if (cancelBtn != null) cancelBtn.setDisable(false);
-                                });
-                                return null;
-                            });
-                });
-
-                // Set result converter for cancel
-                dialog.setResultConverter(dialogButton -> null);
+                Dialog<BackgroundCollectionResult> dialog = buildDialog(future);
 
                 // Show dialog
                 DialogOwner.own(dialog);
@@ -407,21 +158,403 @@ public class BackgroundCollectionController {
         return future;
     }
 
+    /**
+     * Builds the dialog without showing it: band header, the settings cards in a scroll pane, the
+     * run status line, the buttons and the status footer. FX thread.
+     *
+     * @param future completed with null once a collection has run (the run happens here, not in
+     *     the caller)
+     */
+    private Dialog<BackgroundCollectionResult> buildDialog(CompletableFuture<BackgroundCollectionResult> future) {
+        FooterDialogPane pane = new FooterDialogPane();
+        StatusFooter footer = pane.footer();
+        Dialog<BackgroundCollectionResult> dialog = new Dialog<>();
+        dialog.setDialogPane(pane);
+        // Non-modal so the operator can follow this dialog's own instructions --
+        // "position the microscope at a clean, blank area" and "set hardware via
+        // the Live Viewer Camera tab" both need windows an application-modal
+        // dialog would lock out. showAndWait() below still blocks the workflow.
+        dialog.initModality(Modality.NONE);
+        activeDialog = dialog;
+        dialog.setTitle("Background Collection");
+        Button adviceButton = new Button("Advice");
+        adviceButton.setTooltip(new Tooltip("Best practices for background image collection"));
+        adviceButton.setOnAction(ev -> CalibrationAdviceDialog.showBackgroundAdvice());
+        Button helpButton = DocumentationHelper.createHelpButton("backgroundCollection");
+        HBox headerTools = new HBox(6, adviceButton);
+        headerTools.setAlignment(Pos.CENTER_RIGHT);
+        // The band lets its title wrap before it squeezes these.
+        adviceButton.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        headerTools.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        if (helpButton != null) headerTools.getChildren().add(helpButton);
+        // The band follows the selected modality (the modality list below sets it).
+        pane.setHeader(new ModalityBand(
+                "Background Collection",
+                "Configure background image acquisition for flat field correction",
+                headerTools));
+        if (pane.getScene() != null) {
+            QpscStyle.markOwnCue(pane.getScene().getWindow());
+        }
+
+        // Reload config to pick up any recent WB calibration changes
+        // (WB writes directly to the YAML; the in-memory cache may be stale)
+        try {
+            String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
+            if (configPath != null) {
+                MicroscopeConfigManager.getInstance(configPath).reload(configPath);
+                logger.info("Reloaded config before background collection dialog");
+            }
+        } catch (Exception ex) {
+            logger.debug("Could not reload config: {}", ex.getMessage());
+        }
+
+        // Create UI - wrap content in ScrollPane to handle variable height
+        VBox content = createDialogContent();
+
+        // Install the ModalityState -> combo sync listener now that we
+        // have the Dialog handle (so we can detach on close).
+        ModalityState modalityState = ModalityState.getInstance();
+        javafx.beans.value.ChangeListener<String> stateListener = (obs, oldV, newV) -> {
+            if (newV != null
+                    && !newV.equals(modalityComboBox.getValue())
+                    && modalityComboBox.getItems().contains(newV)) {
+                modalityComboBox.setValue(newV);
+            }
+        };
+        modalityState.modalityProperty().addListener(stateListener);
+        FooterFeed feed = new FooterFeed(footer);
+        footer.objectiveProperty()
+                .bind(javafx.beans.binding.Bindings.createStringBinding(
+                        () -> objectiveComboBox.getValue() == null ? "" : objectiveComboBox.getValue(),
+                        objectiveComboBox.valueProperty()));
+        dialog.setOnShown(ev -> feed.start());
+        dialog.setOnHidden(ev -> {
+            modalityState.modalityProperty().removeListener(stateListener);
+            feed.stop();
+            activeDialog = null;
+        });
+        ScrollPane scrollPane = new ScrollPane(content);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+
+        dialog.getDialogPane().setContent(scrollPane);
+        dialog.getDialogPane().setPrefWidth(620);
+        dialog.getDialogPane().setPrefHeight(700);
+        dialog.getDialogPane().setMinHeight(400);
+        dialog.setResizable(true);
+
+        // Add buttons
+        ButtonType okButtonType = new ButtonType("Acquire Backgrounds", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(okButtonType, ButtonType.CANCEL);
+        UIFunctions.neverDefaultButton(dialog.getDialogPane().lookupButton(okButtonType));
+
+        // Disable OK button initially
+        Button okButton = (Button) dialog.getDialogPane().lookupButton(okButtonType);
+        // Drawn as the main action; still not the default button (Enter does not start a run).
+        okButton.getStyleClass().add("primary");
+        okButton.setDisable(true);
+
+        // Enable OK when valid modality and objective are selected
+        modalityComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
+            boolean isValid = newVal != null
+                    && objectiveComboBox.getValue() != null
+                    && !outputPathField.getText().trim().isEmpty();
+            okButton.setDisable(!isValid);
+            if (newVal != null) {
+                updateObjectiveSelection(newVal);
+                updateProfileAndLampRow();
+                updateExposureModeSelectorVisibility();
+                updateTargetIntensityVisibility();
+                // Only update exposure controls if both modality and objective are selected
+                if (objectiveComboBox.getValue() != null) {
+                    updateExposureControlsWithBackground(newVal, objectiveComboBox.getValue());
+                }
+            } else {
+                // Clear objectives when modality is cleared
+                objectiveComboBox.getItems().clear();
+                objectiveComboBox.setDisable(true);
+                clearExposureControls();
+                updateExposureModeSelectorVisibility();
+            }
+        });
+
+        // Add objective change listener
+        objectiveComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
+            boolean isValid = modalityComboBox.getValue() != null
+                    && newVal != null
+                    && !outputPathField.getText().trim().isEmpty();
+            okButton.setDisable(!isValid);
+            updateProfileAndLampRow();
+            updateExposureModeSelectorVisibility();
+            // Update exposure controls when objective changes (if modality is also selected)
+            if (newVal != null && modalityComboBox.getValue() != null) {
+                updateExposureControlsWithBackground(modalityComboBox.getValue(), newVal);
+            } else {
+                clearExposureControls();
+            }
+        });
+
+        // Detector listener: storage path + WB validity panel + exposure
+        // controls are all detector-scoped, so refresh everything that
+        // sources from `detectorComboBox.getValue()`.
+        detectorComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null && !newVal.isEmpty()) {
+                PersistentPreferences.setLastDetector(newVal);
+            }
+            // Camera-type (JAI vs mono) is detector-specific, so re-evaluate
+            // both the WB controls and target-intensity visibility plus the
+            // exposure pane (which is hidden for RGB+WB-on) and the
+            // exposure-mode selector (RGB hides it entirely).
+            loadTargetIntensityFromConfig();
+            updateTargetIntensityVisibility();
+            updateWbControlsVisibility();
+            updateExposurePaneVisibility();
+            updateExposureModeSelectorVisibility();
+            if (modalityComboBox.getValue() != null && objectiveComboBox.getValue() != null) {
+                updateExposureControlsWithBackground(modalityComboBox.getValue(), objectiveComboBox.getValue());
+            }
+        });
+
+        outputPathField.textProperty().addListener((obs, oldVal, newVal) -> {
+            boolean isValid = modalityComboBox.getValue() != null
+                    && objectiveComboBox.getValue() != null
+                    && !newVal.trim().isEmpty();
+            okButton.setDisable(!isValid);
+        });
+
+        // If modality was pre-selected from preferences, trigger objective
+        // population now (listeners were not yet attached when setValue was called
+        // inside createDialogContent, so we need to manually kick off the chain).
+        if (modalityComboBox.getValue() != null) {
+            logger.info(
+                    "Background dialog: modality pre-selected='{}', triggering objective population",
+                    modalityComboBox.getValue());
+            updateObjectiveSelection(modalityComboBox.getValue());
+            // updateObjectiveSelection sets the objective value if a match is found,
+            // which triggers the objectiveComboBox listener (line ~121) that calls
+            // updateExposureControlsWithBackground. Only call it explicitly if the
+            // listener didn't fire (objective still null after population).
+            if (objectiveComboBox.getValue() != null) {
+                logger.info(
+                        "Background dialog: objective pre-selected='{}' via preferences", objectiveComboBox.getValue());
+                // Listener already called updateExposureControlsWithBackground;
+                // just enable the OK button if output path is set.
+                okButton.setDisable(outputPathField.getText().trim().isEmpty());
+            } else {
+                logger.warn(
+                        "Background dialog: no objective was pre-selected "
+                                + "(lastObjective='{}' not found in available objectives)",
+                        qupath.ext.qpsc.state.ObjectiveState.getInstance().getObjective());
+            }
+        }
+
+        // Add a status label at the bottom for acquisition progress
+        Label acquiringLabel = new Label();
+        showRunState(acquiringLabel, "q-wbg-info-text");
+        acquiringLabel.setVisible(false);
+        acquiringLabel.managedProperty().bind(acquiringLabel.visibleProperty());
+        acquiringLabel.setWrapText(true);
+        acquiringLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        acquiringLabel.setPadding(new Insets(0, 16, 10, 16));
+        // Add it below the scroll pane
+        VBox.setVgrow(scrollPane, javafx.scene.layout.Priority.ALWAYS);
+        VBox dialogContent = new VBox(0, scrollPane, acquiringLabel);
+        dialog.getDialogPane().setContent(dialogContent);
+
+        // Intercept OK button to run acquisition while keeping dialog open
+        okButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            // Prevent dialog from closing
+            event.consume();
+
+            BackgroundCollectionResult result = createResult();
+            if (result == null) return;
+
+            // Mode C (OVERRIDE) confirmation: the adaptive target will
+            // overwrite the profile's nominal exposure for this BG. The
+            // resulting background will be tagged to the profile but its
+            // exposure will not match the profile - flag it explicitly.
+            if (PersistentPreferences.BG_EXPOSURE_MODE_OVERRIDE.equals(result.exposureMode())) {
+                if (!confirmOverrideMode(result.profileKey(), result.targetIntensity())) {
+                    return;
+                }
+            }
+
+            // Remember the output path for next time
+            saveOutputPath(result.outputPath());
+
+            // Save exposure changes to YAML config
+            saveExposureChangesToConfig(result.modality(), result.angleExposures());
+
+            // Disable all controls during acquisition
+            okButton.setDisable(true);
+            Button cancelBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
+            if (cancelBtn != null) cancelBtn.setDisable(true);
+            acquiringLabel.setText("Acquiring background images, please wait...");
+            acquiringLabel.setVisible(true);
+
+            // Run acquisition in background
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+                        qupath.ext.qpsc.controller.BackgroundCollectionWorkflow.executeBackgroundAcquisitionDirect(
+                                result.modality(),
+                                result.objective(),
+                                result.detector(),
+                                result.angleExposures(),
+                                result.outputPath(),
+                                result.backgroundProfile(),
+                                result.wbMode(),
+                                result.targetIntensity(),
+                                result.profileKey(),
+                                result.exposureMode(),
+                                result.positions());
+                    })
+                    .thenRun(() -> {
+                        Platform.runLater(() -> {
+                            acquiringLabel.setText("Background collection complete!");
+                            showRunState(acquiringLabel, "q-wbg-ok-text");
+                            // Complete with null -- acquisition already ran above.
+                            // Completing with result would trigger run()'s thenAccept
+                            // and execute the acquisition a second time.
+                            future.complete(null);
+                            // Close dialog after a brief pause
+                            new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1.5))
+                                    .onFinishedProperty()
+                                    .set(e2 -> dialog.close());
+                            javafx.animation.PauseTransition pause =
+                                    new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1.5));
+                            pause.setOnFinished(e2 -> dialog.close());
+                            pause.play();
+                        });
+                    })
+                    .exceptionally(ex -> {
+                        Platform.runLater(() -> {
+                            acquiringLabel.setText("Acquisition failed: " + ex.getMessage());
+                            showRunState(acquiringLabel, "q-wbg-err-text");
+                            okButton.setDisable(false);
+                            if (cancelBtn != null) cancelBtn.setDisable(false);
+                        });
+                        return null;
+                    });
+        });
+
+        // Set result converter for cancel
+        dialog.setResultConverter(dialogButton -> null);
+        return dialog;
+    }
+
+    /** Shows the run status line in one state's color (qpsc.css), bold. */
+    private static void showRunState(Label label, String styleClass) {
+        label.getStyleClass().removeAll("q-wbg-info-text", "q-wbg-ok-text", "q-wbg-err-text");
+        label.getStyleClass().addAll(styleClass);
+        if (!label.getStyleClass().contains("q-wbg-strong")) {
+            label.getStyleClass().add("q-wbg-strong");
+        }
+    }
+
+    /**
+     * A dialog pane whose button bar sits in a kit action bar with the status footer under it, so
+     * the footer is the window's last line, as on every main QPSC window.
+     */
+    private static final class FooterDialogPane extends DialogPane {
+        // No initializer on purpose: createButtonBar() sets it from inside the super constructor,
+        // and an initializer would run after that and clear it.
+        private StatusFooter footer;
+
+        FooterDialogPane() {
+            getStyleClass().add("q-wbg-bgpane");
+        }
+
+        @Override
+        protected Node createButtonBar() {
+            Node bar = super.createButtonBar();
+            HBox actions = new HBox(bar);
+            actions.getStyleClass().add("q-actions");
+            HBox.setHgrow(bar, javafx.scene.layout.Priority.ALWAYS);
+            footer = new StatusFooter();
+            return new VBox(actions, footer);
+        }
+
+        StatusFooter footer() {
+            return footer;
+        }
+    }
+
+    /**
+     * Feeds the footer: connection state (checked every two seconds; reading it does no I/O) and
+     * the stage position from the shared poller, which polls only while someone listens. Started
+     * when the dialog is shown and stopped when it closes.
+     */
+    private static final class FooterFeed {
+        private final StatusFooter footer;
+        private final javafx.animation.Timeline connectionCheck;
+        private final java.beans.PropertyChangeListener stageListener;
+        private boolean listening;
+
+        FooterFeed(StatusFooter footer) {
+            this.footer = footer;
+            this.connectionCheck = new javafx.animation.Timeline(
+                    new javafx.animation.KeyFrame(javafx.util.Duration.seconds(2), e -> showConnection()));
+            connectionCheck.setCycleCount(javafx.animation.Animation.INDEFINITE);
+            this.stageListener = evt -> Platform.runLater(this::showStage);
+        }
+
+        void start() {
+            showConnection();
+            showStage();
+            connectionCheck.play();
+            if (!listening) {
+                StagePositionManager.getInstance().addPropertyChangeListener(stageListener);
+                listening = true;
+            }
+        }
+
+        void stop() {
+            connectionCheck.stop();
+            if (listening) {
+                StagePositionManager.getInstance().removePropertyChangeListener(stageListener);
+                listening = false;
+            }
+        }
+
+        private void showConnection() {
+            boolean connected;
+            try {
+                connected = MicroscopeController.getInstance().isConnected();
+            } catch (RuntimeException e) {
+                connected = false;
+            }
+            footer.setConnection(
+                    connected ? StatusFooter.Connection.CONNECTED : StatusFooter.Connection.DISCONNECTED,
+                    connected ? "Connected to microscope server" : "Not connected to microscope server");
+        }
+
+        private void showStage() {
+            StagePositionManager spm = StagePositionManager.getInstance();
+            double x = spm.getX();
+            double y = spm.getY();
+            double z = spm.getZ();
+            footer.setStagePosition(Double.isNaN(x) ? null : x, Double.isNaN(y) ? null : y, Double.isNaN(z) ? null : z);
+        }
+    }
+
     private VBox createDialogContent() {
-        VBox content = new VBox(15);
-        content.setPadding(new Insets(20));
+        VBox content = new VBox();
+        content.getStyleClass().add("q-body");
 
         // Instructions
         Label instructionLabel =
                 new Label("Position the microscope at a clean, blank area before starting acquisition.\n"
                         + "Background images will be saved with no processing applied.");
         instructionLabel.setWrapText(true);
-        instructionLabel.setStyle("-fx-font-style: italic;");
+        instructionLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        FontIcon infoIcon = new FontIcon("ion4-md-information-circle");
+        infoIcon.getStyleClass().add("q-icon-md");
+        instructionLabel.setGraphic(infoIcon);
+        instructionLabel.setGraphicTextGap(8);
 
         // Modality selection
-        GridPane modalityPane = new GridPane();
-        modalityPane.setHgap(10);
-        modalityPane.setVgap(10);
+        GridPane modalityPane = formGrid();
+        GridPane folderPane = formGrid();
 
         Label modalityLabel = new Label("Modality:");
         modalityLabel.setTooltip(new Tooltip("Select the imaging modality for background collection"));
@@ -464,6 +597,8 @@ public class BackgroundCollectionController {
         // close via dialog.setOnHidden -- this builder method has no access
         // to the Dialog handle.
 
+        modalityComboBox.setMaxWidth(Double.MAX_VALUE);
+        modalityComboBox.setMinWidth(0);
         modalityPane.add(modalityLabel, 0, 0);
         modalityPane.add(modalityComboBox, 1, 0);
 
@@ -474,6 +609,8 @@ public class BackgroundCollectionController {
         objectiveComboBox.setPromptText("Select objective...");
         objectiveComboBox.setDisable(true); // Disabled until modality is selected
 
+        objectiveComboBox.setMaxWidth(Double.MAX_VALUE);
+        objectiveComboBox.setMinWidth(0);
         modalityPane.add(objectiveLabel, 0, 1);
         modalityPane.add(objectiveComboBox, 1, 1);
 
@@ -503,6 +640,8 @@ public class BackgroundCollectionController {
             logger.error("Failed to load available detectors for background dialog", e);
         }
 
+        detectorComboBox.setMaxWidth(Double.MAX_VALUE);
+        detectorComboBox.setMinWidth(0);
         modalityPane.add(detectorLabel, 0, 2);
         modalityPane.add(detectorComboBox, 1, 2);
 
@@ -520,8 +659,11 @@ public class BackgroundCollectionController {
         HBox outputPane = new HBox(10, outputPathField, browseButton);
         outputPane.setAlignment(Pos.CENTER_LEFT);
 
-        modalityPane.add(outputLabel, 0, 3);
-        modalityPane.add(outputPane, 1, 3);
+        HBox.setHgrow(outputPathField, javafx.scene.layout.Priority.ALWAYS);
+        outputPathField.setMinWidth(0);
+        browseButton.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        folderPane.add(outputLabel, 0, 0);
+        folderPane.add(outputPane, 1, 0);
 
         // Set default output path
         setDefaultOutputPath();
@@ -537,7 +679,6 @@ public class BackgroundCollectionController {
                     }
                 });
         outputPathField.textProperty().addListener((obs, was, now) -> backgroundProfileSelector.refreshProfiles());
-        modalityPane.add(backgroundProfileSelector, 0, 4, 2, 1);
 
         // Acquisition profile selector. Profiles carry the lamp intensity that
         // the server applies during background collection; hidden when the
@@ -547,6 +688,8 @@ public class BackgroundCollectionController {
                 + "applies while collecting backgrounds."));
         profileComboBox = new ComboBox<>();
         profileComboBox.setPromptText("Select profile...");
+        noShrink(profileLabel);
+        profileComboBox.setMinWidth(0);
         profileRow = new HBox(10, profileLabel, profileComboBox);
         profileRow.setAlignment(Pos.CENTER_LEFT);
         profileRow.setVisible(false);
@@ -570,7 +713,11 @@ public class BackgroundCollectionController {
                 new Tooltip("Illumination intensity applied during collection, sourced from the acquisition "
                         + "profile. Read-only here; edit it on the profile."));
         lampIntensityLabel = new Label("--");
-        lampIntensityLabel.setStyle("-fx-font-weight: bold;");
+        lampIntensityLabel.getStyleClass().add("q-wbg-strong");
+        lampIntensityLabel.setWrapText(true);
+        lampIntensityLabel.setMinWidth(0);
+        lampIntensityLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        noShrink(lampLabel);
         lampRow = new HBox(10, lampLabel, lampIntensityLabel);
         lampRow.setAlignment(Pos.CENTER_LEFT);
         lampRow.setVisible(false);
@@ -596,6 +743,8 @@ public class BackgroundCollectionController {
                         + "  Per-angle (PPM) - Independent calibration per angle (default)\n\n"
                         + "Backgrounds must be collected with the SAME mode used for acquisition."));
 
+        noShrink(wbModeLabel);
+        wbModeComboBox.setMinWidth(0);
         wbModeRow = new HBox(10, wbModeLabel, wbModeComboBox);
         wbModeRow.setAlignment(Pos.CENTER_LEFT);
 
@@ -622,6 +771,7 @@ public class BackgroundCollectionController {
         targetIntensityField = new TextField();
         targetIntensityField.setPrefWidth(100);
         targetIntensityField.setPromptText("e.g., 51200");
+        noShrink(targetLabel);
         targetIntensityRow = new HBox(10, targetLabel, targetIntensityField);
         targetIntensityRow.setAlignment(Pos.CENTER_LEFT);
         // Pre-fill from detector config
@@ -632,13 +782,14 @@ public class BackgroundCollectionController {
         updateWbControlsVisibility();
 
         // Exposure controls (will be populated when modality AND objective are selected)
-        Label exposureLabel = new Label("Exposure Times (ms):");
         exposureControlsPane = new VBox(10);
 
         // Background validation label
         backgroundValidationLabel = new Label();
         backgroundValidationLabel.setWrapText(true);
         backgroundValidationLabel.setVisible(false); // Hidden until needed
+        backgroundValidationLabel.managedProperty().bind(backgroundValidationLabel.visibleProperty());
+        backgroundValidationLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
 
         // Per-WB-mode background validity panel
         wbValidityPanel = new VBox(2);
@@ -648,26 +799,27 @@ public class BackgroundCollectionController {
         // whole block when an RGB camera + WB-on owns exposures (calibrated
         // values come from imageprocessing YAML; showing them invites editing
         // and breaks WB / acquisition exposure parity).
-        exposurePaneRoot = new VBox(8, exposureLabel, backgroundValidationLabel, exposureControlsPane);
+        exposurePaneRoot = new VBox(8, backgroundValidationLabel, exposureControlsPane);
 
         // Three-mode exposure selector (built once; visibility refreshed on
         // modality / detector / WB-mode change).
         bgExposureModeBox = buildExposureModeBox();
 
-        content.getChildren()
-                .addAll(
-                        instructionLabel,
-                        new Separator(),
-                        modalityPane,
-                        profileRow,
-                        lampRow,
-                        wbModeRow,
-                        wbValidityPanel,
-                        targetIntensityRow,
-                        bgExposureModeBox,
-                        buildPositionsRow(),
-                        new Separator(),
-                        exposurePaneRoot);
+        // Five short sections in one scroll, as cards: the form is filled top to bottom, rows come
+        // and go with the modality and camera, and the messages in the last card must stay in view
+        // with the rest (a section rail would hide them behind another section).
+        Card hardwareCard = new Card("Hardware", "ion4-md-construct", modalityPane, profileRow, lampRow);
+        Card profileCard = new Card("Background Profile", "ion4-md-folder", folderPane, backgroundProfileSelector);
+        Card wbCard = hideWhenEmpty(new Card(
+                "White Balance and Exposure Mode",
+                "ion4-md-options",
+                wbModeRow,
+                wbValidityPanel,
+                targetIntensityRow,
+                bgExposureModeBox));
+        Card positionsCard = new Card("Positions", "ion4-md-grid", buildPositionsRow());
+        Card exposureCard = hideWhenEmpty(new Card("Exposure Times (ms)", "ion4-md-timer", exposurePaneRoot));
+        content.getChildren().addAll(instructionLabel, hardwareCard, profileCard, wbCard, positionsCard, exposureCard);
 
         // Initial visibility pass: depends on detector + WB mode, both of which
         // are now resolved.
@@ -677,6 +829,39 @@ public class BackgroundCollectionController {
         applyExposureMode();
 
         return content;
+    }
+
+    /** A two-column form grid: labels at their full width, fields taking the rest. */
+    private static GridPane formGrid() {
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        javafx.scene.layout.ColumnConstraints labels = new javafx.scene.layout.ColumnConstraints();
+        labels.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.layout.ColumnConstraints fields = new javafx.scene.layout.ColumnConstraints();
+        fields.setHgrow(javafx.scene.layout.Priority.ALWAYS);
+        fields.setMinWidth(0);
+        grid.getColumnConstraints().addAll(labels, fields);
+        return grid;
+    }
+
+    /** Labels that keep their full text when their row is short of room. */
+    private static void noShrink(Label... labels) {
+        for (Label l : labels) {
+            l.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        }
+    }
+
+    /** Hides a card while every row in it is hidden (the rows come and go with the hardware). */
+    private static Card hideWhenEmpty(Card card) {
+        var rows = card.getContent().getChildren();
+        javafx.beans.Observable[] deps =
+                rows.stream().map(Node::managedProperty).toArray(javafx.beans.Observable[]::new);
+        var any = javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> rows.stream().anyMatch(Node::isManaged), deps);
+        card.visibleProperty().bind(any);
+        card.managedProperty().bind(any);
+        return card;
     }
 
     /**
@@ -718,9 +903,17 @@ public class BackgroundCollectionController {
                 "Distance between neighboring positions in micrometers." + "\nLeave blank for one field of view."));
         positionsHint = new Label();
         positionsHint.setWrapText(true);
-        positionsHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + ThemeColors.MUTED + ";");
-        HBox row = new HBox(
-                10, new Label("Positions:"), positionsCombo, new Label("Spacing:"), spacingField, new Label("um"));
+        positionsHint.getStyleClass().add("q-note");
+        positionsHint.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        Label positionsLabel = new Label("Positions:");
+        Label spacingLabel = new Label("Spacing:");
+        Label umLabel = new Label("um");
+        noShrink(positionsLabel, spacingLabel, umLabel);
+        positionsCombo.setMinWidth(0);
+        spacingField.setMinWidth(60);
+        javafx.scene.layout.FlowPane row = new javafx.scene.layout.FlowPane(
+                10, 6, positionsLabel, positionsCombo, new HBox(10, spacingLabel, spacingField, umLabel));
+        ((HBox) row.getChildren().get(2)).setAlignment(Pos.CENTER_LEFT);
         row.setAlignment(Pos.CENTER_LEFT);
 
         loadPositionsForModality(modalityComboBox.getValue());
@@ -825,8 +1018,8 @@ public class BackgroundCollectionController {
     private VBox buildExposureModeBox() {
         bgExposureModeAdvisory = new Label();
         bgExposureModeAdvisory.setWrapText(true);
-        bgExposureModeAdvisory.setStyle(
-                "-fx-font-style: italic; -fx-font-size: 11px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        bgExposureModeAdvisory.getStyleClass().add("q-note");
+        bgExposureModeAdvisory.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
 
         bgExposureModeGroup = new ToggleGroup();
         modeProfileRadio = new RadioButton("Use profile exposure");
@@ -851,7 +1044,7 @@ public class BackgroundCollectionController {
                 + "for this background; you will be asked to confirm at Start."));
 
         Label header = new Label("Exposure mode:");
-        header.setStyle("-fx-font-weight: bold;");
+        header.getStyleClass().add("q-wbg-strong");
 
         VBox box = new VBox(4, header, modeProfileRadio, modeTargetRadio, modeOverrideRadio, bgExposureModeAdvisory);
         box.setPadding(new Insets(4, 0, 4, 0));
@@ -1181,7 +1374,7 @@ public class BackgroundCollectionController {
                                     "Per-angle WB enabled - using calibrated exposures from imageprocessing config");
                             showBackgroundValidationMessage(
                                     "Per-angle white balance: Using calibrated exposure values from config.",
-                                    "-fx-text-fill: " + ThemeColors.INFO + "; -fx-font-weight: bold;");
+                                    "q-wbg-info-text");
                         } else if (capturedSettings != null) {
                             // Existing backgrounds found but we still use config/calibrated values
                             // so that new collection uses latest WB calibration exposures
@@ -1191,12 +1384,11 @@ public class BackgroundCollectionController {
                             showBackgroundValidationMessage(
                                     "Using calibrated exposure values from config. "
                                             + "Previous background images exist and will be overwritten.",
-                                    "-fx-text-fill: " + ThemeColors.INFO + "; -fx-font-weight: bold;");
+                                    "q-wbg-info-text");
                         } else {
                             logger.info("No existing background settings - using defaults from config/preferences");
                             showBackgroundValidationMessage(
-                                    "No existing background images. Ready for new collection.",
-                                    "-fx-text-fill: " + ThemeColors.SUCCESS + "; -fx-font-weight: bold;");
+                                    "No existing background images. Ready for new collection.", "q-wbg-ok-text");
                         }
 
                         // Clear and update current values
@@ -1228,8 +1420,7 @@ public class BackgroundCollectionController {
                             expRow.setAlignment(Pos.CENTER_LEFT);
 
                             Label note = new Label("Adaptive exposure will converge to the target intensity.");
-                            note.setStyle("-fx-text-fill: " + ThemeColors.MUTED
-                                    + "; -fx-font-style: italic; -fx-font-size: 11px;");
+                            note.getStyleClass().add("q-note");
                             note.setWrapText(true);
 
                             exposureControlsPane.getChildren().addAll(expRow, note);
@@ -1248,9 +1439,9 @@ public class BackgroundCollectionController {
                         // Add headers for multi-angle modalities
                         if (isMultiAngle) {
                             Label angleHeader = new Label("Angle (deg):");
-                            angleHeader.setStyle("-fx-font-weight: bold;");
+                            angleHeader.getStyleClass().add("q-wbg-strong");
                             Label exposureHeader = new Label("Exposure:");
-                            exposureHeader.setStyle("-fx-font-weight: bold;");
+                            exposureHeader.getStyleClass().add("q-wbg-strong");
 
                             exposureGrid.add(angleHeader, 0, 0);
                             exposureGrid.add(exposureHeader, 1, 0);
@@ -1265,8 +1456,7 @@ public class BackgroundCollectionController {
 
                             if (isMultiAngle) {
                                 Label angleTypeLabel = new Label(getAngleTypeName(ae.ticks()));
-                                angleTypeLabel.setStyle(
-                                        "-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-style: italic;");
+                                angleTypeLabel.getStyleClass().add("q-wbg-na-text");
 
                                 if (perAngleWbEnabled) {
                                     // WB-calibrated: read-only labels -- editing would create
@@ -1364,7 +1554,7 @@ public class BackgroundCollectionController {
                     logger.error("Failed to get rotation angles for modality: {}", modality, ex);
                     Platform.runLater(() -> {
                         Label errorLabel = new Label("Failed to load exposure settings for " + modality);
-                        errorLabel.setStyle("-fx-text-fill: " + ThemeColors.ERROR + ";");
+                        errorLabel.getStyleClass().add("q-wbg-err-text");
                         exposureControlsPane.getChildren().add(errorLabel);
                     });
                     return null;
@@ -1400,7 +1590,7 @@ public class BackgroundCollectionController {
             String[] headers = {"Channel", "Exposure (ms)", "Intensity", "Status"};
             for (int c = 0; c < headers.length; c++) {
                 Label h = new Label(headers[c]);
-                h.setStyle("-fx-font-weight: bold;");
+                h.getStyleClass().add("q-wbg-strong");
                 grid.add(h, c, 0);
             }
             int row = 1;
@@ -1411,17 +1601,13 @@ public class BackgroundCollectionController {
                 grid.add(new Label(String.format("%.1f", ch.defaultExposureMs())), 1, row);
                 grid.add(new Label(Double.isNaN(intensity) ? "--" : String.format("%.0f", intensity)), 2, row);
                 Label status = new Label(inUse ? "In use" : "Skipped (unused)");
-                status.setStyle(
-                        inUse
-                                ? "-fx-text-fill: " + ThemeColors.SUCCESS + ";"
-                                : "-fx-text-fill: " + ThemeColors.MUTED + ";");
+                status.getStyleClass().add(inUse ? "q-wbg-ok-text" : "q-wbg-na-text");
                 grid.add(status, 3, row);
                 row++;
             }
             exposureControlsPane.getChildren().add(grid);
             showBackgroundValidationMessage(
-                    "Fluorescence profile: one background will be collected per in-use channel.",
-                    "-fx-text-fill: " + ThemeColors.INFO + "; -fx-font-weight: bold;");
+                    "Fluorescence profile: one background will be collected per in-use channel.", "q-wbg-info-text");
             return true;
         } catch (Exception e) {
             logger.debug("Could not render channel table: {}", e.getMessage());
@@ -1441,8 +1627,8 @@ public class BackgroundCollectionController {
         grid.setVgap(4);
         Label h0 = new Label("State");
         Label h1 = new Label("Exposure (ms)");
-        h0.setStyle("-fx-font-weight: bold;");
-        h1.setStyle("-fx-font-weight: bold;");
+        h0.getStyleClass().add("q-wbg-strong");
+        h1.getStyleClass().add("q-wbg-strong");
         grid.add(h0, 0, 0);
         grid.add(h1, 1, 0);
         int row = 1;
@@ -1466,22 +1652,24 @@ public class BackgroundCollectionController {
                     "The states have different exposures (" + String.join(", ", exposures) + " ms). LC-PolScope "
                             + "needs one exposure for all states; set it with Apply after calibrating, or in the "
                             + "Live Viewer Camera tab, before collecting. The server will refuse this.",
-                    "-fx-text-fill: " + ThemeColors.ERROR + "; -fx-font-weight: bold;");
+                    "q-wbg-err-text");
             return;
         }
         showBackgroundValidationMessage(
                 "LC-PolScope: all five states at " + exposures.iterator().next() + " ms (the acquisition exposure), "
                         + frameText + " frames averaged per state. Use a clear, specimen-free area, defocused "
                         + "as needed. Collect again after every calibration or exposure change.",
-                "-fx-text-fill: " + ThemeColors.INFO + "; -fx-font-weight: bold;");
+                "q-wbg-info-text");
     }
 
     /**
-     * Show or hide background validation message
+     * Shows the background validation message, bold, in one state's color.
+     *
+     * @param styleClass q-wbg-info-text, q-wbg-ok-text or q-wbg-err-text (qpsc.css)
      */
-    private void showBackgroundValidationMessage(String message, String style) {
+    private void showBackgroundValidationMessage(String message, String styleClass) {
         backgroundValidationLabel.setText(message);
-        backgroundValidationLabel.setStyle(style);
+        showRunState(backgroundValidationLabel, styleClass);
         backgroundValidationLabel.setVisible(true);
     }
 
@@ -1523,32 +1711,28 @@ public class BackgroundCollectionController {
                     baseBackgroundFolder, modality, objective, detector, configManager);
 
             Label header = new Label("Background Status Per WB Mode:");
-            header.setStyle("-fx-font-weight: bold; -fx-font-size: 11px;");
+            header.getStyleClass().addAll("q-wbg-strong", "q-wbg-status");
             wbValidityPanel.getChildren().add(header);
 
             for (var validity : validities) {
-                String prefix;
-                String statusColor;
-                switch (validity.status()) {
-                    case NOT_NEEDED, VALID -> {
-                        prefix = "[OK]";
-                        statusColor = "#2E7D32";
-                    }
-                    default -> {
-                        prefix = "[!!]";
-                        statusColor = "#E65100";
-                    }
-                }
-                // Use the WB mode's own color for the mode name portion
-                String modeColor = validity.mode().getColor();
-                Label prefixLabel = new Label("  " + prefix + "  ");
-                prefixLabel.setStyle("-fx-text-fill: " + statusColor + "; -fx-font-size: 11px;");
+                boolean ok =
+                        switch (validity.status()) {
+                            case NOT_NEEDED, VALID -> true;
+                            default -> false;
+                        };
+                // The icon's shape says it as well as its color: check mark or warning sign
+                FontIcon icon = new FontIcon(ok ? "ion4-md-checkmark-circle" : "ion4-md-alert");
+                icon.getStyleClass().addAll("q-icon-sm", ok ? "q-ok-icon" : "q-warn-icon");
                 Label modeLabel = new Label(validity.mode().getDisplayName());
-                modeLabel.setStyle("-fx-text-fill: " + modeColor + "; -fx-font-size: 11px; -fx-font-weight: bold;");
-                Label msgLabel = new Label(" -- " + validity.message());
-                msgLabel.setStyle("-fx-text-fill: " + statusColor + "; -fx-font-size: 11px;");
-                javafx.scene.layout.HBox lineBox = new javafx.scene.layout.HBox(0, prefixLabel, modeLabel, msgLabel);
-                lineBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                modeLabel.getStyleClass().addAll("q-wbg-status", "q-wbg-strong");
+                modeLabel.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                Label msgLabel = new Label("-- " + validity.message());
+                msgLabel.getStyleClass().addAll("q-wbg-status", ok ? "q-wbg-ok-text" : "q-wbg-warn-text");
+                msgLabel.setWrapText(true);
+                msgLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+                HBox lineBox = new HBox(6, icon, modeLabel, msgLabel);
+                lineBox.setAlignment(Pos.CENTER_LEFT);
+                lineBox.setPadding(new Insets(0, 0, 0, 8));
                 wbValidityPanel.getChildren().add(lineBox);
             }
         } catch (Exception e) {
