@@ -547,3 +547,87 @@
     -fx-alignment: center; }
 .qpsc-root .q-wbg-pill-status .ikonli-font-icon { -fx-icon-size: 13px; }
 /* === phase2:wizard-bg end === */
+
+/* === phase2:live-stage begin === */
+/* Live Viewer (with its Stage Control panel) and Stage Map. Every color is a token, except the
+   image viewport and the map well, which stay black / near-black in both themes because they
+   frame camera pixels and the map canvas (which paints its own dark ground). */
+
+/* Live Viewer toolbar: a wrapping row of groups, so a narrow window adds a row instead of
+   cutting labels to "...". */
+.qpsc-root .q-ls-toolbar {
+    -fx-padding: 4 8 4 8; -fx-hgap: 10; -fx-vgap: 4; -fx-alignment: center-left;
+    -fx-border-color: -q-line; -fx-border-width: 0 0 1 0; }
+.qpsc-root .q-ls-group { -fx-spacing: 6; -fx-alignment: center-left; }
+.qpsc-root .q-ls-strong { -fx-font-weight: bold; }
+/* The view toggles (XYZ, Hist, Stage Control) keep the 11 px they had, so the bar fits one row at 900 px. */
+.qpsc-root .q-ls-toolbar .q-ls-compact { -fx-font-size: 11px; }
+
+/* Filled button states: Live on (ok), Stop / Cancel (danger), microscope focusing (busy). The
+   state is also in the button's words; the fill is the second cue. */
+.qpsc-root .button.q-ls-on, .qpsc-root .button.q-ls-on:hover {
+    -fx-background-color: -q-ok; -fx-background-insets: 0; -fx-background-radius: 6;
+    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
+.qpsc-root .button.q-ls-danger, .qpsc-root .button.q-ls-danger:hover {
+    -fx-background-color: -q-err; -fx-background-insets: 0; -fx-background-radius: 6;
+    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
+.qpsc-root .button.q-ls-busy, .qpsc-root .button.q-ls-busy:hover, .qpsc-root .button.q-ls-busy:disabled {
+    -fx-background-color: -q-warn; -fx-background-insets: 0; -fx-background-radius: 6;
+    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
+.qpsc-root .button.q-ls-on:focused {
+    -fx-background-color: -q-text, -q-ok; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
+.qpsc-root .button.q-ls-danger:focused {
+    -fx-background-color: -q-text, -q-err; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
+
+/* Status lines. */
+.qpsc-root .q-ls-mono { -fx-font-family: monospace; -fx-font-size: 11px; -fx-text-fill: -q-text; }
+.qpsc-root .q-ls-bold { -fx-font-weight: bold; }
+.qpsc-root .q-ls-ok { -fx-text-fill: -q-ok; }
+.qpsc-root .q-ls-err { -fx-text-fill: -q-err; }
+.qpsc-root .q-ls-warn { -fx-text-fill: -q-warn; }
+.qpsc-root .q-ls-muted { -fx-text-fill: -q-text-2; }
+.qpsc-root .q-ls-info { -fx-text-fill: -q-step-blue; }
+/* Noise Stats channel names (the name says the channel too). */
+.qpsc-root .q-ls-ch-red { -fx-text-fill: -q-err; }
+.qpsc-root .q-ls-ch-green { -fx-text-fill: -q-ok; }
+.qpsc-root .q-ls-ch-blue { -fx-text-fill: -q-step-blue; }
+.qpsc-root .q-ls-statusbar { -fx-padding: 4 8 4 8; -fx-spacing: 8; -fx-alignment: center-left; }
+.qpsc-root .q-ls-banner-err {
+    -fx-background-color: -q-err; -fx-text-fill: -q-on-accent; -fx-font-weight: bold; -fx-padding: 3 6 3 6; }
+.qpsc-root .q-ls-banner-warn {
+    -fx-background-color: -q-card; -fx-text-fill: -q-text; -fx-font-weight: bold; -fx-padding: 4 8 4 8;
+    -fx-border-color: -q-warn; -fx-border-width: 1 1 1 4; }
+.qpsc-root .q-ls-banner-warn .ikonli-font-icon { -fx-icon-color: -q-warn; }
+
+/* Camera image viewport and the XYZ readout drawn on the image. */
+.qpsc-root .q-ls-image, .qpsc-root .scroll-pane.q-ls-image, .qpsc-root .scroll-pane.q-ls-image > .viewport {
+    -fx-background-color: black; }
+.qpsc-root .q-ls-image.q-ls-live { -fx-border-color: -q-ok; -fx-border-width: 3; -fx-border-insets: 0; }
+.qpsc-root .q-ls-overlay {
+    -fx-font-family: monospace; -fx-text-fill: white; -fx-background-color: rgba(0, 0, 0, 0.55);
+    -fx-padding: 3 8 3 8; -fx-background-radius: 4; }
+
+/* Stage Control panel: one 11 px size for the dense panel (Modena's size is 12 or 13 px). */
+.qpsc-root .q-ls-panel { -fx-font-size: 11px; }
+.qpsc-root .q-ls-head { -fx-font-weight: bold; -fx-text-fill: -q-text; }
+.qpsc-root .button.q-ls-accent { -fx-text-fill: -q-accent; }
+.qpsc-root .q-ls-panel .button.q-ls-help { -fx-padding: 0 5 0 5; -fx-min-width: 20; -fx-min-height: 20; }
+.qpsc-root .q-ls-panel .button.q-ls-arrow { -fx-padding: 0; }
+.qpsc-root .q-ls-arrow .ikonli-font-icon { -fx-icon-size: 13px; -fx-icon-color: -q-text; }
+.qpsc-root .q-ls-arrow:disabled .ikonli-font-icon { -fx-icon-color: -q-disabled; }
+.qpsc-root .tab-pane > .tab-header-area > .headers-region > .tab.q-ls-tab-warn > .tab-container > .tab-label {
+    -fx-text-fill: -q-warn; -fx-font-weight: bold; }
+.qpsc-root .tab.q-ls-tab-warn .ikonli-font-icon { -fx-icon-color: -q-warn; -fx-icon-size: 13px; }
+.qpsc-root .q-ls-tab-scroll, .qpsc-root .q-ls-tab-scroll > .viewport { -fx-background-color: transparent; }
+
+/* Stage Map: chrome on the window tokens; the map well keeps the canvas's own dark ground. */
+.qpsc-root .q-ls-map-root { -fx-background-color: -q-window; }
+.qpsc-root .q-ls-map-bar { -fx-hgap: 8; -fx-vgap: 6; -fx-padding: 4 6 4 6; -fx-alignment: center-left; -fx-font-size: 11px; }
+.qpsc-root .q-ls-map-bar .button, .qpsc-root .q-ls-map-bar .menu-button { -fx-padding: 2 8 2 8; }
+.qpsc-root .q-ls-map-well { -fx-background-color: #1A1A1A; -fx-border-color: -q-line; -fx-border-width: 1; }
+.qpsc-root .scroll-pane.q-ls-map-scroll, .qpsc-root .scroll-pane.q-ls-map-scroll > .viewport {
+    -fx-background-color: #1A1A1A; }
+.qpsc-root .check-box.q-ls-view-toggle {
+    -fx-text-fill: -q-err; -fx-font-weight: bold; -fx-border-color: -q-err; -fx-border-width: 1;
+    -fx-border-radius: 3; -fx-padding: 4 6 4 6; }
+/* === phase2:live-stage end === */

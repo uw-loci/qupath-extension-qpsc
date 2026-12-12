@@ -23,7 +23,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import loci.formats.FormatTools;
@@ -47,7 +46,6 @@ import qupath.ext.qpsc.model.BackgroundValidationResult;
 import qupath.ext.qpsc.service.microscope.FrameData;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.service.microscope.MicroscopeSocketClient;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.lib.gui.QuPathGUI;
 import qupath.lib.projects.Project;
 
@@ -157,17 +155,17 @@ public final class SnapAction {
 
     private Button buildButton() {
         Button b = new Button();
-        // Layered graphic: "Snap" centered, small down-triangle anchored to the
-        // bottom-right corner to hint that a right-click context menu exists.
+        // "Snap" with a small down-triangle after it, to hint that a right-click context menu
+        // exists.
         // The triangle is decorative -- screen readers will still see the
         // button's accessible text via the centered label.
         Label textLabel = new Label("Snap");
-        Label arrow = new Label("\u25BE"); // U+25BE down-triangle, escaped to keep source ASCII-clean
-        arrow.setStyle("-fx-font-size: 8px; -fx-text-fill: " + ThemeColors.MUTED + "; -fx-padding: 0 1 0 0;");
+        org.kordamp.ikonli.javafx.FontIcon arrow = new org.kordamp.ikonli.javafx.FontIcon("ion4-md-arrow-dropdown");
+        arrow.getStyleClass().add("q-icon-sm");
         arrow.setMouseTransparent(true);
-        StackPane content = new StackPane(textLabel, arrow);
-        StackPane.setAlignment(textLabel, Pos.CENTER);
-        StackPane.setAlignment(arrow, Pos.BOTTOM_RIGHT);
+        // Beside the word, not over it: on top it covered the "p".
+        javafx.scene.layout.HBox content = new javafx.scene.layout.HBox(2, textLabel, arrow);
+        content.setAlignment(Pos.CENTER);
         b.setGraphic(content);
         b.setOnAction(e -> handleSnap());
 

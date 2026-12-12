@@ -81,7 +81,7 @@ public class HistogramView extends VBox {
         canvas.heightProperty().addListener((obs, oldVal, newVal) -> drawHistogram());
 
         meanLabel = new Label("Mean: --");
-        meanLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11;");
+        meanLabel.getStyleClass().add("q-ls-mono");
         meanLabel.setPadding(new Insets(2, 0, 2, 0));
 
         minLabel = new Label("Min: 0");

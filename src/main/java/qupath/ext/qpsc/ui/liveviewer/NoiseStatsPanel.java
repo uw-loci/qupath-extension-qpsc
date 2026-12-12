@@ -14,7 +14,6 @@ import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.service.microscope.FrameData;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.service.microscope.MicroscopeSocketClient;
-import qupath.ext.qpsc.ui.ThemeColors;
 
 /**
  * Collapsible panel for Live Viewer showing per-channel noise statistics.
@@ -46,14 +45,12 @@ public class NoiseStatsPanel extends TitledPane {
     private final Label greenName = new Label("Green");
     private final Label blueName = new Label("Blue");
 
-    private static final String RED_STYLE =
-            "-fx-text-fill: " + ThemeColors.ERROR + "; -fx-font-weight: bold; -fx-font-size: 10px;";
-    private static final String GREEN_STYLE =
-            "-fx-text-fill: " + ThemeColors.SUCCESS + "; -fx-font-weight: bold; -fx-font-size: 10px;";
-    private static final String BLUE_STYLE =
-            "-fx-text-fill: " + ThemeColors.INFO + "; -fx-font-weight: bold; -fx-font-size: 10px;";
-    private static final String MONO_STYLE =
-            "-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-weight: bold; -fx-font-size: 10px;";
+    /** Channel-name color classes (qpsc.css block phase2:live-stage); the name says it too. */
+    private static final String RED_STYLE = "q-ls-ch-red";
+
+    private static final String GREEN_STYLE = "q-ls-ch-green";
+    private static final String BLUE_STYLE = "q-ls-ch-blue";
+    private static final String MONO_STYLE = "q-ls-muted";
 
     private final Button measureButton;
     private final Label measureStatus;
@@ -69,6 +66,7 @@ public class NoiseStatsPanel extends TitledPane {
 
         VBox content = new VBox(5);
         content.setPadding(new Insets(5));
+        content.getStyleClass().add("q-ls-panel");
 
         // Grid: Channel | Mean | StdDev | SNR
         GridPane grid = new GridPane();
@@ -82,21 +80,21 @@ public class NoiseStatsPanel extends TitledPane {
         grid.add(createHeaderLabel("SNR"), 3, 0);
 
         // Red row
-        redName.setStyle(RED_STYLE);
+        setChannelClass(redName, RED_STYLE);
         grid.add(redName, 0, 1);
         grid.add(redMean, 1, 1);
         grid.add(redStd, 2, 1);
         grid.add(redSnr, 3, 1);
 
         // Green row
-        greenName.setStyle(GREEN_STYLE);
+        setChannelClass(greenName, GREEN_STYLE);
         grid.add(greenName, 0, 2);
         grid.add(greenMean, 1, 2);
         grid.add(greenStd, 2, 2);
         grid.add(greenSnr, 3, 2);
 
         // Blue row
-        blueName.setStyle(BLUE_STYLE);
+        setChannelClass(blueName, BLUE_STYLE);
         grid.add(blueName, 0, 3);
         grid.add(blueMean, 1, 3);
         grid.add(blueStd, 2, 3);
@@ -104,11 +102,10 @@ public class NoiseStatsPanel extends TitledPane {
 
         // Measure button and status
         measureButton = new Button("Measure (10 frames)");
-        measureButton.setStyle("-fx-font-size: 10px;");
         measureButton.setOnAction(e -> runMultiFrameMeasurement());
 
         measureStatus = new Label("");
-        measureStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        setStatusClass("q-ls-muted");
 
         HBox buttonRow = new HBox(10, measureButton, measureStatus);
         buttonRow.setAlignment(Pos.CENTER_LEFT);
@@ -167,11 +164,11 @@ public class NoiseStatsPanel extends TitledPane {
         Platform.runLater(() -> {
             if (rgb) {
                 redName.setText("Red");
-                redName.setStyle(RED_STYLE);
+                setChannelClass(redName, RED_STYLE);
                 greenName.setText("Green");
-                greenName.setStyle(GREEN_STYLE);
+                setChannelClass(greenName, GREEN_STYLE);
                 blueName.setText("Blue");
-                blueName.setStyle(BLUE_STYLE);
+                setChannelClass(blueName, BLUE_STYLE);
                 redMean.setText(String.format("%.1f", means[0]));
                 greenMean.setText(String.format("%.1f", means[1]));
                 blueMean.setText(String.format("%.1f", means[2]));
@@ -184,7 +181,7 @@ public class NoiseStatsPanel extends TitledPane {
             } else {
                 // Monochrome: one "Mono" row, blank the other two.
                 redName.setText("Mono");
-                redName.setStyle(MONO_STYLE);
+                setChannelClass(redName, MONO_STYLE);
                 greenName.setText("");
                 blueName.setText("");
                 redMean.setText(String.format("%.1f", means[0]));
@@ -206,7 +203,7 @@ public class NoiseStatsPanel extends TitledPane {
     private void runMultiFrameMeasurement() {
         measureButton.setDisable(true);
         measureStatus.setText("Measuring...");
-        measureStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        setStatusClass("q-ls-muted");
 
         Thread thread = new Thread(() -> {
             try {
@@ -224,14 +221,14 @@ public class NoiseStatsPanel extends TitledPane {
                     greenSnr.setText(String.format("%.1f", result.greenSNR()));
                     blueSnr.setText(String.format("%.1f", result.blueSNR()));
                     measureStatus.setText("Temporal (10 frames)");
-                    measureStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+                    setStatusClass("q-ls-ok");
                     measureButton.setDisable(false);
                 });
             } catch (Exception e) {
                 logger.error("Failed to measure noise: {}", e.getMessage());
                 Platform.runLater(() -> {
                     measureStatus.setText("Error: " + e.getMessage());
-                    measureStatus.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                    setStatusClass("q-ls-err");
                     measureButton.setDisable(false);
                 });
             }
@@ -240,15 +237,25 @@ public class NoiseStatsPanel extends TitledPane {
         thread.start();
     }
 
+    private static void setChannelClass(Label label, String cls) {
+        label.getStyleClass().removeAll(RED_STYLE, GREEN_STYLE, BLUE_STYLE, MONO_STYLE);
+        label.getStyleClass().addAll(cls, "q-ls-bold");
+    }
+
+    private void setStatusClass(String cls) {
+        measureStatus.getStyleClass().removeAll("q-ls-muted", "q-ls-ok", "q-ls-err");
+        measureStatus.getStyleClass().add(cls);
+    }
+
     private static Label createHeaderLabel(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        label.getStyleClass().addAll("q-ls-bold", "q-ls-muted");
         return label;
     }
 
     private static Label createValueLabel() {
         Label label = new Label("--");
-        label.setStyle("-fx-font-size: 10px; -fx-font-family: monospace;");
+        label.getStyleClass().add("q-ls-mono");
         label.setMinWidth(50);
         return label;
     }

@@ -35,6 +35,7 @@ import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -62,8 +63,8 @@ import qupath.ext.qpsc.service.microscope.FrameData;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.service.microscope.MountedHardware;
 import qupath.ext.qpsc.state.ModalityState;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
+import qupath.ext.qpsc.ui.style.StatusFooter;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.lib.gui.QuPathGUI;
 
@@ -106,7 +107,11 @@ public class LiveViewerWindow {
     /** How long the Stop button waits for the run to end before it can be pressed again. */
     private static final long STOP_RETRY_AFTER_MS = 30_000;
 
-    private static final String STOP_READY_STYLE = "-fx-base: #b00020; -fx-text-fill: white;";
+    /** Button state classes (qpsc.css, block phase2:live-stage): filled ok / danger / busy. */
+    static final String STATE_ON = "q-ls-on";
+
+    static final String STATE_DANGER = "q-ls-danger";
+    static final String STATE_BUSY = "q-ls-busy";
     private javafx.animation.Timeline acquisitionWatch;
 
     /** Stops the autofocus feed when the window closes. */
@@ -209,6 +214,9 @@ public class LiveViewerWindow {
     // Thread pools
     private ScheduledExecutorService framePoller;
     private Label hardwareBanner;
+
+    /** Connection, stage position and modality | objective under the status line. */
+    private StatusFooter statusFooter;
     /** Puts the server status (ServerStatusMonitor) in the banner while this window is open. */
     private qupath.ext.qpsc.service.microscope.ServerStatusMonitor.Listener hardwareStatusListener;
     /** Set while the server leaves a status request unanswered; the banner says so. */
@@ -464,7 +472,7 @@ public class LiveViewerWindow {
             return;
         }
         autofocusButton.setText("Cancel Autofocus");
-        autofocusButton.setStyle("-fx-base: #E57373;");
+        setButtonState(autofocusButton, STATE_DANGER);
         autofocusButton.setTooltip(new Tooltip("Autofocus running (after a stage jump: multi-slide slot or "
                 + "single-tile refinement). Click to cancel (Z is restored to the start position)."));
         autofocusButton.setDisable(false);
@@ -482,7 +490,7 @@ public class LiveViewerWindow {
         externalAutofocusCancel = null;
         if (autofocusButton != null) {
             autofocusButton.setText("Autofocus");
-            autofocusButton.setStyle("");
+            setButtonState(autofocusButton, null);
             autofocusButton.setTooltip(new Tooltip(STREAMING_AF_TOOLTIP));
             autofocusButton.setDisable(!liveActive);
         }
@@ -1055,7 +1063,7 @@ public class LiveViewerWindow {
 
         // Toolbar with Live toggle button and display scale selector
         liveToggleButton = new Button("Live: OFF");
-        liveToggleButton.setStyle("-fx-font-weight: bold;");
+        liveToggleButton.getStyleClass().add("q-ls-strong");
         updateLiveButtonStyle(false);
         liveToggleButton.setOnAction(e -> toggleLiveMode());
 
@@ -1149,7 +1157,6 @@ public class LiveViewerWindow {
         // Stage control toggle button
         stageControlToggle = new ToggleButton("Stage Control");
         stageControlToggle.setSelected(true);
-        stageControlToggle.setStyle("-fx-font-size: 11px;");
         stageControlToggle.setTooltip(new Tooltip("Show/hide stage control panel"));
 
         // Toggle for the XYZ(R) position overlay on the live image. Bound
@@ -1157,7 +1164,6 @@ public class LiveViewerWindow {
         // pane stay in sync, and the overlay label (which binds to the same
         // preference) shows/hides accordingly.
         positionOverlayToggle = new ToggleButton("XYZ");
-        positionOverlayToggle.setStyle("-fx-font-size: 11px;");
         positionOverlayToggle.setTooltip(
                 new Tooltip("Show/hide the current XYZ(R) stage position overlaid on the live image"));
         positionOverlayToggle
@@ -1167,7 +1173,6 @@ public class LiveViewerWindow {
         // Toggle that docks the Histogram & Contrast + Noise Stats panel on the
         // right (vertical) instead of below the image, to use horizontal space.
         histogramDockToggle = new ToggleButton("Hist: Right");
-        histogramDockToggle.setStyle("-fx-font-size: 11px;");
         histogramDockToggle.setTooltip(new Tooltip("Dock the Histogram & Contrast + Noise Stats panel on the\n"
                 + "right (vertical histogram) instead of below the image."));
 
@@ -1182,15 +1187,12 @@ public class LiveViewerWindow {
                 liveActiveProperty,
                 this::updateStatus);
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         Button docHelpButton = DocumentationHelper.createHelpButton("liveViewer");
 
         // Shown only while an acquisition holds the stage: the one control in this window
         // that reaches a run whose progress dialog is gone.
         stopAcquisitionButton = new Button("Stop acquisition");
-        stopAcquisitionButton.setStyle(STOP_READY_STYLE);
+        setButtonState(stopAcquisitionButton, STATE_DANGER);
         stopAcquisitionButton.setTooltip(
                 new Tooltip("Stop the running acquisition. The current tile finishes, then the microscope stops; "
                         + "already-acquired data is kept."));
@@ -1211,6 +1213,7 @@ public class LiveViewerWindow {
         acquisitionWatch =
                 new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), e -> {
                     MicroscopeController mc = MicroscopeController.getInstance();
+                    updateFooterConnection(mc);
                     boolean active = mc != null && mc.isAcquisitionActive();
                     if (active != stopAcquisitionButton.isVisible()) {
                         stopAcquisitionButton.setVisible(active);
@@ -1229,23 +1232,22 @@ public class LiveViewerWindow {
                 }));
         acquisitionWatch.setCycleCount(javafx.animation.Timeline.INDEFINITE);
         acquisitionWatch.play();
-        HBox toolbar = new HBox(
-                8,
-                liveToggleButton,
-                stopAcquisitionButton,
-                autofocusButton,
-                focusRangeCombo,
-                showTilesCheckBox,
-                snapButton,
-                positionOverlayToggle,
-                histogramDockToggle,
-                spacer,
-                stageControlToggle,
-                scaleLabel,
-                scaleCombo);
-        if (docHelpButton != null) toolbar.getChildren().add(docHelpButton);
-        toolbar.setPadding(new Insets(4, 8, 4, 8));
-        toolbar.setAlignment(Pos.CENTER_LEFT);
+        // A wrapping row of groups: when the window is too narrow for one row, a group moves to
+        // a second row whole instead of every control shrinking until its label reads "...".
+        FlowPane toolbar = new FlowPane(
+                toolbarGroup(liveToggleButton, stopAcquisitionButton, autofocusButton, focusRangeCombo),
+                toolbarGroup(showTilesCheckBox, snapButton),
+                toolbarGroup(positionOverlayToggle, histogramDockToggle, stageControlToggle),
+                docHelpButton == null
+                        ? toolbarGroup(scaleLabel, scaleCombo)
+                        : toolbarGroup(scaleLabel, scaleCombo, docHelpButton));
+        toolbar.getStyleClass().add("q-ls-toolbar");
+        for (ToggleButton t : new ToggleButton[] {positionOverlayToggle, histogramDockToggle, stageControlToggle}) {
+            t.getStyleClass().add("q-ls-compact");
+        }
+        toolbar.setMinWidth(0);
+        // A small preferred wrap length: the window hands the real width down when it lays out.
+        toolbar.setPrefWrapLength(100);
 
         // Image display
         imageView = new ImageView();
@@ -1267,7 +1269,7 @@ public class LiveViewerWindow {
 
         // Container with scroll support for large images at explicit scale
         scrollPane = new ScrollPane();
-        scrollPane.setStyle("-fx-background-color: black;");
+        scrollPane.getStyleClass().add("q-ls-image");
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         scrollPane.setPannable(true); // Allow drag-to-pan
@@ -1281,6 +1283,7 @@ public class LiveViewerWindow {
         // by the toolbar toggle). Mouse-transparent so it never blocks clicks.
         positionOverlayLabel = new Label();
         positionOverlayLabel.setMouseTransparent(true);
+        positionOverlayLabel.getStyleClass().add("q-ls-overlay");
         StackPane.setAlignment(positionOverlayLabel, Pos.TOP_LEFT);
         StackPane.setMargin(positionOverlayLabel, new Insets(6));
         positionOverlayLabel.visibleProperty().bind(QPPreferenceDialog.showLiveViewerPositionOverlayProperty());
@@ -1289,14 +1292,17 @@ public class LiveViewerWindow {
 
         // Inner container for centering when image is smaller than viewport
         imageContainer = new StackPane(imageView, fovOverlayCanvas, positionOverlayLabel);
-        imageContainer.setStyle("-fx-background-color: black;");
+        imageContainer.getStyleClass().add("q-ls-image");
         imageContainer.setAlignment(Pos.CENTER);
         scrollPane.setContent(imageContainer);
 
         // Refresh the readout when the position changes (reuse the shared
         // StagePositionManager poller -- no new poll loop) and when the overlay
         // is switched on. Update the styling when the font-size pref changes.
-        positionListener = evt -> Platform.runLater(this::updatePositionOverlay);
+        positionListener = evt -> Platform.runLater(() -> {
+            updatePositionOverlay();
+            updateFooterPosition();
+        });
         StagePositionManager.getInstance().addPropertyChangeListener(positionListener);
         QPPreferenceDialog.showLiveViewerPositionOverlayProperty()
                 .addListener((obs, was, now) -> Platform.runLater(this::updatePositionOverlay));
@@ -1320,6 +1326,7 @@ public class LiveViewerWindow {
         stageControlPanel = new StageControlPanel();
         stageControlPanel.setLiveActiveProperty(liveActiveProperty);
         stageControlPanel.setOnHardwareChanged(() -> {
+            updateFooterObjective();
             updateFovLabel();
             updateFocusRangeOptions();
             updateWindowTitle();
@@ -1361,16 +1368,18 @@ public class LiveViewerWindow {
 
         // Status bar with FoV and cursor pixel readout
         statusLabel = new Label("Ready - press Live to start");
-        statusLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11;");
+        statusLabel.getStyleClass().add("q-ls-mono");
         fovLabel = new Label("FoV: --");
-        fovLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11; -fx-font-weight: bold;");
+        fovLabel.getStyleClass().addAll("q-ls-mono", "q-ls-bold");
         cursorLabel = new Label("Pixel: --");
-        cursorLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11;");
+        cursorLabel.getStyleClass().add("q-ls-mono");
         Region statusSpacer = new Region();
         HBox.setHgrow(statusSpacer, Priority.ALWAYS);
-        HBox statusBar = new HBox(8, statusLabel, statusSpacer, fovLabel, cursorLabel);
-        statusBar.setPadding(new Insets(4));
-        statusBar.setAlignment(Pos.CENTER_LEFT);
+        statusLabel.setMinWidth(0);
+        fovLabel.setMinWidth(Region.USE_PREF_SIZE);
+        cursorLabel.setMinWidth(Region.USE_PREF_SIZE);
+        HBox statusBar = new HBox(statusLabel, statusSpacer, fovLabel, cursorLabel);
+        statusBar.getStyleClass().add("q-ls-statusbar");
         // Every autofocus the microscope runs, whoever started it, shows here. Subscribed once
         // the status label exists: subscribing replays the latest search into it at once.
         autofocusFeedUnsubscribe = AutofocusFeed.getInstance().subscribe(this::onAutofocusEvent);
@@ -1390,12 +1399,16 @@ public class LiveViewerWindow {
         // while everything answers.
         hardwareBanner = new Label();
         hardwareBanner.setWrapText(true);
-        hardwareBanner.setStyle("-fx-text-fill: white; -fx-background-color: " + ThemeColors.ERROR
-                + "; -fx-padding: 3 6 3 6; -fx-font-weight: bold;");
+        hardwareBanner.getStyleClass().add("q-ls-banner-err");
         hardwareBanner.setVisible(false);
         hardwareBanner.setManaged(false);
         hardwareBanner.setMaxWidth(Double.MAX_VALUE);
-        bottomPane = new VBox(hardwareBanner, statusBar);
+        // Connection, stage position and "modality | objective", in words (StatusFooter).
+        statusFooter = new StatusFooter();
+        bottomPane = new VBox(hardwareBanner, statusBar, statusFooter);
+        updateFooterConnection(MicroscopeController.getInstance());
+        updateFooterPosition();
+        updateFooterObjective();
         startHardwareStatusPolling();
         imageColumn = new VBox(scrollPane);
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
@@ -1612,13 +1625,96 @@ public class LiveViewerWindow {
         }
     }
 
+    /** One toolbar group: its controls never shrink below their labels. */
+    private static HBox toolbarGroup(javafx.scene.Node... nodes) {
+        for (javafx.scene.Node n : nodes) {
+            if (n instanceof Region r) {
+                r.setMinWidth(Region.USE_PREF_SIZE);
+            }
+        }
+        HBox group = new HBox(nodes);
+        group.getStyleClass().add("q-ls-group");
+        return group;
+    }
+
+    /**
+     * Puts one filled state on a button (qpsc.css block phase2:live-stage), or none.
+     *
+     * @param button the button
+     * @param state {@link #STATE_ON}, {@link #STATE_DANGER}, {@link #STATE_BUSY}, or null for plain
+     */
+    static void setButtonState(Button button, String state) {
+        button.getStyleClass().removeAll(STATE_ON, STATE_DANGER, STATE_BUSY);
+        if (state != null) {
+            button.getStyleClass().add(state);
+        }
+    }
+
+    /** FoV readout in the error color (no config, unknown objective, no pixel size) or plain. */
+    private void setFovError(boolean error) {
+        fovLabel.getStyleClass().remove("q-ls-err");
+        if (error) {
+            fovLabel.getStyleClass().add("q-ls-err");
+        }
+    }
+
+    /** Footer connection state: either socket connected counts as connected. FX thread. */
+    private void updateFooterConnection(MicroscopeController mc) {
+        if (statusFooter == null) {
+            return;
+        }
+        boolean connected = false;
+        try {
+            connected = mc != null && mc.isConnected();
+        } catch (RuntimeException e) {
+            logger.debug("Connection state unavailable: {}", e.getMessage());
+        }
+        if (connected) {
+            statusFooter.setConnection(
+                    StatusFooter.Connection.CONNECTED,
+                    "Connected (" + QPPreferenceDialog.getMicroscopeServerHost() + ":"
+                            + QPPreferenceDialog.getMicroscopeServerPort() + ")");
+        } else {
+            statusFooter.setConnection(StatusFooter.Connection.DISCONNECTED, "Not connected");
+        }
+    }
+
+    /** Footer stage position from the shared poller's cache; NaN shows "Stage position unknown". */
+    private void updateFooterPosition() {
+        if (statusFooter == null) {
+            return;
+        }
+        StagePositionManager mgr = StagePositionManager.getInstance();
+        double x = mgr.getX();
+        double y = mgr.getY();
+        double z = mgr.getZ();
+        statusFooter.setStagePosition(
+                Double.isNaN(x) ? null : x, Double.isNaN(y) ? null : y, Double.isNaN(z) ? null : z);
+    }
+
+    /** Footer objective: the detected objective's magnification, else its id, else nothing. */
+    private void updateFooterObjective() {
+        if (statusFooter == null || stageControlPanel == null) {
+            return;
+        }
+        String objId = stageControlPanel.getCurrentObjectiveId();
+        String mag = ObjectiveUtils.extractMagnification(objId);
+        if (mag != null && !mag.isBlank()) {
+            statusFooter.objectiveProperty().set(mag);
+        } else if (objId != null && !objId.isBlank() && !"Unknown".equals(objId)) {
+            statusFooter.objectiveProperty().set(objId);
+        } else {
+            statusFooter.objectiveProperty().set("");
+        }
+    }
+
     private void updateLiveButtonStyle(boolean active) {
         if (active) {
             liveToggleButton.setText("Live: ON");
-            liveToggleButton.setStyle("-fx-font-weight: bold; -fx-base: #4CAF50;");
+            setButtonState(liveToggleButton, STATE_ON);
         } else {
             liveToggleButton.setText("Live: OFF");
-            liveToggleButton.setStyle("-fx-font-weight: bold; -fx-base: #9E9E9E;");
+            setButtonState(liveToggleButton, null);
         }
         updateLiveBorder(active);
     }
@@ -1635,11 +1731,9 @@ public class LiveViewerWindow {
         if (imageContainer == null) {
             return;
         }
+        imageContainer.getStyleClass().remove("q-ls-live");
         if (active) {
-            imageContainer.setStyle(
-                    "-fx-background-color: black; -fx-border-color: #4CAF50; -fx-border-width: 3; -fx-border-insets: 0;");
-        } else {
-            imageContainer.setStyle("-fx-background-color: black;");
+            imageContainer.getStyleClass().add("q-ls-live");
         }
     }
 
@@ -1653,9 +1747,8 @@ public class LiveViewerWindow {
             return;
         }
         String emSize = QPPreferenceDialog.getLiveViewerPositionFontSize().getFontSize();
-        positionOverlayLabel.setStyle("-fx-font-family: monospace; -fx-text-fill: white; "
-                + "-fx-background-color: rgba(0,0,0,0.55); -fx-padding: 3 8 3 8; -fx-background-radius: 4; "
-                + "-fx-font-size: " + emSize + ";");
+        // Colors and padding come from the q-ls-overlay class; the size is a preference.
+        positionOverlayLabel.setStyle("-fx-font-size: " + emSize + ";");
     }
 
     /**
@@ -1712,7 +1805,7 @@ public class LiveViewerWindow {
         }
         boolean enabled = liveActive;
         autofocusButton.setText("Autofocus");
-        autofocusButton.setStyle("");
+        setButtonState(autofocusButton, null);
         autofocusButton.setDisable(!enabled);
         focusRangeCombo.setDisable(!enabled);
     }
@@ -1923,7 +2016,7 @@ public class LiveViewerWindow {
 
         sweepRunning = true;
         autofocusButton.setText("Cancel Autofocus");
-        autofocusButton.setStyle("-fx-base: #E57373;");
+        setButtonState(autofocusButton, STATE_DANGER);
         autofocusButton.setTooltip(new Tooltip(
                 "Sweep autofocus running on the server. Click to cancel " + "(Z is restored to the start position)."));
         autofocusButton.setDisable(false);
@@ -1959,7 +2052,7 @@ public class LiveViewerWindow {
             Platform.runLater(() -> {
                 sweepRunning = false;
                 autofocusButton.setText("Autofocus");
-                autofocusButton.setStyle("");
+                setButtonState(autofocusButton, null);
                 autofocusButton.setTooltip(new Tooltip(STREAMING_AF_TOOLTIP));
                 autofocusButton.setDisable(!liveActive);
                 focusRangeCombo.setDisable(!liveActive);
@@ -2048,7 +2141,7 @@ public class LiveViewerWindow {
         // Cancel button -- a second click routes to the cancel branch at the
         // top of handleStreamingFocus(). Sweep / range / live stay disabled.
         autofocusButton.setText("Cancel Autofocus");
-        autofocusButton.setStyle("");
+        setButtonState(autofocusButton, null);
         autofocusButton.setTooltip(new Tooltip("Click to cancel the running autofocus scan.\n"
                 + "Z is restored to the position autofocus started from."));
         autofocusButton.setDisable(false);
@@ -2090,7 +2183,7 @@ public class LiveViewerWindow {
                         t.start();
                     }
                     autofocusButton.setText("Autofocus");
-                    autofocusButton.setStyle("");
+                    setButtonState(autofocusButton, null);
                     autofocusButton.setTooltip(new Tooltip(STREAMING_AF_TOOLTIP));
                     autofocusButton.setDisable(!liveActive);
 
@@ -2643,34 +2736,30 @@ public class LiveViewerWindow {
             MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstanceIfAvailable();
             if (mgr == null) {
                 fovLabel.setText("FoV: no config");
-                fovLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11; "
-                        + "-fx-font-weight: bold; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                setFovError(true);
                 return;
             }
             String objId = stageControlPanel != null ? stageControlPanel.getCurrentObjectiveId() : null;
             String detId = stageControlPanel != null ? stageControlPanel.getCurrentDetectorId() : null;
             if (objId == null || "Unknown".equals(objId) || detId == null || "Unknown".equals(detId)) {
                 fovLabel.setText("FoV: unknown obj");
-                fovLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11; "
-                        + "-fx-font-weight: bold; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                setFovError(true);
                 return;
             }
             Double pixelSize = mgr.getHardwarePixelSize(objId, detId);
             int[] dims = mgr.getDetectorDimensions(detId);
             if (pixelSize == null || pixelSize <= 0 || dims == null) {
                 fovLabel.setText("FoV: no pixel size");
-                fovLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11; "
-                        + "-fx-font-weight: bold; -fx-text-fill: " + ThemeColors.ERROR + ";");
+                setFovError(true);
                 return;
             }
             double fovW = dims[0] * pixelSize;
             double fovH = dims[1] * pixelSize;
             fovLabel.setText(String.format("FoV: %.0f x %.0f um", fovW, fovH));
-            fovLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11; -fx-font-weight: bold;");
+            setFovError(false);
         } catch (Exception e) {
             fovLabel.setText("FoV: error");
-            fovLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11; "
-                    + "-fx-font-weight: bold; -fx-text-fill: " + ThemeColors.ERROR + ";");
+            setFovError(true);
         }
     }
 
@@ -2930,7 +3019,7 @@ public class LiveViewerWindow {
         stopPendingSinceMs = System.currentTimeMillis();
         stopAcquisitionButton.setDisable(true);
         stopAcquisitionButton.setText("Stopping...");
-        stopAcquisitionButton.setStyle("");
+        setButtonState(stopAcquisitionButton, null);
     }
 
     /** The red, pressable Stop button. */
@@ -2938,7 +3027,7 @@ public class LiveViewerWindow {
         stopPendingSinceMs = 0;
         stopAcquisitionButton.setDisable(false);
         stopAcquisitionButton.setText("Stop acquisition");
-        stopAcquisitionButton.setStyle(STOP_READY_STYLE);
+        setButtonState(stopAcquisitionButton, STATE_DANGER);
     }
 
     private void updateStatus(String text) {
@@ -2994,7 +3083,7 @@ public class LiveViewerWindow {
         if (ownSearch) return;
         if (start != null) {
             autofocusButton.setText("Autofocusing...");
-            autofocusButton.setStyle("-fx-base: #FFB74D;");
+            setButtonState(autofocusButton, STATE_BUSY);
             autofocusButton.setDisable(true);
             autofocusButton.setTooltip(
                     new Tooltip("The microscope is focusing: " + start.describe() + ".\nThe Z bar shows its scores."));

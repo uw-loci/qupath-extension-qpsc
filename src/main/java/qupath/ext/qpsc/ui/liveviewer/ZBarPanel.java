@@ -23,6 +23,7 @@ import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.LinearGradient;
@@ -212,8 +213,8 @@ public class ZBarPanel extends HBox {
 
         Label coarseLbl = new Label("Coarse");
         Label fineLbl = new Label("Fine");
-        coarseLbl.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
-        fineLbl.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+        coarseLbl.getStyleClass().add("q-ls-head");
+        fineLbl.getStyleClass().add("q-ls-head");
 
         HBox coarseHeader = new HBox(4, coarseLbl, coarseEdit);
         coarseHeader.setAlignment(Pos.CENTER_LEFT);
@@ -324,7 +325,8 @@ public class ZBarPanel extends HBox {
 
     private Button makeEllipsisButton(Runnable onClick) {
         Button btn = new Button("...");
-        btn.setStyle("-fx-font-size: 10px; -fx-padding: 0 4 0 4;");
+        btn.getStyleClass().add("q-ls-help");
+        btn.setMinWidth(Region.USE_PREF_SIZE);
         btn.setOnAction(e -> onClick.run());
         return btn;
     }
