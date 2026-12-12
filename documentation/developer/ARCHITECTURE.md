@@ -358,7 +358,17 @@ Server side, `--demo` replaces the Pycro-Manager `Core`/`Studio` with `microscop
 The UI layer uses JavaFX exclusively. The `ui/` package itself holds shared pieces such as
 `DialogOwner`, `UserErrors`, `ThemeColors`, `UIFunctions` and `QpscWindows`. Dialogs live in
 subpackages by topic: `acquisition/`, `alignment/`, `background/`, `calibration/`, `focus/`,
-`connection/`, `liveviewer/`, `stagemap/`, `setupwizard/`, `components/`. Key components:
+`connection/`, `liveviewer/`, `stagemap/`, `setupwizard/`, `components/`.
+
+`ui/style/` holds the look of every window: `qpsc.css`, the UI kit (`ModalityBand`,
+`ModalityStripe`, `ModalityChip`, `Card`, `SectionRail`, `StatusFooter`), the modality color
+rule (`ModalityColors`, `ModalityPalette`) and `QpscWindowStyler`, a listener on
+`Window.getWindows()` installed at startup that gives each window QPSC shows the stylesheet and
+the modality cue and leaves QuPath's and other extensions' windows alone. `QpscStyle` is its one
+public API (marks for neutral or own-cue windows, `registerFamilyPackage` for PPM). Design and
+the rules it follows: `claude-reports/design/2026-12-12_qpsc-window-styling.md` in the monorepo.
+
+Key components:
 
 | Component | Purpose |
 |-----------|---------|

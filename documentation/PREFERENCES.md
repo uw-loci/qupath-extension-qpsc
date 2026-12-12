@@ -61,6 +61,7 @@ This document provides comprehensive documentation for all QPSC preferences avai
 | [Metadata Propagation Prefix](#metadata-propagation-prefix) | String | OCR | Prefix for inherited metadata |
 | [Live Viewer: Position Overlay Text Size](#live-viewer-position-overlay-text-size) | Choice | (QuPath location size) | Text size for the position overlay |
 | [Live Viewer: Dock Histogram Right](#live-viewer-dock-histogram-right) | Boolean | OFF | Dock the histogram + noise stats on the right (vertical) instead of below the image |
+| [Modality colors](#modality-colors) | Button | (suggested per modality) | Opens the window that sets each modality's window color |
 
 ---
 
@@ -1625,6 +1626,44 @@ labels and buttons stay horizontal for readability). This preference is bound to
 **Hist: Right** toggle button on the Live Viewer toolbar, so toggling either one
 updates the other. Useful on wide monitors where vertical space below the image is
 scarce.
+
+---
+
+## Modality Colors
+
+Every QuPath SCope window shows which modality it belongs to: a thin colored line at the top
+and a chip with the modality's name and icon (for example **PPM**) beside the title. Windows
+that belong to no modality (connection, Stage Map, setup wizard, bug report) show a gray line and
+a **No modality** chip. The name and icon are always there, so the color is a second cue, never
+the only one. QuPath's own windows are not changed.
+
+### Modality colors
+
+| Property | Value |
+|----------|-------|
+| Type | Button (**Modality colors...**), opens "QPSC Preferences - Modality Colors" |
+| Default | Each modality gets a suggested color the first time it is used |
+| Requires Restart | No |
+
+**Description:**
+One row per modality in the microscope configuration, with a sample of its color on QuPath's
+light and dark themes, a color picker and **Suggest**.
+
+- **You choose the hue.** The picker keeps only the hue of the color you pick (and whether it is
+  a deep or a base tone); the lightness is set for each theme so the color stays at least 3:1
+  against the window in both the light and the dark theme. So the color you see in the picker
+  can differ a little from the one the windows use.
+- **Suggest** picks the hue most distinct from every color already in use, judged for normal
+  vision and the three kinds of color blindness, in both themes. The gray of "No modality" and
+  the blue of the buttons count as in use.
+- When two colors are too close to tell apart reliably, the window says which pair and by how
+  much. Up to three modalities can all be told apart by color for every viewer; with more, some
+  pair is close for someone, and the name and icon on each window carry the difference.
+- **Reset to Suggested** replaces every color with the suggested sequence. **Apply** stores the
+  colors; open windows change at once. **Cancel** keeps the stored ones.
+
+Colors are stored per modality name in QuPath's preferences (`qpscModalityColors`), so they
+follow you across projects and microscopes that use the same modality names.
 
 ---
 
