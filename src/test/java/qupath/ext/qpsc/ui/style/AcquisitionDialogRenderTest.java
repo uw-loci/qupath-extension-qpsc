@@ -154,14 +154,34 @@ class AcquisitionDialogRenderTest {
             Scene scene = FxSupport.themedScene(pane, theme, w, h);
             Object layout = field(builder, "layout");
             SectionRail rail = (SectionRail) field(layout, "rail");
+            @SuppressWarnings("unchecked")
+            javafx.scene.control.ComboBox<String> modalityBox =
+                    (javafx.scene.control.ComboBox<String>) field(builder, "modalityBox");
+            // Every section with the first modality, then the hardware and modality sections with
+            // each other modality, whose panels differ.
+            List<String[]> shots = new ArrayList<>();
+            List<String> modalities = new ArrayList<>(modalityBox.getItems());
             for (SectionRail.Section s : rail.getSections()) {
+                shots.add(new String[] {modalities.get(0), s.titleProperty().get()});
+            }
+            for (String m : modalities.subList(1, modalities.size())) {
+                shots.add(new String[] {m, "Hardware Configuration"});
+                shots.add(new String[] {m, "Modality-Specific Options"});
+            }
+            for (String[] shot : shots) {
+                modalityBox.setValue(shot[0]);
+                SectionRail.Section s = rail.getSections().stream()
+                        .filter(x -> x.titleProperty().get().equals(shot[1]))
+                        .findFirst()
+                        .orElseThrow();
                 rail.select(s);
                 FxSupport.settle(pane, w, h);
                 pane.snapshot(null, null);
                 FxSupport.settle(pane, w, h);
                 WritableImage img = FxSupport.snapshot(pane);
                 String section = s.titleProperty().get();
-                String tag = name + "_" + section.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "-") + "_"
+                String tag = name + "_" + shot[0].toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "-") + "_"
+                        + section.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "-") + "_"
                         + theme.name().toLowerCase(Locale.ROOT) + "_" + (int) w + "x" + (int) h;
                 FxSupport.writePng(img, FxSupport.renderDir().resolve(tag + ".png"));
                 for (String f : StyleAudit.scan(pane, w)) {

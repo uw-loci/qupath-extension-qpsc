@@ -164,9 +164,20 @@ final class AcquisitionRailLayout {
         return e;
     }
 
-    /** Adds the Summary page, which lists the key value of every other section. */
-    void addSummarySection() {
-        summaryEntry = addSection("Summary", "ion4-md-list", summaryGrid, Kind.SUMMARY);
+    /**
+     * Adds the Summary page: the key value of every other section, then the full acquisition
+     * estimate.
+     *
+     * @param estimateTiles tiles showing every preview figure (see {@link #mirrorTile})
+     */
+    void addSummarySection(Node... estimateTiles) {
+        Label caption = new Label("Acquisition estimate");
+        caption.getStyleClass().add("q-card-title");
+        FlowPane flow = new FlowPane(8, 8, estimateTiles);
+        flow.setMinWidth(0);
+        summaryGrid.widthProperty().addListener((obs, o, n) -> flow.setPrefWrapLength(Math.max(180, n.doubleValue())));
+        VBox page = new VBox(14, summaryGrid, caption, flow);
+        summaryEntry = addSection("Summary", "ion4-md-list", page, Kind.SUMMARY);
     }
 
     /** Pins nodes under the shown section, in order (error list, preview, notes). */
@@ -221,15 +232,15 @@ final class AcquisitionRailLayout {
     }
 
     /**
-     * Stops every one-line label, check box, radio button and button in {@code node} from
-     * shrinking below its text, so a narrow window wraps or scrolls instead of cutting words.
-     * Text fields and combo boxes still shrink.
+     * Stops every short label, check box, radio button and button in {@code node} from
+     * shrinking below its text, and lets the long ones wrap, so a narrow window wraps instead of
+     * cutting words. Text fields and combo boxes still shrink.
      */
     static void keepLabelsWhole(Node node) {
-        if ((node instanceof CheckBox || node instanceof RadioButton)
+        if ((node instanceof CheckBox || node instanceof RadioButton || node instanceof Label)
                 && ((Labeled) node).getText() != null
                 && ((Labeled) node).getText().length() > LONG_CHOICE_CHARS) {
-            // A long check box or radio button wraps instead: it alone would set the width.
+            // A long label, check box or radio button wraps instead: it alone would set the width.
             ((Labeled) node).setWrapText(true);
             ((Labeled) node).setMinHeight(Region.USE_PREF_SIZE);
         } else if (node instanceof Labeled l && !l.isWrapText()) {
@@ -242,7 +253,10 @@ final class AcquisitionRailLayout {
         }
     }
 
-    /** Check box and radio button texts longer than this wrap. */
+    /** Width of a preview tile: four fit in a row of the pinned preview at the default width. */
+    static final double STAT_TILE_WIDTH = 124;
+
+    /** Label, check box and radio button texts longer than this wrap. */
     static final int LONG_CHOICE_CHARS = 45;
 
     List<Entry> entries() {
@@ -358,25 +372,42 @@ final class AcquisitionRailLayout {
         value.setMnemonicParsing(false);
         VBox tile = new VBox(1, c, value);
         tile.getStyleClass().add("q-stat");
-        tile.setPrefWidth(176);
+        tile.setPrefWidth(STAT_TILE_WIDTH);
         tile.setMinHeight(Region.USE_PREF_SIZE);
         return tile;
     }
 
-    /** The pinned "ACQUISITION PREVIEW" block: a caption and a card of tiles that wrap onto more rows. */
-    static VBox previewBlock(Node... tiles) {
-        Label caption = new Label("ACQUISITION PREVIEW");
-        caption.getStyleClass().add("q-section-label");
+    /** A tile for the Summary page that shows what {@code source} shows. */
+    static VBox mirrorTile(String caption, Label source) {
+        Label copy = new Label();
+        copy.textProperty().bind(source.textProperty());
+        return statTile(caption, copy);
+    }
+
+    /**
+     * Whether the pinned preview is collapsed to its one-line summary. Kept while QuPath runs, so
+     * an operator who folded it away for the long modality panels finds it folded next time.
+     */
+    private static boolean previewCollapsed;
+
+    /**
+     * The pinned "Acquisition Preview": a card of tiles that wrap onto more rows. It folds to a
+     * one-line summary (the caller binds {@link Card#summaryProperty()}) to give a long section
+     * the window's height.
+     */
+    static Card previewCard(Node... tiles) {
         FlowPane flow = new FlowPane(8, 8, tiles);
         flow.setPrefWrapLength(560);
         flow.setMinWidth(0);
-        Card card = Card.plain(flow);
+        Card card = new Card("Acquisition Preview", "ion4-md-grid", flow);
         card.getStyleClass().add("acq-preview");
-        VBox block = new VBox(6, caption, card);
-        block.setAlignment(Pos.TOP_LEFT);
+        card.collapsibleProperty().set(true);
+        card.expandedProperty().set(!previewCollapsed);
+        card.expandedProperty().addListener((obs, o, n) -> previewCollapsed = !n);
+        card.setMinHeight(Region.USE_PREF_SIZE);
         // The flow wraps at the width it gets, not at its default 400 px.
         card.widthProperty().addListener((obs, o, n) -> flow.setPrefWrapLength(Math.max(180, n.doubleValue() - 34)));
-        return block;
+        return card;
     }
 
     /**

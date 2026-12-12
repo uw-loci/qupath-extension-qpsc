@@ -17,7 +17,6 @@ import qupath.ext.qpsc.config.MicroscopeConfigManager;
 import qupath.ext.qpsc.modality.AcquisitionReadout;
 import qupath.ext.qpsc.modality.BrightfieldModalityHandler;
 import qupath.ext.qpsc.modality.ModalityHandler;
-import qupath.ext.qpsc.ui.ThemeColors;
 
 /**
  * Bounding-box dialog panel for the Brightfield modality.
@@ -64,17 +63,17 @@ public class BrightfieldExposureBoundingBoxUI implements ModalityHandler.Boundin
         root = new VBox(5);
 
         Label title = new Label("Brightfield Exposure");
-        title.setStyle("-fx-font-weight: bold;");
+        title.getStyleClass().add("acq-strong");
 
         readoutLabel = new Label();
-        readoutLabel.setStyle("-fx-font-size: 11px; -fx-font-family: monospace;");
+        readoutLabel.getStyleClass().add("acq-mono");
         readoutLabel.setWrapText(true);
 
         Label explanation = new Label("Brightfield acquires a single exposure, resolved at acquisition time:\n"
                 + "  - Background correction ON + calibrated  ->  the Background Collection exposure\n"
                 + "  - otherwise  ->  the last unified exposure used\n"
                 + "Run Background Collection for this objective/detector to set the calibrated value.");
-        explanation.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.MUTED + ";");
+        explanation.getStyleClass().add("q-note");
         explanation.setWrapText(true);
 
         overrideCheck = new CheckBox("Override exposure (ms):");
@@ -98,7 +97,7 @@ public class BrightfieldExposureBoundingBoxUI implements ModalityHandler.Boundin
                 + "reference was captured at the calibrated exposure, so it no longer matches this exposure. "
                 + "Background correction will not be valid for this run -- re-run Background Collection at the new "
                 + "exposure if you need flat-field correction.");
-        warning.setStyle("-fx-font-size: 10px; -fx-text-fill: " + ThemeColors.ERROR + ";");
+        warning.getStyleClass().add("q-err-text");
         warning.setWrapText(true);
         warning.setVisible(false);
         warning.setManaged(false);
@@ -162,10 +161,10 @@ public class BrightfieldExposureBoundingBoxUI implements ModalityHandler.Boundin
         }
         readoutLabel.setText(sb.toString());
         boolean warn = exp.warning() && overrideMs == null;
-        readoutLabel.setStyle(
-                warn
-                        ? "-fx-font-size: 11px; -fx-font-family: monospace; -fx-text-fill: " + ThemeColors.ERROR + ";"
-                        : "-fx-font-size: 11px; -fx-font-family: monospace;");
+        readoutLabel.getStyleClass().remove("acq-err-text");
+        if (warn) {
+            readoutLabel.getStyleClass().add("acq-err-text");
+        }
     }
 
     /** Parses the override exposure silently (for the readout); null when absent/invalid. */

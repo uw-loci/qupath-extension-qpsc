@@ -661,10 +661,21 @@
 .qpsc-root .acq-rail-pane .q-actions .button-bar > .container { -fx-padding: 0; }
 .qpsc-root .q-body.acq-pinned { -fx-padding: 0 16 12 16; -fx-spacing: 8; }
 .qpsc-root .q-body .acq-preview { -fx-padding: 10 12 10 12; }
+/* A destructive action (Abort All): the error color with the accent's text color on it
+   (white on #B3261E light, #10151B on #FF8A80 dark). Disabled, it looks like any disabled button. */
+.qpsc-root .button.acq-danger {
+    -fx-background-color: -q-err; -fx-background-insets: 0; -fx-background-radius: 6;
+    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
+.qpsc-root .button.acq-danger:hover { -fx-opacity: 0.88; }
+.qpsc-root .button.acq-danger:focused {
+    -fx-background-color: -q-text, -q-err; -fx-background-insets: 0, 2; }
+.qpsc-root .button.acq-danger:disabled {
+    -fx-background-color: -q-card; -fx-text-fill: -q-disabled; -fx-font-weight: normal; -fx-opacity: 1; }
 /* The primary button's play icon follows its text when the button is disabled. */
 .qpsc-root .button.primary:disabled .ikonli-font-icon { -fx-icon-color: -q-disabled; }
 .qpsc-root .acq-strong { -fx-font-weight: bold; }
 .qpsc-root .q-body .acq-small { -fx-font-size: 11px; }
+.qpsc-root .q-body .acq-mono { -fx-font-family: monospace; -fx-font-size: 11px; }
 .qpsc-root .acq-ok-text { -fx-text-fill: -q-ok; }
 .qpsc-root .acq-warn-text { -fx-text-fill: -q-warn; }
 .qpsc-root .acq-err-text { -fx-text-fill: -q-err; }
@@ -681,5 +692,8 @@
 .qpsc-root .acq-banner .label.acq-ok-text { -fx-text-fill: -q-ok; }
 .qpsc-root .acq-banner .label.acq-warn-text { -fx-text-fill: -q-warn; }
 .qpsc-root .acq-banner .label.acq-info-text { -fx-text-fill: -q-accent; }
+.qpsc-root .acq-banner .label.acq-err-text { -fx-text-fill: -q-err; }
+/* A section card whose panel brings its own margins (the modality panels). */
+.qpsc-root .q-body .q-card.acq-flush { -fx-padding: 8 8 10 8; }
 .qpsc-root .acq-banner .label.q-note { -fx-text-fill: -q-text-2; }
 /* === phase2:acq-rail end === */

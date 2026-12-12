@@ -329,7 +329,7 @@ public class UnifiedAcquisitionController {
             addAutofocusRailSection();
             addModalityRailSection();
             addZStackAndTimeLapseRailSections();
-            layout.addSummarySection();
+            layout.addSummarySection(summaryEstimateTiles());
             layout.pin(errorSummaryPanel, createPreviewSection());
             layout.footer()
                     .objectiveProperty()
@@ -778,22 +778,43 @@ public class UnifiedAcquisitionController {
             previewErrorLabel.managedProperty().bind(previewErrorLabel.visibleProperty());
         }
 
+        /** The pinned preview: the four figures that decide whether to start. */
         @Override
         protected Node[] previewContentNodes() {
+            return new Node[] {
+                AcquisitionRailLayout.statTile("Tile Grid", previewTileGridLabel),
+                AcquisitionRailLayout.statTile("Total Images", previewTotalImagesLabel),
+                AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
+                AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel),
+                previewErrorLabel
+            };
+        }
+
+        /** Every preview figure, for the Summary page. */
+        private Node[] summaryEstimateTiles() {
             VBox angles = AcquisitionRailLayout.statTile("Angles", previewAnglesLabel);
             // The caption says Angles or Channels, as the value does.
             previewAnglesCaption = (Label) angles.getChildren().get(0);
             return new Node[] {
                 AcquisitionRailLayout.statTile("Region", previewRegionLabel),
                 AcquisitionRailLayout.statTile("Field of View", previewFOVLabel),
-                AcquisitionRailLayout.statTile("Tile Grid", previewTileGridLabel),
+                AcquisitionRailLayout.mirrorTile("Tile Grid", previewTileGridLabel),
                 angles,
-                AcquisitionRailLayout.statTile("Total Images", previewTotalImagesLabel),
-                AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
+                AcquisitionRailLayout.mirrorTile("Total Images", previewTotalImagesLabel),
+                AcquisitionRailLayout.mirrorTile("Est. Time", previewTimeLabel),
                 AcquisitionRailLayout.statTile("Est. Completion", previewCompletionLabel),
-                AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel),
-                previewErrorLabel
+                AcquisitionRailLayout.mirrorTile("Est. Storage", previewStorageLabel)
             };
+        }
+
+        @Override
+        protected javafx.beans.binding.StringExpression previewSummary() {
+            return javafx.beans.binding.Bindings.createStringBinding(
+                    () -> previewTotalImagesLabel.getText() + " images, est. "
+                            + withoutBasis(previewTimeLabel.getText()) + ", " + previewStorageLabel.getText(),
+                    previewTotalImagesLabel.textProperty(),
+                    previewTimeLabel.textProperty(),
+                    previewStorageLabel.textProperty());
         }
 
         private void createAdvancedSection() {

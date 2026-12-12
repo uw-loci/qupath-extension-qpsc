@@ -468,7 +468,7 @@ public class ExistingImageAcquisitionController {
         @Override
         protected Node[] previewContentNodes() {
             VBox tiles = AcquisitionRailLayout.statTile("Tiles and Images", previewTilesLabel);
-            tiles.setPrefWidth(2 * 176 + 8);
+            tiles.setPrefWidth(2 * AcquisitionRailLayout.STAT_TILE_WIDTH + 8);
             return new Node[] {
                 AcquisitionRailLayout.statTile("Annotations", previewAnnotationsLabel),
                 tiles,
@@ -625,7 +625,11 @@ public class ExistingImageAcquisitionController {
             addAutofocusRailSection();
             addModalityRailSection();
             addZStackAndTimeLapseRailSections();
-            layout.addSummarySection();
+            layout.addSummarySection(
+                    AcquisitionRailLayout.mirrorTile("Annotations", previewAnnotationsLabel),
+                    AcquisitionRailLayout.mirrorTile("Tiles and Images", previewTilesLabel),
+                    AcquisitionRailLayout.mirrorTile("Est. Time", previewTimeLabel),
+                    AcquisitionRailLayout.mirrorTile("Est. Storage", previewStorageLabel));
 
             nextStepsLabel = new Label();
             nextStepsLabel.setWrapText(true);

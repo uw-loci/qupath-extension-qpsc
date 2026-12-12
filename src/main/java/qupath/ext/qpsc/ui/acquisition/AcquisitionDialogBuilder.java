@@ -730,6 +730,7 @@ abstract class AcquisitionDialogBuilder<R> {
         if (uiOpt.isPresent()) {
             modalityUI = uiOpt.get();
             modalityContent.getChildren().add(modalityUI.getNode());
+            AcquisitionRailLayout.keepLabelsWhole(modalityUI.getNode());
             javafx.beans.value.ObservableValue<?> selection = modalityUI.selectionObservable();
             if (selection != null) {
                 selection.addListener((obs, was, now) -> triggerPreviewUpdate());
@@ -828,8 +829,11 @@ abstract class AcquisitionDialogBuilder<R> {
         afGrid.setHgap(10);
         afGrid.setVgap(5);
         afGrid.setPadding(new Insets(5));
-        afGrid.add(new Label("Autofocus:"), 0, 0);
-        afGrid.add(afStrategyCombo, 1, 0);
+        // Label and combo wrap onto two lines in a narrow window instead of cutting the combo.
+        javafx.scene.layout.FlowPane strategyRow =
+                new javafx.scene.layout.FlowPane(10, 6, new Label("Autofocus:"), afStrategyCombo);
+        strategyRow.setRowValignment(javafx.geometry.VPos.CENTER);
+        afGrid.add(strategyRow, 0, 0, 2, 1);
         return afGrid;
     }
 
@@ -1682,9 +1686,25 @@ abstract class AcquisitionDialogBuilder<R> {
 
     // ==================== Preview section ====================
 
-    /** The pinned preview: {@link #previewContentNodes} as tiles under an "ACQUISITION PREVIEW" caption. */
+    /** The pinned preview: {@link #previewContentNodes} as tiles, folding to {@link #previewSummary}. */
     protected Node createPreviewSection() {
-        return AcquisitionRailLayout.previewBlock(previewContentNodes());
+        var card = AcquisitionRailLayout.previewCard(previewContentNodes());
+        card.summaryProperty().bind(previewSummary());
+        return card;
+    }
+
+    /** The preview's one-line summary while it is folded: estimated time and storage. */
+    protected javafx.beans.binding.StringExpression previewSummary() {
+        return Bindings.createStringBinding(
+                () -> "Est. " + withoutBasis(previewTimeLabel.getText()) + ", " + previewStorageLabel.getText(),
+                previewTimeLabel.textProperty(),
+                previewStorageLabel.textProperty());
+    }
+
+    /** A time estimate without its "(based on ...)" note. */
+    static String withoutBasis(String estimate) {
+        int i = estimate == null ? -1 : estimate.indexOf(" (");
+        return i > 0 ? estimate.substring(0, i) : estimate;
     }
 
     /** Routes the preview debounce timer to {@link #updatePreviewPanel}. */
@@ -2106,6 +2126,8 @@ abstract class AcquisitionDialogBuilder<R> {
                 AcquisitionRailLayout.Kind.REQUIRED);
         // No words: "None" beside the longest section name would not fit the rail.
         e.notApplicable = () -> modalityHasOptions ? null : "";
+        // The modality panels are wide tables: their card gives them its padding back.
+        e.section.getContent().getStyleClass().add("acq-flush");
         e.summary = this::modalitySummary;
         return e;
     }

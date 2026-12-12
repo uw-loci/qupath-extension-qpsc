@@ -17,7 +17,6 @@ import qupath.ext.qpsc.modality.lcpolscope.ui.LCPolScopeReadiness.Check;
 import qupath.ext.qpsc.modality.lcpolscope.ui.LCPolScopeReadiness.Level;
 import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
-import qupath.ext.qpsc.ui.ThemeColors;
 
 /**
  * The "Ready to acquire?" box at the top of the LC-PolScope acquisition panel. Shows the
@@ -33,13 +32,13 @@ public final class LCPolScopeReadinessPane extends VBox {
     public LCPolScopeReadinessPane() {
         super(4);
         Label heading = new Label("Ready to acquire?");
-        heading.setStyle("-fx-font-weight: bold;");
+        heading.getStyleClass().add("acq-strong");
         Button recheck = new Button("Recheck");
         recheck.setOnAction(e -> refresh());
         HBox top = new HBox(10, heading, recheck);
         top.setAlignment(Pos.CENTER_LEFT);
         getChildren().addAll(top, lines);
-        setStyle("-fx-padding: 6; -fx-border-color: -fx-accent; -fx-border-width: 0 0 0 3;");
+        getStyleClass().addAll("acq-banner", "acq-info");
         refresh();
     }
 
@@ -81,7 +80,7 @@ public final class LCPolScopeReadinessPane extends VBox {
             Label l = new Label(marker(c.level()) + "  " + c.text());
             l.setWrapText(true);
             l.setMaxWidth(560);
-            l.setStyle("-fx-font-size: 11px; -fx-text-fill: " + colour(c.level()) + ";");
+            l.getStyleClass().addAll("acq-small", toneClass(c.level()));
             lines.getChildren().add(l);
         }
         for (Check c : all) {
@@ -100,12 +99,13 @@ public final class LCPolScopeReadinessPane extends VBox {
         };
     }
 
-    private static String colour(Level level) {
+    /** The text color class for a check's level (qpsc.css, acq-rail block). */
+    private static String toneClass(Level level) {
         return switch (level) {
-            case OK -> ThemeColors.SUCCESS;
-            case WARN -> ThemeColors.WARNING;
-            case FAIL -> ThemeColors.ERROR;
-            case INFO -> ThemeColors.MUTED;
+            case OK -> "acq-ok-text";
+            case WARN -> "acq-warn-text";
+            case FAIL -> "acq-err-text";
+            case INFO -> "q-note";
         };
     }
 }

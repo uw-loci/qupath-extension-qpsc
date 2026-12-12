@@ -65,7 +65,7 @@ public final class LCColormapPane extends VBox {
                         .orElse(options.get(0)));
         Label help = new Label(combo.getValue().help());
         help.setWrapText(true);
-        help.setStyle("-fx-font-size: 11px;");
+        help.getStyleClass().add("acq-small");
         combo.valueProperty().addListener((obs, old, now) -> {
             if (now != null) {
                 LCDisplaySettings.setChoice(now.value());
@@ -84,7 +84,7 @@ public final class LCColormapPane extends VBox {
     }
 
     /** "Full brightness at [spinner] nm retardance [Config (N nm)]". */
-    private static HBox ceilingRow(MicroscopeConfigManager mgr) {
+    private static javafx.scene.layout.FlowPane ceilingRow(MicroscopeConfigManager mgr) {
         double configured = LCDisplaySettings.configuredCeilingNm(mgr);
         Spinner<Double> spinner = new Spinner<>();
         spinner.setValueFactory(new SpinnerValueFactory.DoubleSpinnerValueFactory(
@@ -112,8 +112,11 @@ public final class LCColormapPane extends VBox {
                 new Tooltip("The retardance shown at full brightness in the orientation color image, and the top "
                         + "of the retardance image's display range. Display only. Raise it for a mounting medium "
                         + "or a section thickness that gives more retardance than the default is made for."));
-        HBox row = new HBox(8, heading, spinner, new Label("nm retardance"), useConfig);
-        row.setAlignment(Pos.CENTER_LEFT);
+        HBox value = new HBox(8, heading, spinner, new Label("nm retardance"));
+        value.setAlignment(Pos.CENTER_LEFT);
+        // The button drops under the value in a narrow window instead of widening it.
+        javafx.scene.layout.FlowPane row = new javafx.scene.layout.FlowPane(8, 6, value, useConfig);
+        row.setRowValignment(javafx.geometry.VPos.CENTER);
         return row;
     }
 

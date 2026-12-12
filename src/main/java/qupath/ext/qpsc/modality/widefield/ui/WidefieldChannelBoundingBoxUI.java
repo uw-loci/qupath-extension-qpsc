@@ -28,6 +28,7 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +47,6 @@ import qupath.ext.qpsc.service.mda.MdaExportAction;
 import qupath.ext.qpsc.service.mda.MdaExportContext;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.ui.DialogOwner;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.UserErrors;
 import qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow;
@@ -194,7 +194,7 @@ public class WidefieldChannelBoundingBoxUI
         root = new VBox(5);
 
         Label title = new Label("Fluorescence Channels");
-        title.setStyle("-fx-font-weight: bold;");
+        title.getStyleClass().add("acq-strong");
         titleLabel = title;
 
         List<Channel> library;
@@ -208,7 +208,7 @@ public class WidefieldChannelBoundingBoxUI
             Label empty = new Label("No fluorescence channels configured for this microscope.\n"
                     + "Contact facility staff to add a 'channels' list under\n"
                     + "modalities.<widefield-modality>.channels in the YAML.");
-            empty.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-style: italic;");
+            empty.getStyleClass().add("q-note");
             root.getChildren().addAll(new Separator(), title, empty);
             masterOverride = null;
             return;
@@ -228,7 +228,11 @@ public class WidefieldChannelBoundingBoxUI
                         PersistentPreferences.setStringPreference(PREF_KEY_MASTER, String.valueOf(newVal)));
 
         GridPane grid = new GridPane();
-        grid.setHgap(10);
+        // Tight columns only when the panel is narrow (an 80 % wide acquisition dialog).
+        grid.hgapProperty()
+                .bind(javafx.beans.binding.Bindings.when(grid.widthProperty().greaterThan(460))
+                        .then(10.0)
+                        .otherwise(4.0));
         grid.setVgap(5);
         channelGrid = grid;
 
@@ -252,7 +256,8 @@ public class WidefieldChannelBoundingBoxUI
 
         grid.add(boldLabel("Use"), 0, 0);
         grid.add(boldLabel("Channel"), 1, 0);
-        grid.add(boldLabel("Exposure (ms)"), 2, 0);
+        // Two lines: on one, the header is wider than the spinners under it.
+        grid.add(boldLabel("Exposure\n(ms)"), 2, 0);
         grid.add(boldLabel("Intensity"), 3, 0);
         grid.add(boldLabel("Focus"), 4, 0);
         Label splitHeader = boldLabel("Split");
@@ -289,11 +294,16 @@ public class WidefieldChannelBoundingBoxUI
 
             Label nameLabel = new Label(channel.displayName());
             nameLabel.setMaxWidth(Double.MAX_VALUE);
+            // The name column gives way first in a narrow window: long names wrap.
+            nameLabel.setWrapText(true);
+            nameLabel.setMinWidth(60);
 
             Spinner<Double> expSpinner = new Spinner<>();
             expSpinner.setValueFactory(new SpinnerValueFactory.DoubleSpinnerValueFactory(0.1, 60000.0, exposure, 10.0));
             expSpinner.setEditable(true);
-            expSpinner.setPrefWidth(110);
+            expSpinner.setPrefWidth(88);
+            // A squeezed spinner hides digits; the name column gives way instead.
+            expSpinner.setMinWidth(Region.USE_PREF_SIZE);
             expSpinner.setTooltip(new Tooltip("Camera exposure for this channel.\n"
                     + "Default from YAML (with profile overrides): " + channel.defaultExposureMs() + " ms"));
             commitOnFocusLost(expSpinner);
@@ -342,7 +352,8 @@ public class WidefieldChannelBoundingBoxUI
                 intensitySpinner.setValueFactory(
                         new SpinnerValueFactory.DoubleSpinnerValueFactory(0.0, 65535.0, intensity, 1.0));
                 intensitySpinner.setEditable(true);
-                intensitySpinner.setPrefWidth(100);
+                intensitySpinner.setPrefWidth(76);
+                intensitySpinner.setMinWidth(Region.USE_PREF_SIZE);
                 intensitySpinner.setTooltip(new Tooltip(
                         String.format("Override for %s (default: %s)", channel.intensityProperty(), defaultIntensity)));
                 commitOnFocusLost(intensitySpinner);
@@ -365,7 +376,7 @@ public class WidefieldChannelBoundingBoxUI
                 defaultIntensities.put(id, defaultIntensity);
             } else {
                 Label placeholder = new Label("-");
-                placeholder.setStyle("-fx-text-fill: " + ThemeColors.MUTED + ";");
+                placeholder.getStyleClass().add("q-note");
                 placeholder.setTooltip(new Tooltip("This channel has no intensity_property declared in the YAML, "
                         + "so there is no runtime intensity knob for it."));
                 grid.add(placeholder, 3, row);
@@ -497,7 +508,7 @@ public class WidefieldChannelBoundingBoxUI
 
         Label hint = new Label(String.format(
                 "Library has %d channels. Default mode uses all of them at YAML exposures.", library.size()));
-        hint.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-size: 10.5px;");
+        hint.getStyleClass().add("q-note");
 
         Node focusChannelBar = buildFocusChannelBar();
         HBox presetBar = buildPresetBar();
@@ -505,7 +516,7 @@ public class WidefieldChannelBoundingBoxUI
         HBox testBar = buildTestBar();
         HBox mdaBar = buildMdaBar();
         statusLabel = new Label();
-        statusLabel.setStyle("-fx-font-size: 11px;");
+        statusLabel.getStyleClass().add("acq-small");
         statusLabel.setWrapText(true);
 
         root.getChildren()
@@ -586,7 +597,7 @@ public class WidefieldChannelBoundingBoxUI
         commitOnFocusLost(sharedExposure);
         Label caption = new Label("Exposure, all states (ms):");
         Label yamlNote = new Label("YAML: " + formatMs(yamlExposure) + " ms");
-        yamlNote.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-size: 10.5px;");
+        yamlNote.getStyleClass().add("q-note");
         HBox exposureRow = new HBox(8, caption, sharedExposure, yamlNote);
         exposureRow.setAlignment(Pos.CENTER_LEFT);
         int gridIndex = root.getChildren().indexOf(channelGrid);
@@ -599,6 +610,11 @@ public class WidefieldChannelBoundingBoxUI
         if (afIntensityLabel != null) {
             afIntensityLabel.setVisible(false);
             afIntensityLabel.setManaged(false);
+            // and the pair it sits in, so the focus row leaves no gap
+            if (afIntensityLabel.getParent() instanceof HBox pair) {
+                pair.setVisible(false);
+                pair.setManaged(false);
+            }
         }
         if (afChannelIntensity != null) {
             afChannelIntensity.setVisible(false);
@@ -635,9 +651,9 @@ public class WidefieldChannelBoundingBoxUI
         Label bodyLabel = new Label(body);
         bodyLabel.setWrapText(true);
         bodyLabel.setMaxWidth(520);
-        bodyLabel.setStyle("-fx-font-size: 11px;");
+        bodyLabel.getStyleClass().add("acq-small");
         VBox notice = new VBox(2, headingLabel, bodyLabel);
-        notice.setStyle("-fx-padding: 6; -fx-border-color: -fx-accent; -fx-border-width: 0 0 0 3;");
+        notice.getStyleClass().addAll("acq-banner", "acq-info");
         root.getChildren().add(0, notice);
     }
 
@@ -651,7 +667,7 @@ public class WidefieldChannelBoundingBoxUI
 
     private static Label boldLabel(String text) {
         Label l = new Label(text);
-        l.setStyle("-fx-font-weight: bold;");
+        l.getStyleClass().add("acq-strong");
         return l;
     }
 
@@ -758,19 +774,20 @@ public class WidefieldChannelBoundingBoxUI
             }
         });
 
-        HBox row = new HBox(
-                8,
-                afChannelEnabled,
-                afChannelCombo,
-                new Label("Focus exposure (ms):"),
-                afChannelExposure,
-                afIntensityLabel = new Label("Intensity:"),
-                afChannelIntensity,
-                testBtn);
-        row.setAlignment(Pos.CENTER_LEFT);
+        // A flow of label-and-field pairs: it wraps in a narrow window instead of cutting them.
+        HBox channelPair = new HBox(8, afChannelEnabled, afChannelCombo);
+        HBox exposurePair = new HBox(8, new Label("Focus exposure (ms):"), afChannelExposure);
+        afIntensityLabel = new Label("Intensity:");
+        HBox intensityPair = new HBox(8, afIntensityLabel, afChannelIntensity);
+        javafx.scene.layout.FlowPane row =
+                new javafx.scene.layout.FlowPane(12, 6, channelPair, exposurePair, intensityPair, testBtn);
+        for (HBox pair : List.of(channelPair, exposurePair, intensityPair)) {
+            pair.setAlignment(Pos.CENTER_LEFT);
+        }
+        row.setRowValignment(javafx.geometry.VPos.CENTER);
 
         Label caption = new Label("Autofocus only. Acquired images keep their own exposures above.");
-        caption.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-size: 10.5px;");
+        caption.getStyleClass().add("q-note");
         return new VBox(2, row, caption);
     }
 
@@ -941,7 +958,7 @@ public class WidefieldChannelBoundingBoxUI
         deleteBtn.setOnAction(e -> onDeletePreset());
 
         Label label = new Label("Preset:");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("acq-strong");
         HBox bar = new HBox(8, label, presetCombo, saveBtn, deleteBtn);
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
@@ -1159,7 +1176,8 @@ public class WidefieldChannelBoundingBoxUI
         if (statusLabel == null) return;
         Platform.runLater(() -> {
             statusLabel.setText(message);
-            statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + (isError ? "#cc3333" : "#2e7d32") + ";");
+            statusLabel.getStyleClass().removeAll("acq-err-text", "acq-ok-text");
+            statusLabel.getStyleClass().add(isError ? "acq-err-text" : "acq-ok-text");
         });
     }
 
