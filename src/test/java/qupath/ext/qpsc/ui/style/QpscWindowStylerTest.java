@@ -1,0 +1,310 @@
+package qupath.ext.qpsc.ui.style;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static qupath.ext.qpsc.ui.style.FxSupport.flush;
+import static qupath.ext.qpsc.ui.style.FxSupport.fx;
+
+import java.util.ArrayList;
+import java.util.List;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.layout.VBox;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import javafx.stage.StageStyle;
+import javafx.stage.Window;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import other.extension.ForeignWindows;
+import qupath.ext.qpsc.ui.style.ModalityColors.Theme;
+import qupath.ext.qpsc.ui.style.QpscWindowStyler.Creator;
+
+/**
+ * The window hook styles QPSC's windows, through every way QPSC shows one, and nothing else.
+ * Shows real windows: run with a display (CI uses xvfb-run; locally DISPLAY=:99).
+ */
+class QpscWindowStylerTest {
+
+    static final ModalityIdentity PPM = new ModalityIdentity("ppm", "PPM", "ion4-md-aperture");
+    static final ModalityIdentity LCP = new ModalityIdentity("lcpolscope", "LC-PolScope", "ion4-md-contrast");
+
+    private final List<Window> opened = new ArrayList<>();
+
+    @BeforeAll
+    static void setUp() throws Exception {
+        FxSupport.startToolkit();
+        ModalityPalette.setInstanceForTests(ModalityPalette.inMemory("ppm=330:0:user;lcpolscope=138:0:suggested"));
+        fx(() -> {
+            QpscWindowStyler.install(false);
+            return null;
+        });
+    }
+
+    @AfterAll
+    static void tearDown() throws Exception {
+        fx(() -> {
+            QpscWindowStyler.uninstall();
+            return null;
+        });
+    }
+
+    @BeforeEach
+    void reset() throws Exception {
+        fx(() -> {
+            QpscTheme.set(Theme.LIGHT);
+            QpscStyle.setCurrentModalityForRender(PPM);
+            return null;
+        });
+    }
+
+    @AfterEach
+    void closeAll() throws Exception {
+        fx(() -> {
+            for (Window w : opened) {
+                w.hide();
+            }
+            return null;
+        });
+        opened.clear();
+    }
+
+    private Stage stage(String title, Parent root) {
+        Stage s = new Stage();
+        s.setTitle(title);
+        s.setScene(new Scene(root, 320, 200));
+        opened.add(s);
+        return s;
+    }
+
+    private static boolean hasSheet(Scene scene) {
+        return scene.getStylesheets().contains(QpscStyle.stylesheet());
+    }
+
+    // ------------------------------------------------------------------ who showed it
+
+    @Test
+    void firstApplicationFrameDecides() {
+        String self = QpscWindowStyler.class.getName();
+        assertEquals(
+                Creator.QPSC,
+                QpscWindowStyler.creatorOf(List.of(
+                        self + "$1",
+                        "javafx.stage.Window",
+                        "qupath.fx.dialogs.Dialogs",
+                        "qupath.ext.qpsc.ui.UserErrors")));
+        assertEquals(
+                Creator.OTHER,
+                QpscWindowStyler.creatorOf(List.of(
+                        "javafx.stage.Stage", "qupath.lib.gui.commands.ProjectCommands", "qupath.ext.qpsc.SetupScope")),
+                "QuPath's own window opened from a QPSC menu action is QuPath's");
+        assertEquals(
+                Creator.OTHER,
+                QpscWindowStyler.creatorOf(
+                        List.of("javafx.stage.Stage", "qupath.ext.dialogmanager.Foo", "qupath.ext.qpsc.X")));
+        assertEquals(Creator.NONE, QpscWindowStyler.creatorOf(List.of("javafx.stage.Stage", "com.sun.glass.ui.Foo")));
+        assertEquals(
+                Creator.QPSC,
+                QpscWindowStyler.creatorOf(List.of("javafx.stage.Stage", "qupath.ext.qpsc.ui.Foo$$Lambda/0x1")));
+    }
+
+    @Test
+    void registeredFamilyPackageCountsAsQpsc() {
+        List<String> ppmStack =
+                List.of("javafx.stage.Stage", "qupath.ext.ppm.ui.PPMHueRangePanel", "qupath.ext.ppm.SetupPPM");
+        assertEquals(Creator.OTHER, QpscWindowStyler.creatorOf(ppmStack));
+        QpscStyle.registerFamilyPackage("qupath.ext.ppm.");
+        try {
+            assertEquals(Creator.QPSC, QpscWindowStyler.creatorOf(ppmStack));
+            assertEquals(
+                    Creator.OTHER, QpscWindowStyler.creatorOf(List.of("javafx.stage.Stage", "qupath.ext.ppmx.Foo")));
+        } finally {
+            QpscWindowStyler.removeFamilyPackage("qupath.ext.ppm.");
+        }
+        assertThrows(IllegalArgumentException.class, () -> QpscStyle.registerFamilyPackage("qupath."));
+        assertThrows(IllegalArgumentException.class, () -> QpscStyle.registerFamilyPackage("qupath.ext.ppm"));
+    }
+
+    // ------------------------------------------------------------------ creation paths
+
+    @Test
+    void stageShownByQpscCodeIsStyledAndKeepsItsInlineStyleAndTitle() throws Exception {
+        fx(() -> {
+            VBox root = new VBox(new Label("Body"));
+            root.setStyle("-fx-padding: 7;");
+            Stage s = stage("QPSC Style Test - Stage", root);
+            s.show();
+            Scene scene = s.getScene();
+            assertTrue(hasSheet(scene), "qpsc.css attached");
+            assertInstanceOf(QpscWindowStyler.CueRoot.class, scene.getRoot(), "cue bar added");
+            assertSame(root, ((QpscWindowStyler.CueRoot) scene.getRoot()).original);
+            assertEquals("-fx-padding: 7;", root.getStyle(), "inline style untouched");
+            assertEquals("QPSC Style Test - Stage", s.getTitle(), "title untouched");
+            assertTrue(scene.getRoot()
+                    .getStyleClass()
+                    .containsAll(List.of("qpsc-root", "qpsc-mod-ppm", "qpsc-theme-light")));
+            return null;
+        });
+    }
+
+    @Test
+    void stageShownByOtherCodeIsLeftAlone() throws Exception {
+        fx(() -> {
+            VBox root = new VBox(new Label("Not ours"));
+            Stage s = stage("Other Extension Window", root);
+            ForeignWindows.show(s);
+            assertFalse(hasSheet(s.getScene()));
+            assertSame(root, s.getScene().getRoot());
+            assertFalse(root.getStyleClass().contains("qpsc-root"));
+            return null;
+        });
+    }
+
+    @Test
+    void markedStageIsStyledWhoeverShowsIt() throws Exception {
+        fx(() -> {
+            Stage s = stage("QPSC Style Test - Marked", new VBox(new Label("Marked")));
+            QpscStyle.mark(s);
+            ForeignWindows.show(s);
+            assertTrue(hasSheet(s.getScene()));
+            return null;
+        });
+    }
+
+    @Test
+    void customFrameWindowGetsNoCueUnlessItOptsIn() throws Exception {
+        fx(() -> {
+            VBox root = new VBox(new Label("Wizard-like"));
+            Stage s = stage("QPSC Style Test - Frameless", root);
+            s.initStyle(StageStyle.UNDECORATED);
+            s.show();
+            assertSame(root, s.getScene().getRoot());
+            assertFalse(hasSheet(s.getScene()));
+            return null;
+        });
+    }
+
+    @Test
+    void alertGetsStripeHeaderWithItsHeaderTextAndChip() throws Exception {
+        fx(() -> {
+            Alert a = new Alert(Alert.AlertType.ERROR, "The stage did not reach the target.", ButtonType.OK);
+            a.setTitle("QPSC Style Test - Error");
+            a.setHeaderText("Stage move failed");
+            a.initModality(Modality.NONE);
+            a.show();
+            opened.add(a.getDialogPane().getScene().getWindow());
+            DialogPane pane = a.getDialogPane();
+            assertInstanceOf(ModalityStripe.class, pane.getHeader());
+            ModalityStripe stripe = (ModalityStripe) pane.getHeader();
+            assertEquals("Stage move failed", stripe.titleProperty().get());
+            assertEquals("PPM", stripe.chip().nameLabel().getText());
+            assertTrue(hasSheet(pane.getScene()));
+            assertEquals("QPSC Style Test - Error", a.getTitle());
+            return null;
+        });
+    }
+
+    @Test
+    void qupathFxDialogsPopupIsStyled() throws Exception {
+        fx(() -> {
+            var d = qupath.fx.dialogs.Dialogs.builder()
+                    .title("QPSC Style Test - Builder")
+                    .contentText("Shown through qupath.fx.dialogs.Dialogs")
+                    .buttons(ButtonType.OK)
+                    .modality(Modality.NONE)
+                    .build();
+            d.show();
+            opened.add(d.getDialogPane().getScene().getWindow());
+            assertTrue(hasSheet(d.getDialogPane().getScene()));
+            assertInstanceOf(ModalityStripe.class, d.getDialogPane().getHeader());
+            assertEquals(
+                    "QPSC Style Test - Builder",
+                    ((ModalityStripe) d.getDialogPane().getHeader())
+                            .titleProperty()
+                            .get(),
+                    "no header text: the stripe shows the window title");
+            return null;
+        });
+    }
+
+    @Test
+    void textInputDialogIsStyled() throws Exception {
+        fx(() -> {
+            TextInputDialog d = new TextInputDialog("12");
+            d.setTitle("QPSC Style Test - Input");
+            d.initModality(Modality.NONE);
+            d.show();
+            opened.add(d.getDialogPane().getScene().getWindow());
+            assertTrue(hasSheet(d.getDialogPane().getScene()));
+            return null;
+        });
+    }
+
+    // ------------------------------------------------------------------ live changes
+
+    @Test
+    void modalityAndThemeFollowLive() throws Exception {
+        fx(() -> {
+            Stage s = stage("QPSC Style Test - Live", new VBox(new Label("Live")));
+            s.show();
+            Parent root = s.getScene().getRoot();
+            QpscStyle.setCurrentModalityForRender(LCP);
+            assertTrue(root.getStyleClass().contains("qpsc-mod-lcpolscope"));
+            assertFalse(root.getStyleClass().contains("qpsc-mod-ppm"));
+            ModalityChip chip = (ModalityChip) root.lookup(".q-chip");
+            assertEquals("LC-PolScope", chip.nameLabel().getText());
+            QpscTheme.set(Theme.DARK);
+            assertTrue(root.getStyleClass().contains("qpsc-theme-dark"));
+            assertFalse(root.getStyleClass().contains("qpsc-theme-light"));
+            return null;
+        });
+    }
+
+    @Test
+    void neutralWindowShowsNoModality() throws Exception {
+        fx(() -> {
+            Stage s = stage("QPSC Style Test - Neutral", new VBox(new Label("Connection")));
+            QpscStyle.markNeutral(s);
+            s.show();
+            Parent root = s.getScene().getRoot();
+            assertTrue(root.getStyleClass().contains("qpsc-mod-none"));
+            QpscStyle.setCurrentModalityForRender(LCP);
+            assertTrue(root.getStyleClass().contains("qpsc-mod-none"), "a neutral window does not follow");
+            assertEquals(
+                    "No modality",
+                    ((ModalityChip) root.lookup(".q-chip")).nameLabel().getText());
+            return null;
+        });
+    }
+
+    @Test
+    void popupFollowsItsOwner() throws Exception {
+        fx(() -> {
+            Stage ours = stage("QPSC Style Test - Popup Owner", new VBox(new Label("Owner")));
+            ours.show();
+            ContextMenu menu = new ContextMenu(new MenuItem("Copy"));
+            menu.show(ours);
+            assertTrue(hasSheet(menu.getScene()));
+            assertTrue(menu.getScene().getRoot().getStyleClass().contains(QpscStyle.POPUP_ROOT_CLASS));
+            menu.hide();
+
+            Stage theirs = stage("Other Popup Owner", new VBox(new Label("Owner")));
+            ForeignWindows.show(theirs);
+            ContextMenu other = new ContextMenu(new MenuItem("Copy"));
+            ForeignWindows.showMenu(other, theirs);
+            assertFalse(hasSheet(other.getScene()));
+            other.hide();
+            return null;
+        });
+        flush();
+    }
+}
