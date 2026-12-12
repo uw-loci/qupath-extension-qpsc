@@ -32,6 +32,20 @@ Double-click on the camera image to center the stage at that position. Like the 
 
 A **green border** is drawn around the image whenever Live is ON, as an at-a-glance indicator that the feed is streaming (it clears when Live is OFF).
 
+### Toolbar, status line and footer
+
+The toolbar's controls are in four groups (Live and autofocus; Show Tiles and Snap; the
+XYZ, Hist: Right and Stage Control toggles; Display). When the window is too narrow for one
+row, a group moves to a second row instead of its buttons being shortened.
+
+Under the image, the status line shows messages and the field of view and pixel readouts.
+Below it, a footer line shows:
+
+- the connection, in words with an icon: **Connected (host:port)** or **Not connected**;
+- the stage position as the Live Viewer last read it, or **Stage position unknown** before
+  the first reading;
+- the modality and the objective's magnification, for example **Brightfield | 10x**.
+
 ### Hardware status line
 
 While the server is connected but a part of the microscope behind it is failing, a **red line** appears above the status bar naming the part and when it started, for example *Server connected; Stage not responding since 12:40*. The parts are **Micro-Manager not answering**, **Stage not responding** and **Camera snaps failing**; several can be listed at once, in that order, separated by semicolons. QPSC asks the server every 3 seconds over the auxiliary connection, and the line disappears once every part answers again. The server reports only failures it has already seen on snaps and stage reads, so a camera that failed stays listed until the next snap. If a status request has gone unanswered for 15 seconds, the line reads *this image may not be live* instead, and the **Microscope Server Errors** window says so too. When the server leaves the check unanswered three times in a row (for example a server older than the check), QPSC stops asking until QuPath is restarted. What to do for each part: [TROUBLESHOOTING](../TROUBLESHOOTING.md#q-the-live-viewer-shows-a-red-line-such-as-server-connected-stage-not-responding-since-1240).
@@ -165,8 +179,8 @@ The Navigate tab combines movement controls and direct position entry in a singl
 **Movement Gate:**
 
 Stage movement is disabled while Live View is OFF. When this occurs:
-- A yellow/orange banner appears at the top of the Navigate tab: "Movement disabled - Live View is Off"
-- The Navigate tab header text turns orange and bold so the gated state is visible from any tab
+- A banner with a warning icon appears at the top of the Navigate tab: "Movement disabled - Live View is Off"
+- The Navigate tab header turns to the warning color, bold, with the same warning icon, so the gated state is visible from any tab
 - Arrow buttons, joystick, and Z controls are grayed out
 - Direct position entry fields still accept typed input but do not execute moves
 - The Mark Z button remains enabled (it does not move the stage)
@@ -181,8 +195,8 @@ This safety gate ensures you can see the stage move before issuing commands.
 |--------|------|-------------|
 | Virtual Joystick | Drag Control | Click-and-drag with quadratic response curve for fine/coarse movement |
 | FOV Step Size | ComboBox | Step size as fraction of field of view (1/4 FOV, 1/2 FOV, 1 FOV, etc.) |
-| Arrow Buttons | Buttons | Up/Down/Left/Right for precise single-step movement |
-| Double-Step Arrows | Buttons | Outer arrow buttons for 2x step size movement |
+| Arrow Buttons | Buttons | Up/Down/Left/Right buttons with one chevron, next to the joystick: one step per click |
+| Double-Step Arrows | Buttons | The outer buttons, with two chevrons: two steps per click |
 | Sample Movement | CheckBox | Enable "sample perspective" movement (direction inversion for intuitive control) |
 | Z Focus (Vertical Bar Widget) | Visual Control | Two-bar Z navigation widget with inline focus-metric trace: |
 | — Coarse Bar | Vertical Bar | Wide bar covering the full stage Z range (or a saved subset). Drag the thumb up/down to move Z across the whole accessible range. Scroll the mousewheel over either bar to stream Z by the current step size. Edit the range limits via the ellipsis (...) button. |
