@@ -450,6 +450,7 @@ public class StageControlPanel extends VBox {
 
         // Build the UI
         VBox content = buildContent();
+        keepFieldLabels(content);
         getChildren().add(content);
         VBox.setVgrow(content, javafx.scene.layout.Priority.ALWAYS);
 
@@ -1460,6 +1461,31 @@ public class StageControlPanel extends VBox {
     };
 
     private void rebuildCameraModContent(String modality) {
+        try {
+            buildCameraModContent(modality);
+        } finally {
+            keepFieldLabels(cameraModContent);
+        }
+    }
+
+    /**
+     * Field captions ("Profile:", "Exposure (ms):") keep their full width; the control beside
+     * them gives way instead. Without this a vertical scroll bar was enough to cut "Profile:"
+     * to "Pro...".
+     */
+    private static void keepFieldLabels(javafx.scene.Parent root) {
+        for (Node n : root.lookupAll(".label")) {
+            if (n instanceof Label l
+                    && !l.isWrapText()
+                    && l.getText() != null
+                    && l.getText().endsWith(":")
+                    && !l.minWidthProperty().isBound()) {
+                l.setMinWidth(Region.USE_PREF_SIZE);
+            }
+        }
+    }
+
+    private void buildCameraModContent(String modality) {
         cameraModContent.getChildren().clear();
         if (modality == null || modality.isEmpty()) return;
 
@@ -2914,6 +2940,7 @@ public class StageControlPanel extends VBox {
 
             Label label = new Label("Profile:");
             label.getStyleClass().add("q-ls-head");
+            label.setMinWidth(Region.USE_PREF_SIZE);
             ComboBox<String> profileCombo = new ComboBox<>();
             profileCombo.getItems().addAll(matchingProfiles);
             // Preserve the existing dropdown selection across rebuilds. Without
@@ -2946,6 +2973,7 @@ public class StageControlPanel extends VBox {
             });
             profileCombo.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(profileCombo, javafx.scene.layout.Priority.ALWAYS);
+            profileCombo.setMinWidth(0);
 
             HBox row = new HBox(4, label, profileCombo);
             row.setAlignment(Pos.CENTER_LEFT);
