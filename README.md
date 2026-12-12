@@ -101,6 +101,7 @@ running**. See the [Installation Guide](documentation/INSTALLATION.md) for the f
 - **LC-PolScope Setup**: One window that takes the camera settings, the calibration and the background in order, with a live "Ready to acquire?" status (available only on LC-PolScope microscopes)
 - **LC-PolScope Calibration**: Find the liquid-crystal compensator's extinction point and swing states to calibrate the polarization palette (available only on LC-PolScope microscopes)
 - **Repeat LC Calibration (drift test)**: Run the calibration at one field on a fixed schedule and log each palette to measure liquid-crystal drift; nothing is applied (available only on LC-PolScope microscopes)
+- **Take Dark Frame**: Block the light by hand (lamp off, or light path covered), then save the mean of several frames at the acquisition exposure with their statistics; nothing is applied (available only on LC-PolScope microscopes)
 - **JAI Noise Characterization**: Measure camera noise statistics with Quick/Full/Custom presets
 - **Autofocus Editor**: Configure focus parameters per objective
 - **Autofocus Benchmark**: Systematically find optimal autofocus settings by testing parameter combinations
