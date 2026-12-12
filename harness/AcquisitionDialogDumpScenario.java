@@ -166,12 +166,12 @@ public final class AcquisitionDialogDumpScenario {
             builder = onFx(k::newInstance);
         } else {
             cls = Class.forName("qupath.ext.qpsc.ui.acquisition.ExistingImageAcquisitionController$ConsolidatedDialogBuilder");
-            Constructor<?> k = cls.getDeclaredConstructor(String.class, List.class, boolean.class);
+            Constructor<?> k = cls.getDeclaredConstructor(String.class, List.class, boolean.class, boolean.class);
             k.setAccessible(true);
             PathObject annotation = PathObjects.createAnnotationObject(
                     ROIs.createRectangleROI(0, 0, 5000, 3000, ImagePlane.getDefaultPlane()));
             annotation.setName("regionA");
-            builder = onFx(() -> k.newInstance("defaultSample", new ArrayList<>(List.of(annotation)), false));
+            builder = onFx(() -> k.newInstance("defaultSample", new ArrayList<>(List.of(annotation)), false, false));
         }
 
         Method show = cls.getDeclaredMethod("buildAndShow");
