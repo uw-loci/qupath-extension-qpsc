@@ -180,6 +180,7 @@ public final class SingleSlideCalibrationDialog {
         }
         Stage stage = new Stage();
         QpscWindows.track(stage);
+        qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(stage);
         open = stage;
         stage.setTitle("Stage Travel Limits");
         stage.initModality(Modality.NONE);

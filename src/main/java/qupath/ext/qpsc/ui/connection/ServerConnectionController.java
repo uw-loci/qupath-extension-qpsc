@@ -109,6 +109,7 @@ public class ServerConnectionController {
      */
     private void createDialog() {
         dialog = new Dialog<>();
+        qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(dialog);
         dialog.initModality(javafx.stage.Modality.NONE);
         qupath.lib.gui.QuPathGUI gui = qupath.lib.gui.QuPathGUI.getInstance();
         if (gui != null && gui.getStage() != null) {

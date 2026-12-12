@@ -102,6 +102,7 @@ public final class WorkflowChainWindow {
     private static void buildSavedWindow() {
         savedWindow = new Stage();
         QpscWindows.track(savedWindow);
+        qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(savedWindow);
         savedWindow.setTitle("Workflow Steps Saved");
         QuPathGUI gui = QuPathGUI.getInstance();
         if (gui != null && gui.getStage() != null) {
@@ -174,6 +175,7 @@ public final class WorkflowChainWindow {
     }
 
     private WorkflowChainWindow() {
+        qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(stage);
         stage.setTitle("Workflow Chain");
         QpscWindows.track(stage);
         QuPathGUI gui = QuPathGUI.getInstance();

@@ -54,6 +54,8 @@ public final class DialogOwner {
         if (dialog == null) {
             return null;
         }
+        // Every dialog owned here is QPSC's; the styler gives it the QPSC look.
+        qupath.ext.qpsc.ui.style.QpscStyle.mark(dialog);
         Stage stage = mainStage();
         if (stage == null) {
             logger.debug("No QuPath stage; showing '{}' unowned", dialog.getTitle());

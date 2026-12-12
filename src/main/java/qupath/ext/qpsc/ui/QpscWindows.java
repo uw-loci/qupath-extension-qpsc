@@ -39,11 +39,15 @@ public final class QpscWindows {
 
     private QpscWindows() {}
 
-    /** Registers a window this extension opened. Safe to call more than once. */
+    /**
+     * Registers a window this extension opened. Safe to call more than once. Also marks it as
+     * QPSC's for {@link qupath.ext.qpsc.ui.style.QpscWindowStyler}.
+     */
     public static void track(Window window) {
         if (window == null) {
             return;
         }
+        qupath.ext.qpsc.ui.style.QpscStyle.mark(window);
         synchronized (WINDOWS) {
             WINDOWS.add(window);
         }
@@ -58,6 +62,7 @@ public final class QpscWindows {
         if (dialog == null) {
             return;
         }
+        qupath.ext.qpsc.ui.style.QpscStyle.mark(dialog);
         dialog.setOnShown(e -> {
             if (dialog.getDialogPane() != null && dialog.getDialogPane().getScene() != null) {
                 track(dialog.getDialogPane().getScene().getWindow());

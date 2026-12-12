@@ -126,6 +126,7 @@ public class SetupWizardDialog {
         // Create and show stage
         stage = new Stage();
         QpscWindows.track(stage);
+        qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(stage);
         stage.setTitle("QPSC Setup Wizard");
         stage.setScene(new javafx.scene.Scene(root));
         stage.setMinWidth(700);

@@ -161,6 +161,7 @@ public final class InsertCalibrationDialog {
 
         Stage win = new Stage();
         QpscWindows.track(win);
+        qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(win);
         win.setTitle("Calibrate Insert: " + insertName);
         if (owner != null) {
             win.initOwner(owner);

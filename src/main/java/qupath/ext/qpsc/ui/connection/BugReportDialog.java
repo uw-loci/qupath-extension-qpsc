@@ -37,6 +37,7 @@ import qupath.ext.qpsc.service.BugReportService;
 import qupath.ext.qpsc.service.BugReportService.BugReport;
 import qupath.ext.qpsc.service.BugReportService.Result;
 import qupath.ext.qpsc.ui.QpscWindows;
+import qupath.ext.qpsc.ui.style.QpscStyle;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.lib.gui.QuPathGUI;
 
@@ -103,6 +104,7 @@ public class BugReportDialog {
         this.owner = qupath != null && qupath.getStage() != null ? qupath.getStage() : null;
         this.stage = new Stage();
         QpscWindows.track(this.stage);
+        QpscStyle.markNeutral(stage);
         stage.setTitle("Report a bug");
         if (owner != null) {
             stage.initOwner(owner);

@@ -748,6 +748,9 @@ public class QPPreferenceDialog {
                 .description("Send a notification when an acquisition or stitching workflow fails.")
                 .build());
 
+        // Opens "QPSC Preferences - Modality Colors" (window header and stripe color per modality).
+        items.add(new qupath.ext.qpsc.ui.style.ModalityColorsPreferenceItem(CATEGORY));
+
         // Modality sections (PPM's calibration and capture preferences) come last.
         modalitySections.accept(items);
     }

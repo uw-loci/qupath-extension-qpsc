@@ -565,6 +565,7 @@ public class StageMapWindow {
 
     private void buildUI() {
         stage = new Stage();
+        qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(stage);
         stage.setTitle("Stage Map");
         stage.initModality(Modality.NONE);
 

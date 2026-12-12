@@ -120,6 +120,7 @@ public class MicroscopeSelectionDialog {
 
                 // Create dialog
                 Dialog<MicroscopeSelection> dialog = new Dialog<>();
+                qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(dialog);
                 dialog.initModality(Modality.APPLICATION_MODAL);
                 dialog.setTitle("Select Source Microscope");
                 dialog.setHeaderText("Select the microscope/scanner that created this image:");

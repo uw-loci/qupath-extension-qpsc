@@ -52,6 +52,7 @@ import qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow;
 import qupath.ext.qpsc.ui.stagemap.StageInsert;
 import qupath.ext.qpsc.ui.stagemap.StageInsertRegistry;
 import qupath.ext.qpsc.ui.stagemap.StageMapWindow;
+import qupath.ext.qpsc.ui.style.QpscWindowStyler;
 import qupath.fx.dialogs.Dialogs;
 import qupath.lib.common.GeneralTools;
 import qupath.lib.common.Version;
@@ -132,6 +133,10 @@ public class SetupScope implements QuPathExtension, GitHubProject {
         // Start capturing QuPath's live log in memory so the bug reporter can
         // attach it even when file logging is disabled (the default).
         SessionLogBuffer.init();
+
+        // Give every window this extension opens the QPSC stylesheet and modality cue (and leave
+        // QuPath's own windows alone). Installs a listener only; shows nothing.
+        QpscWindowStyler.install();
 
         // Each modality's panels, confirmations and menu items, before anything builds a menu.
         ModalityUis.registerAll();

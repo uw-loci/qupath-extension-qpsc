@@ -104,6 +104,7 @@ public class StitchingRecoveryWorkflow {
             File prefillFolder,
             java.util.function.Consumer<Boolean> onFinished) {
         Dialog<ButtonType> dialog = new Dialog<>();
+        qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(dialog);
         dialog.setTitle("Re-stitch Tiles");
         dialog.setHeaderText("Recover a failed stitching step by re-stitching existing tiles");
 
