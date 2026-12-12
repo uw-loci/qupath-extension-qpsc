@@ -253,6 +253,8 @@ public class BackgroundCollectionController {
         Button okButton = (Button) dialog.getDialogPane().lookupButton(okButtonType);
         // Drawn as the main action; still not the default button (Enter does not start a run).
         okButton.getStyleClass().add("primary");
+        // Its own width: a bold label in the bar's uniform width was cut on Linux.
+        ButtonBar.setButtonUniformSize(okButton, false);
         okButton.setDisable(true);
 
         // Enable OK when valid modality and objective are selected
@@ -489,6 +491,7 @@ public class BackgroundCollectionController {
         private final javafx.animation.Timeline connectionCheck;
         private final java.beans.PropertyChangeListener stageListener;
         private boolean listening;
+        private boolean connected;
 
         FooterFeed(StatusFooter footer) {
             this.footer = footer;
@@ -517,11 +520,14 @@ public class BackgroundCollectionController {
         }
 
         private void showConnection() {
-            boolean connected;
+            boolean was = connected;
             try {
                 connected = MicroscopeController.getInstance().isConnected();
             } catch (RuntimeException e) {
                 connected = false;
+            }
+            if (was != connected) {
+                showStage();
             }
             footer.setConnection(
                     connected ? StatusFooter.Connection.CONNECTED : StatusFooter.Connection.DISCONNECTED,
@@ -529,6 +535,12 @@ public class BackgroundCollectionController {
         }
 
         private void showStage() {
+            if (!connected) {
+                // The poller keeps its last values while the server is gone; they are not where
+                // the stage is now.
+                footer.setStagePosition(null, null, null);
+                return;
+            }
             StagePositionManager spm = StagePositionManager.getInstance();
             double x = spm.getX();
             double y = spm.getY();

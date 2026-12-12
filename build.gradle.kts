@@ -169,6 +169,11 @@ configurations.configureEach {
 }
 tasks.test {
     useJUnitPlatform()
+    // Show a failed assertion's message in the build log: the render audits put every finding
+    // there, and CI keeps no test reports.
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
     // Move JavaFX JARs from classpath to module path so --add-modules can find them.
     // Temurin JDK (used in CI) does not bundle JavaFX, so the modules are only available
     // as dependency JARs which Gradle places on the classpath by default.
