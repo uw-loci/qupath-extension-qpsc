@@ -5,25 +5,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
-import javafx.scene.shape.Rectangle;
-import javafx.scene.shape.SVGPath;
-import javafx.scene.text.Text;
-import javafx.scene.text.TextAlignment;
-import javafx.scene.text.TextFlow;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.QPScopeChecks;
@@ -34,7 +27,6 @@ import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.ui.AcquireIcons;
 import qupath.ext.qpsc.ui.QpscWindows;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.UserErrors;
 import qupath.ext.qpsc.ui.background.BackgroundProfileSelector;
@@ -43,9 +35,12 @@ import qupath.ext.qpsc.ui.calibration.CalibrationChecker;
 import qupath.ext.qpsc.ui.calibration.CalibrationChecker.Status;
 import qupath.ext.qpsc.ui.calibration.CalibrationChecker.StepStatus;
 import qupath.ext.qpsc.ui.components.ObjectiveSelector;
+import qupath.ext.qpsc.ui.style.Card;
+import qupath.ext.qpsc.ui.style.ModalityBand;
+import qupath.ext.qpsc.ui.style.ModalityChip;
+import qupath.ext.qpsc.ui.style.QpscStyle;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.lib.gui.QuPathGUI;
-import qupath.lib.gui.prefs.QuPathStyleManager;
 
 /**
  * Acquisition Wizard - a checklist-style dashboard that guides users through
@@ -64,60 +59,7 @@ public class AcquisitionWizardDialog {
 
     private static final Logger logger = LoggerFactory.getLogger(AcquisitionWizardDialog.class);
 
-    private static final String BLUE = "#2d5aa0";
-    private static final String BLUE_HOVER = "#3d6ab0";
     private static final double EXPANDED_WIDTH = 520;
-
-    /** Returns true when QuPath is using a dark color scheme. */
-    private static boolean isDark() {
-        return QuPathStyleManager.getStyleColorScheme() == ColorScheme.DARK;
-    }
-
-    // Theme-adaptive colors queried at build time
-    private static String bgMain() {
-        return isDark() ? "#2b2b2b" : "white";
-    }
-
-    private static String bgSection() {
-        return isDark() ? "#333333" : "#f5f5f5";
-    }
-
-    private static String bgRow() {
-        return isDark() ? "#363636" : "white";
-    }
-
-    private static String bgIcon() {
-        return isDark() ? "#3a4a60" : "#e8eef7";
-    }
-
-    private static String borderColor() {
-        return isDark() ? "#555" : "#e0e0e0";
-    }
-
-    private static String borderOuter() {
-        return isDark() ? "#555" : "#bbb";
-    }
-
-    private static String borderSection() {
-        return isDark() ? "#555" : "#ddd";
-    }
-
-    private static String textPrimary() {
-        return isDark() ? "#ddd" : "black";
-    }
-
-    private static String textSecondary() {
-        return isDark() ? "#aaa" : "#666";
-    }
-
-    private static String textMuted() {
-        return isDark() ? "#888" : "#999";
-    }
-
-    private static String textSectionHeader() {
-        return isDark() ? "#aaa" : "#888";
-    }
-
     private static Stage wizardStage;
     private static AcquisitionWizardDialog activeInstance;
 
@@ -149,8 +91,8 @@ public class AcquisitionWizardDialog {
     private static final int STEP_BACKGROUND = 2;
     private static final int STEP_ALIGNMENT = 3;
 
-    // Collapsed pill status dots (mirror the step row dots)
-    private final Circle[] pillDots = new Circle[4];
+    // Collapsed pill status icons (mirror the worst status of each step row)
+    private final FontIcon[] pillIcons = new FontIcon[4];
 
     // Acquire buttons
     private Button boundedButton;
@@ -191,6 +133,8 @@ public class AcquisitionWizardDialog {
     private void createAndShow() {
         wizardStage = new Stage();
         QpscWindows.track(wizardStage);
+        // The wizard draws its own band; the styler adds the stylesheet and nothing else.
+        QpscStyle.markOwnCue(wizardStage);
         wizardStage.initStyle(StageStyle.TRANSPARENT);
         wizardStage.setAlwaysOnTop(true);
         wizardStage.setTitle("Acquisition Wizard");
@@ -202,7 +146,7 @@ public class AcquisitionWizardDialog {
         collapsedContent.setManaged(false);
 
         rootPane = new StackPane(expandedContent, collapsedContent);
-        rootPane.setStyle("-fx-background-color: transparent;");
+        rootPane.getStyleClass().add("q-wbg-transparent-root");
 
         Scene scene = new Scene(rootPane);
         scene.setFill(Color.TRANSPARENT);
@@ -257,6 +201,13 @@ public class AcquisitionWizardDialog {
             }
         });
 
+        // A longer modality name can move the band's chip onto a second line.
+        javafx.beans.value.ChangeListener<Object> onModality = (obs, o, n) -> Platform.runLater(this::resizeToContent);
+        QpscStyle.currentModalityProperty().addListener(onModality);
+        wizardStage.addEventHandler(
+                javafx.stage.WindowEvent.WINDOW_HIDDEN,
+                ev -> QpscStyle.currentModalityProperty().removeListener(onModality));
+
         // Initial status refresh
         refreshAllStatuses();
     }
@@ -302,29 +253,25 @@ public class AcquisitionWizardDialog {
     // ======================================================================
 
     private VBox buildExpandedContent() {
-        VBox root = new VBox(0);
+        VBox root = new VBox();
+        root.getStyleClass().add("q-wbg-wizard");
         root.setPrefWidth(EXPANDED_WIDTH);
-        root.setStyle("-fx-background-color: " + bgMain() + "; -fx-background-radius: 8; "
-                + "-fx-border-color: " + borderOuter() + "; -fx-border-radius: 8; -fx-border-width: 1; "
-                + "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 8, 0, 0, 2);");
 
-        // -- Draggable header with window controls --
-        root.getChildren().add(createHeader());
+        VBox body = new VBox();
+        body.getStyleClass().add("q-body");
+        body.getChildren().addAll(createHardwareSection(), createChecklistCard(), createAcquireSection());
 
-        // -- Hardware selection --
-        root.getChildren().add(createHardwareSection());
+        root.getChildren().addAll(createHeader(), body, createBottomBar());
+        return root;
+    }
 
-        // -- Separator --
-        root.getChildren().add(createSectionSeparator("Checklist"));
-
-        // -- Step rows --
-        VBox stepsBox = new VBox(2);
-        stepsBox.setPadding(new Insets(4, 16, 8, 16));
-
+    /** The four prerequisite steps and the autofocus status, in one card. */
+    private Card createChecklistCard() {
+        VBox stepsBox = new VBox(6);
         stepsBox.getChildren()
                 .add(createStepRow(
                         STEP_CONNECTION,
-                        createConnectionIcon(),
+                        "ion4-md-link",
                         "Server Connection",
                         "Connect to microscope control server",
                         "Connect",
@@ -333,7 +280,7 @@ public class AcquisitionWizardDialog {
         stepsBox.getChildren()
                 .add(createStepRow(
                         STEP_WHITE_BALANCE,
-                        createCalibrationIcon(),
+                        "ion4-md-options",
                         "White Balance",
                         "Calibrate per-channel camera exposures",
                         "Calibrate...",
@@ -342,7 +289,7 @@ public class AcquisitionWizardDialog {
         stepsBox.getChildren()
                 .add(createStepRow(
                         STEP_BACKGROUND,
-                        createGridIcon(),
+                        "ion4-md-grid",
                         "Background Correction",
                         "Acquire flat-field correction images",
                         "Collect...",
@@ -351,7 +298,7 @@ public class AcquisitionWizardDialog {
         stepsBox.getChildren()
                 .add(createStepRow(
                         STEP_ALIGNMENT,
-                        createAlignmentIcon(),
+                        "ion4-md-qr-scanner",
                         "Microscope Alignment",
                         "Align macro image to stage (for Existing Image workflow)",
                         "Align...",
@@ -368,38 +315,22 @@ public class AcquisitionWizardDialog {
                 + "re-run Microscope Alignment.");
         alignmentAgeTooltip.setShowDelay(javafx.util.Duration.millis(250));
         alignmentAgeTooltip.setShowDuration(javafx.util.Duration.seconds(20));
-        StepRow alignmentRow = stepRows.get(STEP_ALIGNMENT);
-        Tooltip.install(alignmentRow.statusFlow, alignmentAgeTooltip);
-        Tooltip.install(alignmentRow.statusDots, alignmentAgeTooltip);
+        Tooltip.install(stepRows.get(STEP_ALIGNMENT).statusBox, alignmentAgeTooltip);
 
-        root.getChildren().add(stepsBox);
-
-        // -- Autofocus override --
-        root.getChildren().add(createAutofocusOverrideSection());
-
-        // -- Separator --
-        root.getChildren().add(createSectionSeparator("Start Acquisition"));
-
-        // -- Acquire section --
-        root.getChildren().add(createAcquireSection());
-
-        // -- Bottom bar --
-        root.getChildren().add(createBottomBar());
-
-        return root;
+        return new Card("Checklist", "ion4-md-list-box", stepsBox, createAutofocusOverrideSection());
     }
 
     // ======================================================================
     // Collapsed content (floating pill)
     // ======================================================================
 
+    /**
+     * The collapsed wizard: a pill in the current modality's band color with the modality named
+     * in a chip, and one status icon per step (the worst status of that step).
+     */
     private HBox buildCollapsedContent() {
-        HBox pill = new HBox(6);
-        pill.setAlignment(Pos.CENTER);
-        pill.setPadding(new Insets(6, 12, 6, 12));
-        pill.setStyle("-fx-background-color: " + BLUE + "; -fx-background-radius: 18; "
-                + "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 6, 0, 0, 2);");
-        pill.setCursor(Cursor.HAND);
+        HBox pill = new HBox();
+        pill.getStyleClass().add("q-wbg-pill");
 
         // Make pill draggable
         pill.setOnMousePressed(e -> {
@@ -411,31 +342,26 @@ public class AcquisitionWizardDialog {
             wizardStage.setY(e.getScreenY() - dragOffsetY);
         });
 
-        // Microscope-style icon for the pill
-        SVGPath icon = new SVGPath();
-        icon.setContent("M7,1 L9,1 L9,4 L11,4 L11,6 L5,6 L5,4 L7,4 Z "
-                + "M6,6 L10,6 L10,12 L6,12 Z M4,12 L12,12 L12,14 L4,14 Z");
-        icon.setFill(Color.WHITE);
-        icon.setScaleX(1.0);
-        icon.setScaleY(1.0);
-
         Label titleLabel = new Label("Wizard");
-        titleLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.getStyleClass().add("q-wbg-pill-title");
+        titleLabel.setMinWidth(Region.USE_PREF_SIZE);
 
-        // Mini status dots
-        HBox dotsBox = new HBox(3);
-        dotsBox.setAlignment(Pos.CENTER);
-        for (int i = 0; i < 4; i++) {
-            pillDots[i] = new Circle(4, Color.GRAY);
-            dotsBox.getChildren().add(pillDots[i]);
+        ModalityChip chip = new ModalityChip();
+
+        // Step status icons on a card-colored track, so the status colors keep their contrast
+        HBox statusTrack = new HBox();
+        statusTrack.getStyleClass().add("q-wbg-pill-status");
+        for (int i = 0; i < pillIcons.length; i++) {
+            pillIcons[i] = new FontIcon();
+            showStatusIcon(pillIcons[i], Status.NOT_APPLICABLE);
+            statusTrack.getChildren().add(pillIcons[i]);
         }
 
-        // Expand button (chevron up)
-        Label expandLabel = new Label("^");
-        expandLabel.setStyle(
-                "-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: white; " + "-fx-padding: 0 0 0 4;");
+        FontIcon expandIcon = new FontIcon("ion4-md-arrow-dropup");
 
-        pill.getChildren().addAll(icon, titleLabel, dotsBox, expandLabel);
+        pill.getChildren().addAll(titleLabel, chip, statusTrack, expandIcon);
+        Tooltip.install(pill, new Tooltip("Acquisition Wizard: click to expand, drag to move"));
+        pill.setAccessibleText("Acquisition Wizard, collapsed. Click to expand.");
 
         // Click to expand
         pill.setOnMouseClicked(e -> {
@@ -443,61 +369,36 @@ public class AcquisitionWizardDialog {
             expand();
         });
 
-        // Hover effect
-        pill.setOnMouseEntered(
-                e -> pill.setStyle("-fx-background-color: " + BLUE_HOVER + "; -fx-background-radius: 18; "
-                        + "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 6, 0, 0, 2);"));
-        pill.setOnMouseExited(e -> pill.setStyle("-fx-background-color: " + BLUE + "; -fx-background-radius: 18; "
-                + "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.3), 6, 0, 0, 2);"));
-
         return pill;
     }
 
     // ======================================================================
-    // Header (draggable title bar with window controls)
+    // Header (draggable band with window controls)
     // ======================================================================
 
-    private VBox createHeader() {
-        VBox header = new VBox(4);
-        header.setPadding(new Insets(10, 12, 8, 16));
-        header.setStyle("-fx-background-color: " + BLUE + "; " + "-fx-background-radius: 8 8 0 0;");
-
-        // Top row: title + window control buttons
-        HBox titleRow = new HBox(8);
-        titleRow.setAlignment(Pos.CENTER_LEFT);
-
-        Label title = new Label("Acquisition Wizard");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
-        title.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(title, Priority.ALWAYS);
+    private ModalityBand createHeader() {
+        HBox controls = new HBox(6);
+        controls.setAlignment(Pos.CENTER_RIGHT);
+        controls.setMinWidth(Region.USE_PREF_SIZE);
 
         // Help button (opens documentation)
         Button helpBtn = DocumentationHelper.createHelpButton("acquisitionWizard");
         if (helpBtn != null) {
-            helpBtn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-background-radius: 50%; "
-                    + "-fx-text-fill: white; -fx-font-weight: bold; "
-                    + "-fx-min-width: 22; -fx-min-height: 22; "
-                    + "-fx-max-width: 22; -fx-max-height: 22; "
-                    + "-fx-padding: 0; -fx-font-size: 11;");
+            controls.getChildren().add(helpBtn);
         }
 
         // Minimize (collapse) button
-        Button collapseBtn = createWindowButton("_", "Collapse to floating icon");
+        Button collapseBtn = createWindowButton("ion4-md-remove", "Collapse to floating icon");
         collapseBtn.setOnAction(e -> collapse());
 
         // Close button
-        Button closeBtn = createWindowButton("X", "Close wizard");
+        Button closeBtn = createWindowButton("ion4-md-close", "Close wizard");
         closeBtn.setOnAction(e -> wizardStage.close());
 
-        titleRow.getChildren().add(title);
-        if (helpBtn != null) titleRow.getChildren().add(helpBtn);
-        titleRow.getChildren().addAll(collapseBtn, closeBtn);
+        controls.getChildren().addAll(collapseBtn, closeBtn);
 
-        Label subtitle = new Label("Follow the steps below to prepare and start an acquisition.");
-        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: #ccd9ee;");
-        subtitle.setWrapText(true);
-
-        header.getChildren().addAll(titleRow, subtitle);
+        ModalityBand header = new ModalityBand(
+                "Acquisition Wizard", "Follow the steps below to prepare and start an acquisition.", controls);
 
         // Make header draggable
         header.setOnMousePressed(e -> {
@@ -508,26 +409,16 @@ public class AcquisitionWizardDialog {
             wizardStage.setX(e.getScreenX() - dragOffsetX);
             wizardStage.setY(e.getScreenY() - dragOffsetY);
         });
-        header.setCursor(Cursor.MOVE);
 
         return header;
     }
 
-    private Button createWindowButton(String text, String tooltip) {
-        Button btn = new Button(text);
-        btn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; "
-                + "-fx-font-size: 13px; -fx-font-weight: bold; "
-                + "-fx-min-width: 28; -fx-min-height: 22; -fx-max-height: 22; "
-                + "-fx-padding: 0 4 0 4; -fx-background-radius: 4;");
-        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; "
-                + "-fx-font-size: 13px; -fx-font-weight: bold; "
-                + "-fx-min-width: 28; -fx-min-height: 22; -fx-max-height: 22; "
-                + "-fx-padding: 0 4 0 4; -fx-background-radius: 4;"));
-        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; "
-                + "-fx-font-size: 13px; -fx-font-weight: bold; "
-                + "-fx-min-width: 28; -fx-min-height: 22; -fx-max-height: 22; "
-                + "-fx-padding: 0 4 0 4; -fx-background-radius: 4;"));
+    private Button createWindowButton(String iconLiteral, String tooltip) {
+        Button btn = new Button();
+        btn.setGraphic(new FontIcon(iconLiteral));
+        btn.getStyleClass().add("q-wbg-winbtn");
         btn.setTooltip(new Tooltip(tooltip));
+        btn.setAccessibleText(tooltip);
         return btn;
     }
 
@@ -535,45 +426,20 @@ public class AcquisitionWizardDialog {
     // Hardware selection
     // ======================================================================
 
-    private VBox createHardwareSection() {
-        VBox section = new VBox(6);
-        section.setPadding(new Insets(12, 16, 8, 16));
-        section.setStyle("-fx-background-color: " + bgSection() + "; -fx-border-color: " + borderSection()
-                + "; -fx-border-width: 0 0 1 0;");
-
-        Label label = new Label("Hardware Configuration");
-        label.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: " + textPrimary() + ";");
-
+    private Card createHardwareSection() {
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(6);
 
-        // Modality
-        Label modalityLabel = new Label("Modality:");
-        modalityLabel.setStyle("-fx-text-fill: " + textPrimary() + ";");
-        grid.add(modalityLabel, 0, 0);
-        modalityCombo = new ComboBox<>();
-        modalityCombo.setMaxWidth(Double.MAX_VALUE);
+        modalityCombo = hardwareCombo();
         modalityCombo.setOnAction(e -> onModalityChanged());
-        grid.add(modalityCombo, 1, 0);
-
-        // Objective
-        Label objectiveLabel = new Label("Objective:");
-        objectiveLabel.setStyle("-fx-text-fill: " + textPrimary() + ";");
-        grid.add(objectiveLabel, 0, 1);
-        objectiveCombo = new ComboBox<>();
-        objectiveCombo.setMaxWidth(Double.MAX_VALUE);
+        objectiveCombo = hardwareCombo();
         objectiveCombo.setOnAction(e -> onObjectiveChanged());
-        grid.add(objectiveCombo, 1, 1);
-
-        // Detector
-        Label detectorLabel = new Label("Detector:");
-        detectorLabel.setStyle("-fx-text-fill: " + textPrimary() + ";");
-        grid.add(detectorLabel, 0, 2);
-        detectorCombo = new ComboBox<>();
-        detectorCombo.setMaxWidth(Double.MAX_VALUE);
+        detectorCombo = hardwareCombo();
         detectorCombo.setOnAction(e -> onDetectorChanged());
-        grid.add(detectorCombo, 1, 2);
+        addHardwareRow(grid, 0, "Modality", modalityCombo);
+        addHardwareRow(grid, 1, "Objective", objectiveCombo);
+        addHardwareRow(grid, 2, "Detector", detectorCombo);
 
         // Background profile: the set the Background Correction step reports on and that
         // Collect... fills. The step row shows the status, so the selector's own label is hidden.
@@ -584,23 +450,40 @@ public class AcquisitionWizardDialog {
                 },
                 this::refreshCalibrationStatuses);
         backgroundProfileSelector.setStatusVisible(false);
-        grid.add(backgroundProfileSelector, 0, 3, 2, 1);
+        backgroundProfileSelector.setLabelAbove(true);
         flatfieldSelector = new FlatfieldMethodSelector(this::refreshCalibrationStatuses);
-        grid.add(flatfieldSelector, 0, 4, 2, 1);
 
-        // Set column constraints
         ColumnConstraints labelCol = new ColumnConstraints();
-        labelCol.setPrefWidth(80);
+        labelCol.setMinWidth(Region.USE_PREF_SIZE);
         ColumnConstraints fieldCol = new ColumnConstraints();
         fieldCol.setHgrow(Priority.ALWAYS);
+        fieldCol.setMinWidth(0);
         grid.getColumnConstraints().addAll(labelCol, fieldCol);
 
-        section.getChildren().addAll(label, grid);
+        Card section = new Card(
+                "Hardware Configuration", "ion4-md-construct", grid, backgroundProfileSelector, flatfieldSelector);
 
         // Populate modalities
         populateModalities();
 
         return section;
+    }
+
+    /** A hardware combo that fills its column and shortens a long name rather than widening the wizard. */
+    private static ComboBox<String> hardwareCombo() {
+        ComboBox<String> combo = new ComboBox<>();
+        combo.setMaxWidth(Double.MAX_VALUE);
+        combo.setMinWidth(0);
+        combo.setPrefWidth(160);
+        return combo;
+    }
+
+    private static void addHardwareRow(GridPane grid, int row, String label, ComboBox<String> combo) {
+        Label l = new Label(label);
+        l.setMinWidth(Region.USE_PREF_SIZE);
+        l.setLabelFor(combo);
+        grid.add(l, 0, row);
+        grid.add(combo, 1, row);
     }
 
     private void populateModalities() {
@@ -755,110 +638,123 @@ public class AcquisitionWizardDialog {
     /**
      * One prerequisite row's status widgets.
      *
-     * <p>The dot and the text are PLURAL because some steps report several independent things.
-     * Background correction is checked per white-balance mode, and with per-angle valid and
-     * simple stale, a single dot has to pick one color for two different answers -- it went
-     * amber, and the operator could not tell from the color that the mode they were about to
-     * use was fine. So the row carries one dot and one colored text run per reported status,
-     * and steps that report a single status simply get one of each.
+     * <p>The status box holds one line PER reported status, because some steps report several
+     * independent things. Background correction is checked per white-balance mode, and with
+     * per-angle valid and simple stale, a single indicator has to pick one state for two
+     * different answers -- it went amber, and the operator could not tell that the mode they
+     * were about to use was fine. So the row carries one icon and one colored line per reported
+     * status, and steps that report a single status simply get one line.
      */
     private static class StepRow {
         final int index;
-        final HBox statusDots;
-        final TextFlow statusFlow;
+        final VBox statusBox;
         final Button actionButton;
 
         /**
          * The roll-up of this row's statuses, for the questions that are genuinely
-         * single-valued. Held as the status itself rather than recovered by comparing a dot's
-         * Paint to a hex literal, which is how "is the server connected" used to be answered --
-         * a boolean round-tripped through a color, silently wrong the moment a shade changed.
+         * single-valued. Held as the status itself rather than recovered from how a status is
+         * drawn, which is how "is the server connected" used to be answered -- a boolean
+         * round-tripped through a color, silently wrong the moment a shade changed.
          */
         Status worstStatus = Status.NOT_APPLICABLE;
 
-        StepRow(int index, HBox statusDots, TextFlow statusFlow, Button actionButton) {
+        StepRow(int index, VBox statusBox, Button actionButton) {
             this.index = index;
-            this.statusDots = statusDots;
-            this.statusFlow = statusFlow;
+            this.statusBox = statusBox;
             this.actionButton = actionButton;
         }
     }
 
     private HBox createStepRow(
-            int index, Region icon, String title, String description, String buttonText, Runnable action) {
-        HBox row = new HBox(10);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(8, 12, 8, 12));
-        row.setStyle("-fx-background-color: " + bgRow() + "; -fx-background-radius: 6; " + "-fx-border-color: "
-                + borderColor() + "; -fx-border-radius: 6;");
+            int index, String iconLiteral, String title, String description, String buttonText, Runnable action) {
+        HBox row = new HBox();
+        row.getStyleClass().add("q-wbg-step");
 
-        // Icon circle
+        // Icon disc
+        FontIcon icon = new FontIcon(iconLiteral);
+        icon.getStyleClass().add("q-icon-md");
         StackPane iconPane = new StackPane(icon);
-        iconPane.setPrefSize(36, 36);
-        iconPane.setMinSize(36, 36);
-        iconPane.setMaxSize(36, 36);
-        iconPane.setStyle("-fx-background-color: " + bgIcon() + "; -fx-background-radius: 18;");
-        iconPane.setAlignment(Pos.CENTER);
+        iconPane.getStyleClass().add("q-disc");
+        iconPane.setMinSize(32, 32);
+        iconPane.setMaxSize(32, 32);
 
-        // Text
-        VBox textBox = new VBox(1);
-        HBox.setHgrow(textBox, Priority.ALWAYS);
-
+        // Text: title, description, then one line per status
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: " + textPrimary() + ";");
+        titleLabel.getStyleClass().add("q-wbg-step-title");
+        titleLabel.setWrapText(true);
+        titleLabel.setMinHeight(Region.USE_PREF_SIZE);
 
         Label descLabel = new Label(description);
-        descLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + textSecondary() + ";");
+        descLabel.getStyleClass().add("q-wbg-step-desc");
         descLabel.setWrapText(true);
-
-        textBox.getChildren().addAll(titleLabel, descLabel);
-
-        // Status dots + text. One of each per independently-reported status (see StepRow).
-        HBox statusDots = new HBox(4);
-        statusDots.setAlignment(Pos.CENTER);
-        statusDots.getChildren().add(new Circle(5, Color.GRAY));
-
-        TextFlow statusFlow = new TextFlow(new Text("Checking..."));
-        statusFlow.setTextAlignment(TextAlignment.CENTER);
-        statusFlow.setMaxWidth(120);
-        statusFlow.setPrefWidth(120);
+        descLabel.setMinHeight(Region.USE_PREF_SIZE);
 
         VBox statusBox = new VBox(2);
-        statusBox.setAlignment(Pos.CENTER);
-        statusBox.setPrefWidth(130);
-        statusBox.setMinWidth(130);
-        statusBox.getChildren().addAll(statusDots, statusFlow);
+        statusBox.setPadding(new Insets(2, 0, 0, 0));
+        statusBox.getChildren().add(statusLine(Status.NOT_APPLICABLE, "Checking..."));
+
+        VBox textBox = new VBox(1, titleLabel, descLabel, statusBox);
+        textBox.setMinWidth(0);
+        HBox.setHgrow(textBox, Priority.ALWAYS);
 
         // Action button
         Button btn = new Button(buttonText);
-        btn.setMinWidth(90);
+        btn.setMinWidth(Region.USE_PREF_SIZE);
         btn.setOnAction(e -> action.run());
 
-        row.getChildren().addAll(iconPane, textBox, statusBox, btn);
+        row.getChildren().addAll(iconPane, textBox, btn);
 
-        StepRow stepRow = new StepRow(index, statusDots, statusFlow, btn);
+        StepRow stepRow = new StepRow(index, statusBox, btn);
         stepRows.add(stepRow);
 
         return row;
     }
 
-    /** Dot color for one status. */
-    private static Color dotColorFor(Status status) {
-        return switch (status) {
-            case READY -> Color.web("#4CAF50");
-            case WARNING -> Color.web("#FF9800");
-            case NOT_READY -> Color.web("#f44336");
-            case NOT_APPLICABLE -> Color.web("#9E9E9E");
-        };
+    /** One status line: an icon whose shape tells the state, and the words in the state's color. */
+    private static HBox statusLine(Status status, String text) {
+        FontIcon icon = new FontIcon();
+        showStatusIcon(icon, status);
+        Label label = new Label(text);
+        label.getStyleClass().addAll("q-wbg-status", statusTextClass(status));
+        label.setWrapText(true);
+        label.setMinWidth(0);
+        label.setMinHeight(Region.USE_PREF_SIZE);
+        HBox.setHgrow(label, Priority.ALWAYS);
+        HBox line = new HBox(5, icon, label);
+        line.setAlignment(Pos.TOP_LEFT);
+        return line;
     }
 
-    /** Text color for one status, as a CSS color string. */
-    private String textColorFor(Status status) {
+    /** Sets a status icon's shape and color class for one status. */
+    private static void showStatusIcon(FontIcon icon, Status status) {
+        icon.setIconLiteral(
+                switch (status) {
+                    case READY -> "ion4-md-checkmark-circle";
+                    case WARNING -> "ion4-md-alert";
+                    case NOT_READY -> "ion4-md-close-circle";
+                    case NOT_APPLICABLE -> "ion4-md-remove-circle";
+                });
+        icon.getStyleClass().removeAll("q-ok-icon", "q-warn-icon", "q-err-icon");
+        if (!icon.getStyleClass().contains("q-icon-sm")) {
+            icon.getStyleClass().add("q-icon-sm");
+        }
+        switch (status) {
+            case READY -> icon.getStyleClass().add("q-ok-icon");
+            case WARNING -> icon.getStyleClass().add("q-warn-icon");
+            case NOT_READY -> icon.getStyleClass().add("q-err-icon");
+            case NOT_APPLICABLE -> {
+                // the default icon color (secondary text)
+            }
+        }
+    }
+
+    /** Text color class for one status (qpsc.css). */
+    private static String statusTextClass(Status status) {
         return switch (status) {
-            case READY -> ThemeColors.SUCCESS;
-            case WARNING -> ThemeColors.WARNING;
-            case NOT_READY -> ThemeColors.ERROR;
-            case NOT_APPLICABLE -> textMuted();
+            case READY -> "q-wbg-ok-text";
+            case WARNING -> "q-wbg-warn-text";
+            case NOT_READY -> "q-wbg-err-text";
+            case NOT_APPLICABLE -> "q-wbg-na-text";
         };
     }
 
@@ -869,17 +765,17 @@ public class AcquisitionWizardDialog {
     }
 
     /**
-     * Renders one step row from a list of INDEPENDENT statuses, each with its own dot and its
+     * Renders one step row from a list of INDEPENDENT statuses, each with its own icon and its
      * own text color.
      *
      * <p>The list is what a step actually reports. Background correction reports one entry per
      * white-balance mode, and those entries disagree in the case that matters: per-angle valid,
-     * simple stale. Rolling that into one color hides the half the operator needs -- so each
-     * gets its own dot, and the text names the mode ("Per-angle: valid") rather than describing
+     * simple stale. Rolling that into one state hides the half the operator needs -- so each
+     * gets its own line, and the text names the mode ("Per-angle: valid") rather than describing
      * a combined state that is true of neither.
      *
      * <p>Two things are still necessarily single-valued, and both take the WORST status in the
-     * list: the collapsed header pill (one dot per step by construction) and whether the row's
+     * list: the collapsed pill (one icon per step by construction) and whether the row's
      * action button is enabled. Both mean "does this step want attention", which is a question
      * about the step as a whole, so a roll-up is the right answer there.
      */
@@ -890,33 +786,35 @@ public class AcquisitionWizardDialog {
         StepRow row = stepRows.get(stepIndex);
 
         Platform.runLater(() -> {
-            row.statusDots.getChildren().clear();
-            row.statusFlow.getChildren().clear();
-
-            for (int i = 0; i < parts.size(); i++) {
-                CalibrationChecker.ModeStatus part = parts.get(i);
-                row.statusDots.getChildren().add(new Circle(5, dotColorFor(part.status())));
-
+            row.statusBox.getChildren().clear();
+            for (CalibrationChecker.ModeStatus part : parts) {
                 String text = (part.label() == null) ? part.message() : part.label() + ": " + part.message();
-                if (i < parts.size() - 1) {
-                    text = text + "\n";
-                }
-                Text run = new Text(text);
-                run.setStyle("-fx-font-size: 10px; -fx-fill: " + textColorFor(part.status()) + ";");
-                row.statusFlow.getChildren().add(run);
+                row.statusBox.getChildren().add(statusLine(part.status(), text));
             }
 
             Status worst = worstOf(parts);
             row.worstStatus = worst;
             row.actionButton.setDisable(worst == Status.NOT_APPLICABLE);
 
-            // Mirror to collapsed pill dot -- one dot per step, so it shows the worst.
-            if (stepIndex < pillDots.length && pillDots[stepIndex] != null) {
-                pillDots[stepIndex].setFill(dotColorFor(worst));
+            // Mirror to the collapsed pill -- one icon per step, so it shows the worst.
+            if (stepIndex < pillIcons.length && pillIcons[stepIndex] != null) {
+                showStatusIcon(pillIcons[stepIndex], worst);
             }
 
             updateAcquireButtons();
+            resizeToContent();
         });
+    }
+
+    /**
+     * Fits the window to the expanded content again. A transparent stage keeps the size it was
+     * shown at, and a status that gains a line, or a modality name that moves the chip onto a
+     * second line, would otherwise be cut off at the bottom.
+     */
+    private void resizeToContent() {
+        if (!collapsed && wizardStage != null && wizardStage.isShowing()) {
+            wizardStage.sizeToScene();
+        }
     }
 
     /**
@@ -952,7 +850,7 @@ public class AcquisitionWizardDialog {
         // Status on its own line, buttons and the warning below it: on one line the status
         // was cut to "Autofocus: enabled (set in ..." once Cancel and the warning appeared.
         VBox section = new VBox(6);
-        section.setPadding(new Insets(4, 16, 4, 16));
+        section.setPadding(new Insets(4, 0, 0, 0));
         section.setAlignment(Pos.CENTER_LEFT);
 
         // Read-only autofocus status. Toggling autofocus on/off is done in
@@ -969,8 +867,6 @@ public class AcquisitionWizardDialog {
         QPPreferenceDialog.disableAllAutofocusProperty().addListener(autofocusStatusListener);
 
         Button validateAfButton = new Button("Validate AF");
-        validateAfButton.setStyle("-fx-font-size: 11px; -fx-border-color: #4A90D9; -fx-border-width: 1.5; "
-                + "-fx-border-radius: 3; -fx-background-radius: 3;");
         validateAfButton.setTooltip(new Tooltip("Test autofocus on current tissue position.\n\n"
                 + "HOW TO USE:\n"
                 + "  1. Navigate to tissue using the Live Viewer\n"
@@ -984,8 +880,7 @@ public class AcquisitionWizardDialog {
                 + "  Extensions > QP Scope > Autofocus Configuration Editor\n"
                 + "  Adjust search range, step count, or score metric there."));
         Label afWarningLabel = new Label();
-        afWarningLabel.setStyle(
-                "-fx-text-fill: " + ThemeColors.ERROR + "; -fx-font-weight: bold; -fx-font-size: 11px;");
+        afWarningLabel.getStyleClass().addAll("q-err-text", "q-wbg-strong");
         afWarningLabel.setVisible(false);
         afWarningLabel.setManaged(false);
 
@@ -1001,7 +896,6 @@ public class AcquisitionWizardDialog {
         // Shown only while a validation runs: sends ABORTAF, which stops the test between Z
         // steps; the server returns Z to where the test started.
         Button cancelAfButton = new Button("Cancel");
-        cancelAfButton.setStyle("-fx-font-size: 11px;");
         cancelAfButton.setTooltip(new Tooltip("Stop the autofocus validation. Z returns to where it started."));
         cancelAfButton.setVisible(false);
         cancelAfButton.setManaged(false);
@@ -1019,6 +913,8 @@ public class AcquisitionWizardDialog {
         javafx.scene.layout.HBox afButtonRow = buttonWithWarningRow(validateAfButton, afWarningLabel);
         afButtonRow.getChildren().add(1, cancelAfButton);
 
+        autofocusStatusLabel.setWrapText(true);
+        autofocusStatusLabel.setMinHeight(Region.USE_PREF_SIZE);
         section.getChildren().addAll(autofocusStatusLabel, afButtonRow);
         return section;
     }
@@ -1160,11 +1056,12 @@ public class AcquisitionWizardDialog {
         }
         if (QPPreferenceDialog.getDisableAllAutofocus()) {
             autofocusStatusLabel.setText("Autofocus: DISABLED (set in Preferences > QuPath SCope)");
-            autofocusStatusLabel.setStyle(
-                    "-fx-text-fill: " + ThemeColors.WARNING + "; -fx-font-weight: bold; -fx-font-size: 12px;");
+            if (!autofocusStatusLabel.getStyleClass().contains("q-wbg-warn-text")) {
+                autofocusStatusLabel.getStyleClass().addAll("q-wbg-warn-text", "q-wbg-strong");
+            }
         } else {
             autofocusStatusLabel.setText("Autofocus: enabled (set in Preferences > QuPath SCope)");
-            autofocusStatusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + textPrimary() + ";");
+            autofocusStatusLabel.getStyleClass().removeAll("q-wbg-warn-text", "q-wbg-strong");
         }
     }
 
@@ -1172,10 +1069,9 @@ public class AcquisitionWizardDialog {
     // Acquire section
     // ======================================================================
 
-    private HBox createAcquireSection() {
-        HBox section = new HBox(12);
-        section.setPadding(new Insets(12, 16, 12, 16));
-        section.setAlignment(Pos.CENTER);
+    private VBox createAcquireSection() {
+        Label heading = new Label("Start Acquisition");
+        heading.getStyleClass().add("q-section-label");
 
         boundedButton = createAcquireButton(
                 AcquireIcons.boundingBox(), "Bounded\nAcquisition", BOUNDED_DESCRIPTION, this::onBoundedAcquisition);
@@ -1186,8 +1082,8 @@ public class AcquisitionWizardDialog {
                 EXISTING_IMAGE_DESCRIPTION,
                 this::onExistingImageAcquisition);
 
-        section.getChildren().addAll(boundedButton, existingImageButton);
-        return section;
+        HBox tiles = new HBox(12, boundedButton, existingImageButton);
+        return new VBox(8, heading, tiles);
     }
 
     private static final String BOUNDED_DESCRIPTION =
@@ -1196,37 +1092,30 @@ public class AcquisitionWizardDialog {
             "Acquire the annotated tissue regions of the image open in QuPath.";
 
     /**
-     * A large acquire button: an icon of what it acquires, a short title, and the longer
+     * A large acquire tile: an icon of what it acquires, a short title, and the longer
      * description as its tooltip.
      */
     private Button createAcquireButton(Node icon, String title, String description, Runnable action) {
-        VBox content = new VBox(6);
-        content.setAlignment(Pos.CENTER);
-        content.setPadding(new Insets(4));
-
         Label titleLabel = new Label(title);
-        titleLabel.setStyle(
-                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: white; " + "-fx-text-alignment: center;");
+        titleLabel.getStyleClass().add("q-wbg-acquire-title");
         titleLabel.setAlignment(Pos.CENTER);
         titleLabel.setWrapText(true);
         titleLabel.setMaxWidth(Double.MAX_VALUE);
+        titleLabel.setMinHeight(Region.USE_PREF_SIZE);
 
-        content.getChildren().addAll(icon, titleLabel);
+        VBox content = new VBox(6, icon, titleLabel);
+        content.setAlignment(Pos.CENTER);
         content.setMaxWidth(Double.MAX_VALUE);
 
         Button btn = new Button();
+        btn.getStyleClass().add("q-wbg-acquire");
         btn.setGraphic(content);
         btn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         btn.setMaxWidth(Double.MAX_VALUE);
+        btn.setMinWidth(0);
         HBox.setHgrow(btn, Priority.ALWAYS);
-        btn.setPrefHeight(110);
-        btn.setStyle(
-                "-fx-background-color: " + BLUE + "; -fx-background-radius: 8; " + "-fx-cursor: hand; -fx-padding: 4;");
-
-        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: " + BLUE_HOVER + "; -fx-background-radius: 8; "
-                + "-fx-cursor: hand; -fx-padding: 4;"));
-        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: " + BLUE + "; -fx-background-radius: 8; "
-                + "-fx-cursor: hand; -fx-padding: 4;"));
+        btn.setPrefHeight(88);
+        btn.setMinHeight(Region.USE_PREF_SIZE);
 
         btn.setOnAction(e -> action.run());
         btn.setTooltip(new Tooltip(description));
@@ -1266,11 +1155,8 @@ public class AcquisitionWizardDialog {
     // ======================================================================
 
     private HBox createBottomBar() {
-        HBox bar = new HBox(10);
-        bar.setPadding(new Insets(8, 16, 10, 16));
-        bar.setAlignment(Pos.CENTER_RIGHT);
-        bar.setStyle("-fx-background-color: " + bgSection() + "; -fx-border-color: " + borderSection()
-                + "; -fx-border-width: 1 0 0 0; -fx-background-radius: 0 0 8 8;");
+        HBox bar = new HBox();
+        bar.getStyleClass().add("q-actions");
 
         Button refreshBtn = new Button("Refresh All");
         refreshBtn.setOnAction(e -> refreshAllStatuses());
@@ -1281,95 +1167,6 @@ public class AcquisitionWizardDialog {
         bar.getChildren().addAll(refreshBtn, closeBtn);
         return bar;
     }
-
-    // ======================================================================
-    // Section separator
-    // ======================================================================
-
-    private HBox createSectionSeparator(String text) {
-        HBox sep = new HBox(8);
-        sep.setAlignment(Pos.CENTER_LEFT);
-        sep.setPadding(new Insets(8, 16, 4, 16));
-
-        Label label = new Label(text);
-        label.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + textSectionHeader() + ";");
-
-        Separator line = new Separator();
-        HBox.setHgrow(line, Priority.ALWAYS);
-
-        sep.getChildren().addAll(label, line);
-        return sep;
-    }
-
-    // ======================================================================
-    // Step icons (simple shapes)
-    // ======================================================================
-
-    private Region createConnectionIcon() {
-        SVGPath svg = new SVGPath();
-        svg.setContent("M8,2 L8,8 L6,8 L6,14 L10,14 L10,8 L12,8 L12,2 Z M4,8 L4,2 L6,2 L6,8 Z");
-        svg.setFill(Color.web(BLUE));
-        svg.setScaleX(1.2);
-        svg.setScaleY(1.2);
-        StackPane pane = new StackPane(svg);
-        pane.setPrefSize(20, 20);
-        return pane;
-    }
-
-    private Region createCalibrationIcon() {
-        SVGPath svg = new SVGPath();
-        svg.setContent("M8,0 L8,4 M8,12 L8,16 M0,8 L4,8 M12,8 L16,8 " + "M8,5 A3,3 0 1,1 8,11 A3,3 0 1,1 8,5 Z");
-        svg.setFill(Color.TRANSPARENT);
-        svg.setStroke(Color.web(BLUE));
-        svg.setStrokeWidth(1.5);
-        svg.setScaleX(1.1);
-        svg.setScaleY(1.1);
-        StackPane pane = new StackPane(svg);
-        pane.setPrefSize(20, 20);
-        return pane;
-    }
-
-    private Region createGridIcon() {
-        VBox grid = new VBox(2);
-        grid.setAlignment(Pos.CENTER);
-        for (int r = 0; r < 2; r++) {
-            HBox row = new HBox(2);
-            row.setAlignment(Pos.CENTER);
-            for (int c = 0; c < 2; c++) {
-                Rectangle rect = new Rectangle(7, 7);
-                rect.setFill(Color.web(BLUE));
-                rect.setArcWidth(2);
-                rect.setArcHeight(2);
-                row.getChildren().add(rect);
-            }
-            grid.getChildren().add(row);
-        }
-        return grid;
-    }
-
-    private Region createAlignmentIcon() {
-        StackPane pane = new StackPane();
-        pane.setPrefSize(20, 20);
-
-        Rectangle r1 = new Rectangle(10, 10);
-        r1.setFill(Color.TRANSPARENT);
-        r1.setStroke(Color.web(BLUE));
-        r1.setStrokeWidth(1.5);
-        r1.setTranslateX(-2);
-        r1.setTranslateY(-2);
-
-        Rectangle r2 = new Rectangle(10, 10);
-        r2.setFill(Color.TRANSPARENT);
-        r2.setStroke(Color.web(BLUE));
-        r2.setStrokeWidth(1.5);
-        r2.getStrokeDashArray().addAll(3.0, 2.0);
-        r2.setTranslateX(2);
-        r2.setTranslateY(2);
-
-        pane.getChildren().addAll(r1, r2);
-        return pane;
-    }
-
     // ======================================================================
     // Status refresh
     // ======================================================================

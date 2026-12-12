@@ -7,12 +7,15 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
+import javafx.scene.shape.Shape;
 import javafx.scene.shape.StrokeLineCap;
 
 /**
- * Drawn icons for the acquisition wizard's two acquire buttons, so each button shows what it
- * acquires: a stage rectangle cut into tiles, or tissue with an annotation drawn on it. Both
- * are about 48 x 36 px and drawn for a dark blue button.
+ * Drawn icons for the acquisition wizard's two acquire tiles, so each tile shows what it
+ * acquires: a stage rectangle cut into tiles, or tissue with an annotation drawn on it. Both are
+ * about 48 x 36 px. Their lines are drawn in the accent color through the {@code q-wbg-icon-*}
+ * classes of qpsc.css, so they follow the theme and the tile's disabled state; the tissue itself
+ * keeps its stain colors.
  */
 public final class AcquireIcons {
 
@@ -23,23 +26,22 @@ public final class AcquireIcons {
         double w = 46;
         double h = 34;
         Group g = new Group();
-        Color tileLine = Color.web("#ffffff", 0.35);
         for (int i = 1; i < 3; i++) {
-            g.getChildren().add(line(w * i / 3, 0, w * i / 3, h, tileLine, 1));
+            g.getChildren().add(line(w * i / 3, 0, w * i / 3, h));
         }
-        g.getChildren().add(line(0, h / 2, w, h / 2, tileLine, 1));
+        g.getChildren().add(line(0, h / 2, w, h / 2));
 
         Rectangle box = new Rectangle(0, 0, w, h);
-        box.setFill(Color.web("#ffffff", 0.08));
-        box.setStroke(Color.WHITE);
+        box.setFill(Color.TRANSPARENT);
         box.setStrokeWidth(2);
         box.getStrokeDashArray().setAll(6.0, 4.0);
+        styled(box, "q-wbg-icon-line");
         g.getChildren().add(box);
 
         double s = 6;
         for (double[] c : new double[][] {{0, 0}, {w, 0}, {0, h}, {w, h}}) {
             Rectangle handle = new Rectangle(c[0] - s / 2, c[1] - s / 2, s, s);
-            handle.setFill(Color.WHITE);
+            styled(handle, "q-wbg-icon-fill");
             g.getChildren().add(handle);
         }
         return g;
@@ -48,13 +50,15 @@ public final class AcquireIcons {
     /** A pink, nucleated tissue fragment with a dashed annotation around part of it: Existing Image. */
     public static Node tissue() {
         Group g = new Group();
+        Group art = new Group();
+        art.getStyleClass().add("q-wbg-icon-art");
         SVGPath tissue = new SVGPath();
         tissue.setContent(
                 "M6 18 C2 9 12 2 22 4 C30 0 42 4 44 13 C48 21 42 31 32 31 C24 36 12 34 8 27 C4 25 3 21 6 18 Z");
         tissue.setFill(Color.web("#f2a7c9"));
         tissue.setStroke(Color.web("#c76a9a"));
         tissue.setStrokeWidth(1);
-        g.getChildren().add(tissue);
+        art.getChildren().add(tissue);
 
         Color nucleus = Color.web("#5b2d86");
         double[][] nuclei = {
@@ -62,25 +66,39 @@ public final class AcquireIcons {
             {31, 27}
         };
         for (double[] n : nuclei) {
-            g.getChildren().add(new Circle(n[0], n[1], 1.6, nucleus));
+            art.getChildren().add(new Circle(n[0], n[1], 1.6, nucleus));
         }
+        g.getChildren().add(art);
 
-        Rectangle annotation = new Rectangle(17, 7, 20, 18);
-        annotation.setFill(Color.TRANSPARENT);
-        annotation.setStroke(Color.web("#ffe066"));
-        annotation.setStrokeWidth(2);
+        // The annotation: a halo in the tile's own color under the dashed accent line, so the
+        // line reads against the pink tissue in both themes.
+        Rectangle halo = annotationRect(4);
+        styled(halo, "q-wbg-icon-halo");
+        Rectangle annotation = annotationRect(2);
         annotation.getStrokeDashArray().setAll(4.0, 3.0);
-        annotation.setArcWidth(6);
-        annotation.setArcHeight(6);
-        g.getChildren().add(annotation);
+        styled(annotation, "q-wbg-icon-line");
+        g.getChildren().addAll(halo, annotation);
         return g;
     }
 
-    private static Line line(double x1, double y1, double x2, double y2, Color color, double width) {
+    private static Rectangle annotationRect(double strokeWidth) {
+        Rectangle r = new Rectangle(17, 7, 20, 18);
+        r.setFill(Color.TRANSPARENT);
+        r.setStrokeWidth(strokeWidth);
+        r.setArcWidth(6);
+        r.setArcHeight(6);
+        return r;
+    }
+
+    private static Line line(double x1, double y1, double x2, double y2) {
         Line l = new Line(x1, y1, x2, y2);
-        l.setStroke(color);
-        l.setStrokeWidth(width);
+        l.setStrokeWidth(1);
         l.setStrokeLineCap(StrokeLineCap.BUTT);
-        return l;
+        return styled(l, "q-wbg-icon-faint");
+    }
+
+    private static <T extends Shape> T styled(T shape, String styleClass) {
+        shape.getStyleClass().add(styleClass);
+        return shape;
     }
 }
