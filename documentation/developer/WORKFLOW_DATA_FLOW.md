@@ -228,6 +228,8 @@ present, `operatorKeepsUnreconstructedTiles` asks through `KeepTilesPrompt.askKe
 cleanup for that run; the server's `Reason:` lines are shown in the question. Without a note, or
 when the tile handling is not Delete, nothing is asked.
 
+**Points regions keep their tiles (Existing Image only).** When any region of the run is a Points annotation (`TilingUtilities.isPositionList`), `ExistingImageWorkflowV2`'s cleanup returns before `TileCleanupHelper.performCleanup`, whatever the tile handling preference says, and the reconstruction question is not asked either. `TileCleanupHelper.keepsTilesForUnstitchedRegions` makes the check. Points tiles are never stitched, so they are the run's only images. The error and cancel paths are unchanged.
+
 ### Multi-Slide Acquisition (`MultiSlideExistingImageWorkflow`)
 
 | Step | What |
