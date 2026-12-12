@@ -3416,6 +3416,13 @@ public class ExistingImageWorkflowV2 {
             if (tempTileDir == null || tempTileDir.isBlank()) {
                 return;
             }
+            if (TileCleanupHelper.keepsTilesForUnstitchedRegions(state.annotations)) {
+                logger.info(
+                        "Tiles kept in {}: the run includes a Points region, which is not stitched, so its tiles are"
+                                + " its only images (tile handling preference not applied)",
+                        tempTileDir);
+                return;
+            }
             TileCleanupHelper.performCleanup(tempTileDir);
         }
 

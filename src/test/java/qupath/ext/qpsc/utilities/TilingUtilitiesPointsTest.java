@@ -52,6 +52,17 @@ class TilingUtilitiesPointsTest {
     }
 
     @Test
+    void aRunWithAPointsRegionKeepsItsTiles() {
+        PathObject box = PathObjects.createAnnotationObject(
+                ROIs.createRectangleROI(0, 0, 100, 100, ImagePlane.getDefaultPlane()));
+        PathObject spots = PathObjects.createAnnotationObject(points());
+        assertTrue(qupath.ext.qpsc.controller.workflow.TileCleanupHelper.keepsTilesForUnstitchedRegions(
+                List.of(box, spots)));
+        assertFalse(qupath.ext.qpsc.controller.workflow.TileCleanupHelper.keepsTilesForUnstitchedRegions(List.of(box)));
+        assertFalse(qupath.ext.qpsc.controller.workflow.TileCleanupHelper.keepsTilesForUnstitchedRegions(null));
+    }
+
+    @Test
     void theTileFileListsThePointsInOrder(@TempDir Path dir) throws IOException {
         PathObject annotation = PathObjects.createAnnotationObject(points());
         TilingRequest request = new TilingRequest.Builder()

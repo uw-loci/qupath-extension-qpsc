@@ -119,7 +119,11 @@ point gets one tile centered on it, visited in the order the points were placed,
 of one Points annotation form one region. With a time-lapse in the default order (across the
 region), every point is imaged at each timepoint before the next timepoint starts, which suits
 revisiting a few spots on a slide for hours. A Points region is never stitched: its tiles stay in
-`<sample>/<scan type>/<annotation name>/` and a notification names the folder. The preview counts
+`<sample>/<scan type>/<annotation name>/` and a notification names the folder. A run that includes
+a Points region keeps all its tiles, whatever **Tile Handling Method** says (Delete or Zip would
+otherwise remove its only images). Like any annotation, a Points annotation is acquired only when
+its class is ticked under Annotation Class Selection: an unclassified one is skipped, so give it a
+class (for example Tissue) first. The preview counts
 one tile per point. Use several Points annotations for separate groups of positions; each is acquired
 as its own region, one after another. A Points step saved with **Align and Save Workflow...** is
 still stitched when it is replayed in a Workflow Chain.

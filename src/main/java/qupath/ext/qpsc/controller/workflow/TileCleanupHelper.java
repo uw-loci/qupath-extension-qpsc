@@ -45,6 +45,19 @@ public class TileCleanupHelper {
      *
      * @param tempTileDir Path to the temporary tile directory
      */
+    /**
+     * Whether a run's tiles must be kept whatever the tile-handling preference says: true when
+     * any of its regions is a Points annotation, whose tiles are not stitched and so are the
+     * run's only images.
+     *
+     * @param annotations the regions the run acquired; null counts as none
+     */
+    public static boolean keepsTilesForUnstitchedRegions(
+            Collection<? extends qupath.lib.objects.PathObject> annotations) {
+        return annotations != null
+                && annotations.stream().anyMatch(qupath.ext.qpsc.acquisition.TilingUtilities::isPositionList);
+    }
+
     public static void performCleanup(String tempTileDir) {
         performCleanup(tempTileDir, false);
     }
