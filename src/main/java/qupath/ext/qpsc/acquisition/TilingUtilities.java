@@ -172,6 +172,31 @@ public class TilingUtilities {
                 tilesToCover(h, frameHeight * (1 - overlapFraction)));
     }
 
+    /**
+     * The tiles for a Points annotation: one frame centered on each point, in the order the points
+     * were placed. A Points region is a list of positions to visit, not an area to cover, so its
+     * tiles are not stitched.
+     */
+    public static List<ROI> pointTiles(ROI points, double frameWidth, double frameHeight) {
+        List<ROI> tiles = new ArrayList<>();
+        for (var p : points.getAllPoints()) {
+            tiles.add(ROIs.createRectangleROI(
+                    p.getX() - frameWidth / 2.0,
+                    p.getY() - frameHeight / 2.0,
+                    frameWidth,
+                    frameHeight,
+                    ImagePlane.getDefaultPlane()));
+        }
+        return tiles;
+    }
+
+    /** Whether an annotation is a list of positions (a Points annotation): one tile per point, no stitching. */
+    public static boolean isPositionList(PathObject annotation) {
+        return annotation != null
+                && annotation.getROI() != null
+                && annotation.getROI().isPoint();
+    }
+
     /** Whether the tiler keeps a tile for an annotation: its center is inside, or it overlaps the shape. */
     static boolean tileTouches(ROI annotation, ROI tile) {
         return annotation.contains(tile.getCentroidX(), tile.getCentroidY())
@@ -187,6 +212,9 @@ public class TilingUtilities {
     public static int countAnnotationTiles(ROI roi, double frameWidth, double frameHeight, double overlapPercent) {
         if (roi == null || frameWidth <= 0 || frameHeight <= 0 || overlapPercent >= 100) {
             return 0;
+        }
+        if (roi.isPoint()) {
+            return roi.getNumPoints();
         }
         TileGrid grid = annotationGrid(roi, frameWidth, frameHeight, overlapPercent, true);
         double overlapFraction = overlapPercent / 100.0;
@@ -257,6 +285,18 @@ public class TilingUtilities {
 
             String configPath = annotationDir.resolve("TileConfiguration.txt").toString();
 
+            if (roi.isPoint()) {
+                List<ROI> tiles = pointTiles(roi, request.getFrameWidth(), request.getFrameHeight());
+                logger.info(
+                        "Points annotation {}: one tile centered on each of {} points", annotationName, tiles.size());
+                List<TileSpec> specs = new ArrayList<>();
+                for (int i = 0; i < tiles.size(); i++) {
+                    specs.add(new TileSpec(tiles.get(i), i, 0));
+                }
+                writeTiles(specs, 0, request, configPath, annotationName);
+                continue;
+            }
+
             // Generate tiles
             TileGrid grid = annotationGrid(
                     roi,
@@ -311,15 +351,7 @@ public class TilingUtilities {
         logger.info(
                 "  X-axis inverted: {}, Y-axis inverted: {}", request.isStageInvertedX(), request.isStageInvertedY());
 
-        // Prepare output structures
-        // NOTE: Both files start with pixel coordinates. TileConfiguration.txt will be transformed
-        // to stage coordinates later by TransformationFunctions.transformTileConfiguration()
-        List<String> configLinesForTransform = new ArrayList<>(); // For transformation to stage
-        List<String> configLinesPixels = new ArrayList<>(); // For QuPath (pixel coordinates)
-        configLinesForTransform.add("dim = 2");
-        configLinesPixels.add("dim = 2");
-        List<PathObject> detectionTiles = new ArrayList<>();
-        int tileIndex = 0;
+        List<TileSpec> tiles = new ArrayList<>();
         int skippedTiles = 0;
 
         // Generate tiles
@@ -350,45 +382,64 @@ public class TilingUtilities {
                     skippedTiles++;
                     continue;
                 }
+                tiles.add(new TileSpec(tileROI, gridRow, gridCol));
+            }
+        }
+        writeTiles(tiles, skippedTiles, request, configPath, annotationName);
+    }
 
-                // Add to configuration files
-                // 1. TileConfiguration.txt - QuPath pixel coordinates (will be transformed to stage later)
-                // NOTE: These are in PIXELS, not microns! The transformation to stage coordinates
-                // happens later in TransformationFunctions.transformTileConfiguration()
-                configLinesForTransform.add(String.format(
-                        Locale.ROOT,
-                        "%d.tif; ; (%.3f, %.3f)",
-                        tileIndex,
-                        tileROI.getCentroidX(),
-                        tileROI.getCentroidY()));
+    /** One tile to write: its frame and its grid row and column. */
+    private record TileSpec(ROI tileROI, int gridRow, int gridCol) {}
 
-                // 2. TileConfiguration_QP.txt - QuPath pixel coordinates (for stitching back into QuPath)
-                configLinesPixels.add(String.format(
-                        Locale.ROOT,
-                        "%d.tif; ; (%.3f, %.3f)",
-                        tileIndex,
-                        tileROI.getCentroidX(),
-                        tileROI.getCentroidY()));
+    /**
+     * Writes TileConfiguration.txt and TileConfiguration_QP.txt for these tiles, numbered in
+     * order, and adds them as detections when the request asks for that.
+     */
+    private static void writeTiles(
+            List<TileSpec> tiles, int skippedTiles, TilingRequest request, String configPath, String annotationName)
+            throws IOException {
+        // NOTE: Both files start with pixel coordinates. TileConfiguration.txt will be transformed
+        // to stage coordinates later by TransformationFunctions.transformTileConfiguration()
+        List<String> configLinesForTransform = new ArrayList<>(); // For transformation to stage
+        List<String> configLinesPixels = new ArrayList<>(); // For QuPath (pixel coordinates)
+        configLinesForTransform.add("dim = 2");
+        configLinesPixels.add("dim = 2");
+        List<PathObject> detectionTiles = new ArrayList<>();
+        int tileIndex = 0;
+        for (TileSpec spec : tiles) {
+            ROI tileROI = spec.tileROI();
+            int gridRow = spec.gridRow();
+            int gridCol = spec.gridCol();
 
-                // Create QuPath detection object if requested
-                if (request.isCreateDetections()) {
-                    PathObject tile =
-                            PathObjects.createDetectionObject(tileROI, QP.getPathClass(request.getModalityName()));
-                    // Set name to include both tile number and annotation name
-                    if (annotationName != null) {
-                        tile.setName(String.format(Locale.ROOT, "%d_%s", tileIndex, annotationName));
-                    } else {
-                        tile.setName(String.valueOf(tileIndex));
-                    }
+            // Add to configuration files
+            // 1. TileConfiguration.txt - QuPath pixel coordinates (will be transformed to stage later)
+            // NOTE: These are in PIXELS, not microns! The transformation to stage coordinates
+            // happens later in TransformationFunctions.transformTileConfiguration()
+            configLinesForTransform.add(String.format(
+                    Locale.ROOT, "%d.tif; ; (%.3f, %.3f)", tileIndex, tileROI.getCentroidX(), tileROI.getCentroidY()));
 
-                    tile.getMeasurements().put("TileNumber", tileIndex);
-                    tile.getMeasurements().put("Row", gridRow);
-                    tile.getMeasurements().put("Column", gridCol);
-                    detectionTiles.add(tile);
+            // 2. TileConfiguration_QP.txt - QuPath pixel coordinates (for stitching back into QuPath)
+            configLinesPixels.add(String.format(
+                    Locale.ROOT, "%d.tif; ; (%.3f, %.3f)", tileIndex, tileROI.getCentroidX(), tileROI.getCentroidY()));
+
+            // Create QuPath detection object if requested
+            if (request.isCreateDetections()) {
+                PathObject tile =
+                        PathObjects.createDetectionObject(tileROI, QP.getPathClass(request.getModalityName()));
+                // Set name to include both tile number and annotation name
+                if (annotationName != null) {
+                    tile.setName(String.format(Locale.ROOT, "%d_%s", tileIndex, annotationName));
+                } else {
+                    tile.setName(String.valueOf(tileIndex));
                 }
 
-                tileIndex++;
+                tile.getMeasurements().put("TileNumber", tileIndex);
+                tile.getMeasurements().put("Row", gridRow);
+                tile.getMeasurements().put("Column", gridCol);
+                detectionTiles.add(tile);
             }
+
+            tileIndex++;
         }
 
         logger.info("Generated {} tiles, skipped {} tiles outside ROI", tileIndex, skippedTiles);
@@ -675,6 +726,9 @@ public class TilingUtilities {
         final int MAX_TILES_PER_ANNOTATION = 10000;
 
         for (PathObject ann : annotations) {
+            if (isPositionList(ann)) {
+                continue; // one tile per point, however far apart the points are
+            }
             if (ann.getROI() != null) {
                 double annWidth = ann.getROI().getBoundsWidth();
                 double annHeight = ann.getROI().getBoundsHeight();

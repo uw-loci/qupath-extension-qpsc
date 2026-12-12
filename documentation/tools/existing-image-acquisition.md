@@ -112,6 +112,18 @@ If alignment records from other microscopes exist but *cannot* be composed throu
 
 Select All / Deselect All buttons are available for convenience.
 
+### Points annotations: a list of positions, not stitched
+
+An annotation drawn with QuPath's **Points** tool is a list of positions rather than an area. Each
+point gets one tile centered on it, visited in the order the points were placed, and all the points
+of one Points annotation form one region. With a time-lapse in the default order (across the
+region), every point is imaged at each timepoint before the next timepoint starts, which suits
+revisiting a few spots on a slide for hours. A Points region is never stitched: its tiles stay in
+`<sample>/<scan type>/<annotation name>/` and a notification names the folder. The preview counts
+one tile per point. Use several Points annotations for separate groups of positions; each is acquired
+as its own region, one after another. A Points step saved with **Align and Save Workflow...** is
+still stitched when it is replayed in a Workflow Chain.
+
 ### Hardware Configuration
 
 | Option | Type | Default | Description |

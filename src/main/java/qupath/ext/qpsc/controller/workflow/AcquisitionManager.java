@@ -2187,6 +2187,17 @@ public class AcquisitionManager {
      */
     private void launchStitching(PathObject annotation, List<AngleExposure> angleExposures) {
 
+        if (qupath.ext.qpsc.acquisition.TilingUtilities.isPositionList(annotation)) {
+            // A Points annotation is a list of positions to revisit, not an area: its tiles are
+            // far apart and a stitched image would be mostly empty. The tiles stay on disk.
+            java.nio.file.Path tiles =
+                    java.nio.file.Paths.get(state.projectInfo.getTempTileDirectory(), annotation.getName());
+            logger.info("Points annotation {}: not stitched; tiles kept in {}", annotation.getName(), tiles);
+            Platform.runLater(() -> Dialogs.showInfoNotification(
+                    "Acquisition", "Positions of " + annotation.getName() + " acquired (not stitched): " + tiles));
+            return;
+        }
+
         // Get required parameters for stitching
         String configFileLocation = QPPreferenceDialog.getMicroscopeConfigFileProperty();
         MicroscopeConfigManager configManager = MicroscopeConfigManager.getInstance(configFileLocation);
