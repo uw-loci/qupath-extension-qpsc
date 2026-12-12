@@ -4,7 +4,6 @@ import java.io.File;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import javafx.application.Platform;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -33,20 +32,17 @@ import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.lib.gui.QuPathGUI;
 
 /**
- * Unified acquisition controller that consolidates sample setup, hardware selection,
- * and bounding box configuration into a single dialog with collapsible sections.
- * <p>
- * This replaces the multi-dialog workflow with a single-screen experience where users
- * can see all configuration at once while still having the option to collapse sections
- * they don't need to modify.
- * <p>
- * Key features:
+ * The Bounded Acquisition dialog: sample setup, hardware selection and a stage-coordinate
+ * bounding box in one window.
+ *
  * <ul>
- *   <li>TitledPane sections for Project, Hardware, Region, and Modality-Specific options</li>
- *   <li>Real-time acquisition preview showing tile count, time estimate, storage estimate</li>
- *   <li>Debounced preview updates (300ms delay) for responsive feedback</li>
- *   <li>Persistent preferences for all fields and section expansion states</li>
- *   <li>Validation with clickable error summary</li>
+ *   <li>A section rail (Project & Sample, Hardware Configuration, Acquisition Region, Autofocus,
+ *       Modality-Specific Options, Z-Stack Options, Time-Lapse Options, Summary), one section at a
+ *       time; see {@link AcquisitionRailLayout}</li>
+ *   <li>A pinned acquisition preview: tile count, time and storage estimates</li>
+ *   <li>Debounced preview updates (300 ms) for responsive feedback</li>
+ *   <li>Persistent preferences for all fields</li>
+ *   <li>Validation with an error list whose lines open the section that holds the error</li>
  * </ul>
  */
 public class UnifiedAcquisitionController {
@@ -183,6 +179,7 @@ public class UnifiedAcquisitionController {
         private Label previewTotalImagesLabel;
         private Label previewCompletionLabel;
         private Label previewErrorLabel;
+        private Label previewAnglesCaption;
 
         // UI Components - Advanced Section Content
         private VBox advancedContent;
@@ -191,8 +188,8 @@ public class UnifiedAcquisitionController {
 
         // UI Components - Time-lapse Section
 
-        // TitledPanes for section management
-        private TitledPane regionPane;
+        // Acquisition Region section content
+        private Node regionContent;
 
         UnifiedDialogBuilder() {
             this.res = ResourceBundle.getBundle("qupath.ext.qpsc.ui.strings");
@@ -240,95 +237,7 @@ public class UnifiedAcquisitionController {
         }
 
         Optional<UnifiedAcquisitionResult> buildAndShow() {
-            dialog = new Dialog<>();
-            // Non-modal so the operator can use the Live Viewer while this is open: the
-            // "Use Current Position as Center" and "Get Stage Position" buttons refer to the
-            // center of the Live Viewer field of view, which modality locked out.
-            // showAndWait() still holds the workflow until they answer.
-            //
-            // Being non-modal, a project can be opened or closed while the dialog is up: the
-            // PROJECT & SAMPLE rows follow QuPath's open project (listener below), and the
-            // result re-reads it, so Start Acquisition writes where the dialog says it will.
-            dialog.initModality(Modality.NONE);
-            dialog.setTitle("Bounded Acquisition");
-            dialog.setHeaderText("Configure and start a new bounded acquisition.\n"
-                    + "All settings are visible below - expand sections as needed.");
-            dialog.setGraphic(DocumentationHelper.createHelpButton("boundedAcquisition"));
-            dialog.setResizable(true);
-
-            // Add buttons
-            ButtonType okType = new ButtonType("Start Acquisition", ButtonBar.ButtonData.OK_DONE);
-            ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
-            // Same set-up, then a runnable workflow step is written where the command would
-            // be sent, and nothing is acquired.
-            ButtonType saveWorkflowType = new ButtonType("Save Workflow", ButtonBar.ButtonData.OTHER);
-            dialog.getDialogPane().getButtonTypes().addAll(saveWorkflowType, okType, cancelType);
-            UIFunctions.neverDefaultButton(dialog.getDialogPane().lookupButton(okType));
-
-            startButton = (Button) dialog.getDialogPane().lookupButton(okType);
-            startButton.setDisable(true); // Start disabled until validation passes
-            guardStartAgainstSlowTimeLapse();
-
-            // Build error summary panel FIRST - other sections may trigger validation during init
-            createErrorSummaryPanel();
-
-            // Build all sections
-            createProjectSection();
-            createWbModeCombo(); // Must be before hardware section (WB combo placed in hardware grid)
-            createHardwareSection();
-            createRegionSection();
-            createPreviewPanel();
-            createAdvancedSection();
-            TitledPane zStackPane = createZStackSection();
-            TitledPane timeLapsePane = createTimeLapseSection();
-
-            // Setup debounced preview updates
-            setupPreviewUpdateListeners();
-
-            // Assemble the main content
-            VBox mainContent = new VBox(
-                    10,
-                    errorSummaryPanel,
-                    projectPane,
-                    hardwarePane,
-                    regionPane,
-                    autofocusPane,
-                    advancedPane,
-                    zStackPane,
-                    timeLapsePane,
-                    createPreviewSection());
-            mainContent.setPadding(new Insets(15));
-
-            // Wrap in scroll pane for smaller screens
-            ScrollPane scrollPane = new ScrollPane(mainContent);
-            scrollPane.setFitToWidth(true);
-            scrollPane.setPrefViewportHeight(600);
-            scrollPane.setPrefViewportWidth(700);
-
-            dialog.getDialogPane().setContent(scrollPane);
-            dialog.getDialogPane().setPrefWidth(750);
-            dialog.getDialogPane().setPrefHeight(700);
-
-            // Initialize hardware dropdowns
-            initializeHardwareSelections();
-
-            // Initial validation
-            Platform.runLater(this::validateAll);
-
-            // Result converter
-            Button saveWorkflowButton = (Button) dialog.getDialogPane().lookupButton(saveWorkflowType);
-            saveWorkflowButton.disableProperty().bind(startButton.disableProperty());
-            saveWorkflowButton.setTooltip(new Tooltip("Set up this acquisition and save it as a workflow step\n"
-                    + "(workflow_step.json in the region's folder) instead of acquiring.\n"
-                    + "Run saved steps from Workflow Chain..."));
-            dialog.setResultConverter(button -> {
-                if (button != okType && button != saveWorkflowType) {
-                    return null;
-                }
-                qupath.ext.qpsc.controller.chain.SaveWorkflowRequest.set(button == saveWorkflowType);
-                return createResult();
-            });
-
+            build();
             // Registered here rather than via setOnHidden: this class already owns a
             // try/finally around the show, and setOnHidden is a single property, so a second
             // one added elsewhere would silently replace the first and leak the reference.
@@ -358,6 +267,102 @@ public class UnifiedAcquisitionController {
             }
         }
 
+        /** Builds the dialog without showing it. The render test calls this. */
+        Dialog<UnifiedAcquisitionResult> build() {
+            dialog = new Dialog<>();
+            // Non-modal so the operator can use the Live Viewer while this is open: the
+            // "Use Current Position as Center" and "Get Stage Position" buttons refer to the
+            // center of the Live Viewer field of view, which modality locked out.
+            // showAndWait() still holds the workflow until they answer.
+            //
+            // Being non-modal, a project can be opened or closed while the dialog is up: the
+            // PROJECT & SAMPLE rows follow QuPath's open project (listener below), and the
+            // result re-reads it, so Start Acquisition writes where the dialog says it will.
+            dialog.initModality(Modality.NONE);
+            dialog.setTitle("Bounded Acquisition");
+            String subtitle = "Configure and start a new bounded acquisition.";
+            layout = new AcquisitionRailLayout(
+                    dialog,
+                    "Bounded Acquisition",
+                    subtitle,
+                    DocumentationHelper.createHelpButton("boundedAcquisition"));
+            dialog.setHeaderText(subtitle);
+            dialog.setResizable(true);
+
+            // Add buttons
+            ButtonType okType = new ButtonType("Start Acquisition", ButtonBar.ButtonData.OK_DONE);
+            ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+            // Same set-up, then a runnable workflow step is written where the command would
+            // be sent, and nothing is acquired.
+            ButtonType saveWorkflowType = new ButtonType("Save Workflow", ButtonBar.ButtonData.OTHER);
+            dialog.getDialogPane().getButtonTypes().addAll(saveWorkflowType, okType, cancelType);
+            UIFunctions.neverDefaultButton(dialog.getDialogPane().lookupButton(okType));
+
+            startButton = (Button) dialog.getDialogPane().lookupButton(okType);
+            AcquisitionRailLayout.primary(startButton);
+            startButton.setDisable(true); // Start disabled until validation passes
+            guardStartAgainstSlowTimeLapse();
+
+            // Build error summary panel FIRST - other sections may trigger validation during init
+            createErrorSummaryPanel();
+
+            // Build all sections
+            createProjectSection();
+            createWbModeCombo(); // Must be before hardware section (WB combo placed in hardware grid)
+            createHardwareSection();
+            createRegionSection();
+            createPreviewPanel();
+            createAdvancedSection();
+            createZStackSection();
+            createTimeLapseSection();
+
+            // Setup debounced preview updates
+            setupPreviewUpdateListeners();
+
+            // One section at a time; only the shown section scrolls, so the buttons stay on
+            // screen. The error list and the preview stay under every section.
+            addProjectRailSection();
+            addHardwareRailSection();
+            var region = layout.addSection(
+                    "Acquisition Region", "ion4-md-crop", regionContent, AcquisitionRailLayout.Kind.REQUIRED, "region");
+            region.summary = () -> calculatedBoundsLabel.getText() + ", " + startSizeTileCountLabel.getText();
+            addAutofocusRailSection();
+            addModalityRailSection();
+            addZStackAndTimeLapseRailSections();
+            layout.addSummarySection();
+            layout.pin(errorSummaryPanel, createPreviewSection());
+            layout.footer()
+                    .objectiveProperty()
+                    .bind(javafx.beans.binding.Bindings.createStringBinding(
+                            () -> shortName(objectiveBox.getValue()), objectiveBox.valueProperty()));
+            layout.followMicroscope(dialog);
+
+            dialog.getDialogPane().setContent(layout.rail);
+            layout.size();
+
+            // Initialize hardware dropdowns
+            initializeHardwareSelections();
+
+            // Initial validation
+            Platform.runLater(this::validateAll);
+
+            // Result converter
+            Button saveWorkflowButton = (Button) dialog.getDialogPane().lookupButton(saveWorkflowType);
+            saveWorkflowButton.disableProperty().bind(startButton.disableProperty());
+            saveWorkflowButton.setTooltip(new Tooltip("Set up this acquisition and save it as a workflow step\n"
+                    + "(workflow_step.json in the region's folder) instead of acquiring.\n"
+                    + "Run saved steps from Workflow Chain..."));
+            dialog.setResultConverter(button -> {
+                if (button != okType && button != saveWorkflowType) {
+                    return null;
+                }
+                qupath.ext.qpsc.controller.chain.SaveWorkflowRequest.set(button == saveWorkflowType);
+                return createResult();
+            });
+
+            return dialog;
+        }
+
         @Override
         protected void addProjectRows(GridPane grid, int row) {
             // The projects-folder field is built once so what the operator typed survives a
@@ -381,23 +386,23 @@ public class UnifiedAcquisitionController {
                 row++;
 
                 Label infoLabel = new Label("A new project will be created for this sample.");
-                infoLabel.setStyle("-fx-font-style: italic; " + subtleTextStyle());
+                infoLabel.getStyleClass().add("q-note");
                 rows.add(infoLabel, 0, row, 2, 1);
             } else {
                 Label projectLabel = new Label(existingProjectName);
-                projectLabel.setStyle("-fx-font-weight: bold;");
+                projectLabel.getStyleClass().add("acq-strong");
                 rows.add(new Label("Project:"), 0, row);
                 rows.add(projectLabel, 1, row);
                 row++;
 
                 Label locationLabel = new Label(existingProjectFolder.getParent());
-                locationLabel.setStyle(subtleTextStyle());
+                locationLabel.getStyleClass().add("q-note");
                 rows.add(new Label("Location:"), 0, row);
                 rows.add(locationLabel, 1, row);
                 row++;
 
                 Label infoLabel = new Label("Sample will be added to the existing project.");
-                infoLabel.setStyle("-fx-font-style: italic; -fx-font-size: 11px;");
+                infoLabel.getStyleClass().add("q-note");
                 rows.add(infoLabel, 0, row, 2, 1);
             }
             projectRowsBox.getChildren().add(rows);
@@ -408,8 +413,7 @@ public class UnifiedAcquisitionController {
             // Pixel size mismatch warning
             Label pixelSizeWarning = new Label();
             pixelSizeWarning.setWrapText(true);
-            pixelSizeWarning.setStyle(
-                    "-fx-text-fill: " + accentColor("red") + "; -fx-font-weight: bold; -fx-font-size: 11px;");
+            pixelSizeWarning.getStyleClass().addAll("q-err-text", "acq-strong");
             pixelSizeWarning.setVisible(false);
             pixelSizeWarning.setManaged(false);
             grid.add(pixelSizeWarning, 0, row, 2, 1);
@@ -491,7 +495,6 @@ public class UnifiedAcquisitionController {
 
         private void createRegionSection() {
             VBox content = new VBox(10);
-            content.setPadding(new Insets(10));
 
             // Mode selection toggle
             ToggleGroup modeGroup = new ToggleGroup();
@@ -507,7 +510,7 @@ public class UnifiedAcquisitionController {
             // Description label for center+size mode
             Label centerModeDescription = new Label("The center position defines the midpoint of the acquisition area. "
                     + "Tiles extend equally in all directions from this point.");
-            centerModeDescription.setStyle(subtleTextStyle());
+            centerModeDescription.getStyleClass().add("q-note");
             centerModeDescription.setWrapText(true);
 
             // === Center + Size Mode Pane ===
@@ -580,18 +583,22 @@ public class UnifiedAcquisitionController {
                 }
             });
 
+            // The button and the tile count have their own row: beside the fields they cut the
+            // labels at the dialog's width.
             int row = 0;
             startSizePane.add(new Label("Center X (um):"), 0, row);
             startSizePane.add(startXField, 1, row);
             startSizePane.add(new Label("Center Y (um):"), 2, row);
             startSizePane.add(startYField, 3, row);
-            startSizePane.add(getStartPosBtn, 4, row);
             row++;
             startSizePane.add(new Label("Width (um):"), 0, row);
             startSizePane.add(widthField, 1, row);
             startSizePane.add(new Label("Height (um):"), 2, row);
             startSizePane.add(heightField, 3, row);
-            startSizePane.add(startSizeTileCountLabel, 4, row);
+            row++;
+            HBox centerActions = new HBox(12, getStartPosBtn, startSizeTileCountLabel);
+            centerActions.setAlignment(Pos.CENTER_LEFT);
+            startSizePane.add(centerActions, 0, row, 4, 1);
 
             // === Two Corners Mode Pane ===
             twoCornersPane = new GridPane();
@@ -679,7 +686,8 @@ public class UnifiedAcquisitionController {
 
             // Calculated bounds label
             calculatedBoundsLabel = new Label("Enter coordinates to see calculated bounds");
-            calculatedBoundsLabel.setStyle(subtleTextStyle());
+            calculatedBoundsLabel.getStyleClass().add("q-note");
+            calculatedBoundsLabel.setWrapText(true);
 
             // Validation listeners for Start+Size mode
             startXField.textProperty().addListener((obs, old, newVal) -> {
@@ -752,44 +760,44 @@ public class UnifiedAcquisitionController {
                 centerModeDescription.setManaged(!selected);
             });
 
-            regionPane = new TitledPane("ACQUISITION REGION", content);
-            regionPane.setExpanded(true);
-            regionPane.setStyle("-fx-font-weight: bold;");
+            regionContent = content;
         }
 
         private void createPreviewPanel() {
-            previewRegionLabel = new Label("Region: --");
-            previewFOVLabel = new Label("Field of View: --");
-            previewTileGridLabel = new Label("Tile Grid: --");
-            previewAnglesLabel = new Label("Angles: --");
-            previewTotalImagesLabel = new Label("Total Images: --");
-            previewTimeLabel = new Label("Est. Time: --");
-            previewTimeLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
-            previewCompletionLabel = new Label("Est. Completion: --");
-            previewStorageLabel = new Label("Est. Storage: --");
+            previewRegionLabel = new Label("--");
+            previewFOVLabel = new Label("--");
+            previewTileGridLabel = new Label("--");
+            previewAnglesLabel = new Label("--");
+            previewTotalImagesLabel = new Label("--");
+            previewTimeLabel = new Label("--");
+            previewCompletionLabel = new Label("--");
+            previewStorageLabel = new Label("--");
             previewErrorLabel = new Label("Enter valid coordinates to see preview");
-            previewErrorLabel.setStyle("-fx-font-style: italic; -fx-opacity: 0.65;");
+            previewErrorLabel.getStyleClass().add("q-note");
+            previewErrorLabel.setWrapText(true);
+            previewErrorLabel.managedProperty().bind(previewErrorLabel.visibleProperty());
         }
 
         @Override
         protected Node[] previewContentNodes() {
+            VBox angles = AcquisitionRailLayout.statTile("Angles", previewAnglesLabel);
+            // The caption says Angles or Channels, as the value does.
+            previewAnglesCaption = (Label) angles.getChildren().get(0);
             return new Node[] {
-                previewRegionLabel,
-                previewFOVLabel,
-                previewTileGridLabel,
-                previewAnglesLabel,
-                previewTotalImagesLabel,
-                new Separator(),
-                previewTimeLabel,
-                previewCompletionLabel,
-                previewStorageLabel,
+                AcquisitionRailLayout.statTile("Region", previewRegionLabel),
+                AcquisitionRailLayout.statTile("Field of View", previewFOVLabel),
+                AcquisitionRailLayout.statTile("Tile Grid", previewTileGridLabel),
+                angles,
+                AcquisitionRailLayout.statTile("Total Images", previewTotalImagesLabel),
+                AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
+                AcquisitionRailLayout.statTile("Est. Completion", previewCompletionLabel),
+                AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel),
                 previewErrorLabel
             };
         }
 
         private void createAdvancedSection() {
             advancedContent = new VBox(10);
-            advancedContent.setPadding(new Insets(10));
 
             // AF method benchmark: diagnostic mode. When ticked, every tile
             // runs BOTH sweep and streaming autofocus (timed, neither result
@@ -827,7 +835,7 @@ public class UnifiedAcquisitionController {
             // === MODALITY-SPECIFIC SECTION ===
             modalityContent = new VBox(5);
             Label placeholder = new Label("Modality-specific options will appear here when a modality is selected.");
-            placeholder.setStyle("-fx-font-style: italic; -fx-opacity: 0.65;");
+            placeholder.getStyleClass().add("q-note");
             modalityContent.getChildren().add(placeholder);
 
             createAutofocusPane(afGrid);
@@ -1123,19 +1131,16 @@ public class UnifiedAcquisitionController {
                 calculatedBoundsLabel.setText(String.format(
                         "Bounds: (%.1f, %.1f) to (%.1f, %.1f)  [center: %.1f, %.1f]",
                         x1, y1, x2, y2, (x1 + x2) / 2.0, (y1 + y2) / 2.0));
-                calculatedBoundsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + accentColor("green") + ";");
 
                 StageMapWindow.setBoundingBoxPreview(x1, y1, x2, y2);
 
                 // Update preview labels
-                previewRegionLabel.setText(String.format("Region: %.2f x %.2f mm", width / 1000.0, height / 1000.0));
-                previewFOVLabel.setText(
-                        String.format("Field of View: %.0f x %.0f um (%s)", frameWidth, frameHeight, objective));
+                previewRegionLabel.setText(String.format("%.2f x %.2f mm", width / 1000.0, height / 1000.0));
+                previewFOVLabel.setText(String.format("%.0f x %.0f um (%s)", frameWidth, frameHeight, objective));
                 previewTileGridLabel.setText(String.format(
-                        "Tile Grid: %d x %d = %d tiles (%.0f%% overlap)", tilesX, tilesY, totalTiles, overlapPercent));
-                String anglesText = String.format(
-                        "%s: %d (%s modality)",
-                        isMultiAngle(modality) ? "Angles" : "Channels", imagesPerTile, modality);
+                        "%d x %d = %d tiles (%.0f%% overlap)", tilesX, tilesY, totalTiles, overlapPercent));
+                previewAnglesCaption.setText(isMultiAngle(modality) ? "Angles" : "Channels");
+                String anglesText = String.format("%d (%s modality)", imagesPerTile, modality);
                 if (zPlanes > 1) {
                     anglesText += String.format(", Z-planes: %d", zPlanes);
                 }
@@ -1143,10 +1148,10 @@ public class UnifiedAcquisitionController {
                     anglesText += String.format(", Timepoints: %d", timepoints);
                 }
                 previewAnglesLabel.setText(anglesText);
-                previewTotalImagesLabel.setText(String.format("Total Images: %,d", totalImages));
-                previewTimeLabel.setText("Est. Time: " + timeEstimate);
-                previewCompletionLabel.setText("Est. Completion: " + formatCompletion(estimatedSec));
-                previewStorageLabel.setText("Est. Storage: " + storageEstimate);
+                previewTotalImagesLabel.setText(String.format("%,d", totalImages));
+                previewTimeLabel.setText(timeEstimate);
+                previewCompletionLabel.setText(formatCompletion(estimatedSec));
+                previewStorageLabel.setText(storageEstimate);
 
                 previewErrorLabel.setVisible(false);
 
@@ -1160,7 +1165,7 @@ public class UnifiedAcquisitionController {
 
         private static Label tileCountLabel() {
             Label label = new Label("-- tiles");
-            label.setStyle("-fx-font-weight: bold;");
+            label.getStyleClass().add("acq-strong");
             label.setTooltip(new Tooltip("Tiles this region will acquire at the selected objective and detector, "
                     + "including the half-field margin on each side and the tile overlap."));
             return label;
@@ -1173,14 +1178,17 @@ public class UnifiedAcquisitionController {
 
         private void showPreviewPlaceholder(String message) {
             setTileCount("-- tiles");
-            previewRegionLabel.setText("Region: --");
-            previewFOVLabel.setText("Field of View: --");
-            previewTileGridLabel.setText("Tile Grid: --");
-            previewAnglesLabel.setText("Angles: --");
-            previewTotalImagesLabel.setText("Total Images: --");
-            previewTimeLabel.setText("Est. Time: --");
-            previewCompletionLabel.setText("Est. Completion: --");
-            previewStorageLabel.setText("Est. Storage: --");
+            for (Label l : List.of(
+                    previewRegionLabel,
+                    previewFOVLabel,
+                    previewTileGridLabel,
+                    previewAnglesLabel,
+                    previewTotalImagesLabel,
+                    previewTimeLabel,
+                    previewCompletionLabel,
+                    previewStorageLabel)) {
+                l.setText("--");
+            }
             previewErrorLabel.setText(message);
             previewErrorLabel.setVisible(true);
             StageMapWindow.clearBoundingBoxPreview();

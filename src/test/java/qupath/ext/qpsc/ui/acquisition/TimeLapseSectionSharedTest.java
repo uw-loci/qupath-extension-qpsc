@@ -19,8 +19,8 @@ class TimeLapseSectionSharedTest {
 
     @Test
     void theSectionLivesInTheSharedBuilder() throws Exception {
-        assertThat(source("AcquisitionDialogBuilder.java")).contains("protected TitledPane createTimeLapseSection()");
-        assertThat(source("UnifiedAcquisitionController.java")).doesNotContain("TitledPane createTimeLapseSection()");
+        assertThat(source("AcquisitionDialogBuilder.java")).contains("protected Node createTimeLapseSection()");
+        assertThat(source("UnifiedAcquisitionController.java")).doesNotContain("Node createTimeLapseSection()");
     }
 
     @Test
@@ -28,8 +28,8 @@ class TimeLapseSectionSharedTest {
         for (String dialog :
                 new String[] {"UnifiedAcquisitionController.java", "ExistingImageAcquisitionController.java"}) {
             String src = source(dialog);
-            assertThat(src).as(dialog).contains("TitledPane timeLapsePane = createTimeLapseSection();");
-            assertThat(src).as(dialog).contains("timeLapsePane,");
+            assertThat(src).as(dialog).contains("createTimeLapseSection();");
+            assertThat(src).as(dialog).contains("addZStackAndTimeLapseRailSections();");
         }
     }
 

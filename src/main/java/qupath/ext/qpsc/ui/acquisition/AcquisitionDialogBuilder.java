@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.util.*;
 import java.util.stream.Collectors;
 import javafx.animation.PauseTransition;
-import javafx.application.ColorScheme;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.collections.FXCollections;
@@ -17,6 +16,7 @@ import javafx.scene.layout.*;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Window;
 import javafx.util.Duration;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.acquisition.AcquisitionConfigurationBuilder;
@@ -43,13 +43,11 @@ import qupath.ext.qpsc.service.mda.MdaExportContext;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.state.ModalityState;
 import qupath.ext.qpsc.state.ObjectiveState;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.background.BackgroundProfileSelector;
 import qupath.ext.qpsc.ui.background.FlatfieldMethodSelector;
 import qupath.ext.qpsc.ui.focus.AfStrategyChoice;
 import qupath.ext.qpsc.ui.focus.EdfSettingsDialog;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
-import qupath.lib.gui.prefs.QuPathStyleManager;
 
 /**
  * The parts shared by the two acquisition dialogs: the bounded acquisition dialog in
@@ -57,8 +55,9 @@ import qupath.lib.gui.prefs.QuPathStyleManager;
  * {@link ExistingImageAcquisitionController}.
  *
  * <p>This class holds the project, hardware, white balance, autofocus, Z-stack, preview and
- * validation code. Each subclass builds the rest of its dialog in {@code buildAndShow} and states
- * what differs through the protected methods here. Nothing here calls an overridable method from
+ * validation code, and the rail sections they go in ({@link AcquisitionRailLayout}). Each subclass
+ * builds the rest of its dialog in {@code buildAndShow} and states what differs through the
+ * protected methods here. Nothing here calls an overridable method from
  * the constructor, so an override may use its subclass's fields.
  *
  * @param <R> the result the dialog returns
@@ -131,13 +130,22 @@ abstract class AcquisitionDialogBuilder<R> {
     // Validation
     protected VBox errorSummaryPanel;
     private VBox errorListBox;
+    private Label errorTitle;
     protected final Map<String, String> validationErrors = new LinkedHashMap<>();
 
-    // TitledPanes
-    protected TitledPane projectPane;
-    protected TitledPane hardwarePane;
-    protected TitledPane advancedPane;
-    protected TitledPane autofocusPane;
+    // Section contents, placed in the rail by the subclass
+    protected Node projectContent;
+    protected Node hardwareContent;
+    protected Node modalityOptionsContent;
+    protected Node autofocusContent;
+    protected Node zStackContent;
+    protected Node timeLapseContent;
+
+    /** The window frame: band, section rail, pinned preview, footer. Set by the subclass. */
+    protected AcquisitionRailLayout layout;
+
+    /** False while the selected modality has no options of its own. */
+    private boolean modalityHasOptions = true;
 
     // Background drift correction (AUTOFOCUS section); shown for LC-PolScope and fluorescence.
     private VBox backgroundDriftBox;
@@ -249,35 +257,6 @@ abstract class AcquisitionDialogBuilder<R> {
      */
     protected abstract MdaExportContext prepareMdaExport() throws IOException;
 
-    // ==================== Theme ====================
-
-    /** Returns true when QuPath is using a dark color scheme. */
-    protected boolean isDark() {
-        return QuPathStyleManager.getStyleColorScheme() == ColorScheme.DARK;
-    }
-
-    /** Secondary or description text style that works in both light and dark themes. */
-    protected String subtleTextStyle() {
-        return "-fx-font-size: 11px; -fx-opacity: 0.65;";
-    }
-
-    /** Accent text color for "green", "blue", "amber" or "red" that reads well in both themes. */
-    protected String accentColor(String semanticColor) {
-        boolean dark = isDark();
-        switch (semanticColor) {
-            case "green":
-                return dark ? "#66BB6A" : "#2E7D32";
-            case "blue":
-                return dark ? "#64B5F6" : "#1565C0";
-            case "amber":
-                return dark ? "#FFD54F" : "#856404";
-            case "red":
-                return dark ? "#EF5350" : "#C62828";
-            default:
-                return dark ? "#B0BEC5" : "#424242";
-        }
-    }
-
     // ==================== Project section ====================
 
     /** Builds the project and sample section; {@link #addProjectRows} supplies the project rows. */
@@ -293,7 +272,7 @@ abstract class AcquisitionDialogBuilder<R> {
         sampleNameField.setPrefWidth(300);
 
         sampleNameErrorLabel = new Label();
-        sampleNameErrorLabel.setStyle("-fx-text-fill: " + ThemeColors.WARNING + "; -fx-font-size: 10px;");
+        sampleNameErrorLabel.getStyleClass().add("q-err-text");
         sampleNameErrorLabel.setVisible(false);
 
         sampleNameField.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -320,9 +299,7 @@ abstract class AcquisitionDialogBuilder<R> {
 
         addProjectRows(grid, row);
 
-        projectPane = new TitledPane("PROJECT & SAMPLE", grid);
-        projectPane.setExpanded(true);
-        projectPane.setStyle("-fx-font-weight: bold;");
+        projectContent = grid;
     }
 
     /** Creates {@link #folderField} from the saved projects folder, validated on every edit. */
@@ -585,7 +562,6 @@ abstract class AcquisitionDialogBuilder<R> {
         int row = 0;
         grid.add(new Label("Modality:"), 0, row);
         Hyperlink quickStartLink = new Hyperlink("Quick Start Guide");
-        quickStartLink.setStyle("-fx-font-size: 10px;");
         quickStartLink.setOnAction(e -> DocumentationHelper.openDocumentation("quickstartBF"));
         HBox modalityRow = new HBox(8, modalityBox, quickStartLink);
         modalityRow.setAlignment(Pos.CENTER_LEFT);
@@ -622,9 +598,7 @@ abstract class AcquisitionDialogBuilder<R> {
 
         addHardwareRows(grid, row);
 
-        hardwarePane = new TitledPane("HARDWARE CONFIGURATION", grid);
-        hardwarePane.setExpanded(true);
-        hardwarePane.setStyle("-fx-font-weight: bold;");
+        hardwareContent = grid;
     }
 
     /** Seeds modality from the central state, keeps the two in sync, and fills the cascade. */
@@ -760,6 +734,7 @@ abstract class AcquisitionDialogBuilder<R> {
             if (selection != null) {
                 selection.addListener((obs, was, now) -> triggerPreviewUpdate());
             }
+            modalityHasOptions = true;
             onModalityOptionsChanged(true);
             logger.debug("Added modality UI for: {}", modality);
             // Wire the "Save as MicroManager MDA..." button on the panel
@@ -773,8 +748,9 @@ abstract class AcquisitionDialogBuilder<R> {
         } else {
             modalityUI = null;
             Label noOptions = new Label("No additional options for " + modality + " modality.");
-            noOptions.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-style: italic;");
+            noOptions.getStyleClass().add("q-note");
             modalityContent.getChildren().add(noOptions);
+            modalityHasOptions = false;
             onModalityOptionsChanged(false);
         }
 
@@ -785,6 +761,7 @@ abstract class AcquisitionDialogBuilder<R> {
         // binding picks up the new modalityUI's hasMultipleChannelsSelected property (or the row
         // hides for non-participating modalities), and the saved pick for this family is restored.
         updateLoopOrderToggle(modality);
+        refreshRail();
     }
 
     /** What the operator chose on the modality panel, for the dialog's result. */
@@ -901,7 +878,7 @@ abstract class AcquisitionDialogBuilder<R> {
         backgroundDriftNote = new Label(BACKGROUND_DRIFT_LCPS_NOTE);
         backgroundDriftNote.setWrapText(true);
         backgroundDriftNote.setMaxWidth(440);
-        backgroundDriftNote.setStyle("-fx-font-size: 11px; -fx-font-weight: normal; -fx-opacity: 0.8;");
+        backgroundDriftNote.getStyleClass().add("q-note");
         backgroundDriftNote.setPadding(new Insets(0, 0, 0, 22));
 
         backgroundDriftBox = new VBox(4, backgroundDriftCheck, intervalRow, backgroundDriftNote);
@@ -949,18 +926,25 @@ abstract class AcquisitionDialogBuilder<R> {
         backgroundDriftNote.setText(available ? BACKGROUND_DRIFT_LCPS_NOTE : BACKGROUND_DRIFT_FL_NOTE);
     }
 
-    /** Wraps the autofocus controls in their own section, since autofocus applies to every modality. */
+    /**
+     * The autofocus controls are their own section, since autofocus applies to every modality.
+     * The rows under the strategy span the grid; they move into a column under it, where a long
+     * check box can wrap (a GridPane gives a spanning row one line).
+     */
     protected void createAutofocusPane(GridPane afGrid) {
-        autofocusPane = new TitledPane("AUTOFOCUS", afGrid);
-        autofocusPane.setExpanded(false);
-        autofocusPane.setStyle("-fx-font-weight: bold;");
+        List<Node> below = new ArrayList<>(afGrid.getChildren().stream()
+                .filter(n -> GridPane.getRowIndex(n) != null && GridPane.getRowIndex(n) > 0)
+                .sorted(Comparator.comparingInt(GridPane::getRowIndex))
+                .toList());
+        afGrid.getChildren().removeAll(below);
+        VBox content = new VBox(8, afGrid);
+        content.getChildren().addAll(below);
+        autofocusContent = content;
     }
 
-    /** Wraps the modality options in the collapsed advanced section. */
+    /** The modality options section. */
     protected void createAdvancedPane(VBox content) {
-        advancedPane = new TitledPane("MODALITY-SPECIFIC OPTIONS", content);
-        advancedPane.setExpanded(false);
-        advancedPane.setStyle("-fx-font-weight: bold;");
+        modalityOptionsContent = content;
     }
 
     /**
@@ -1009,30 +993,6 @@ abstract class AcquisitionDialogBuilder<R> {
 
     // ==================== Time-lapse section ====================
 
-    /**
-     * Builds the time-lapse controls: timepoints, interval and timepoint projection. Shared by
-     * Bounded and Existing Image acquisition, which read the same time-lapse preferences.
-     */
-    /** Title-bar color of an optional section that is switched on. */
-    static final String SECTION_ON_TITLE_STYLE = "-fx-base: #2f6fd6;";
-
-    /**
-     * Colors {@code pane}'s title bar blue while {@code on} is true, so a Z-stack or time-lapse
-     * left switched on shows even with its section collapsed (a time-lapse left on over a whole
-     * slide on 2026-11-13 took 17 hours). The title node exists only once the skin does.
-     */
-    static void highlightTitleWhenOn(TitledPane pane, javafx.beans.value.ObservableBooleanValue on) {
-        Runnable apply = () -> {
-            javafx.scene.Node title = pane.lookup(".title");
-            if (title != null) {
-                title.setStyle(on.get() ? SECTION_ON_TITLE_STYLE : "");
-            }
-        };
-        on.addListener((obs, was, now) -> apply.run());
-        pane.skinProperty().addListener((obs, was, now) -> javafx.application.Platform.runLater(apply));
-        apply.run();
-    }
-
     /** Fewest timepoints a time-lapse can be set to; one would repeat nothing. */
     static final int MIN_TIMEPOINTS = 2;
 
@@ -1057,7 +1017,11 @@ abstract class AcquisitionDialogBuilder<R> {
         return spinner;
     }
 
-    protected TitledPane createTimeLapseSection() {
+    /**
+     * Builds the time-lapse controls: timepoints, interval and timepoint projection. Shared by
+     * Bounded and Existing Image acquisition, which read the same time-lapse preferences.
+     */
+    protected Node createTimeLapseSection() {
         timeLapseEnableCheck = new CheckBox("Enable time-lapse acquisition");
         timeLapseEnableCheck.setTooltip(
                 new Tooltip("Repeat the full acquisition over multiple timepoints at a fixed interval. "
@@ -1086,6 +1050,7 @@ abstract class AcquisitionDialogBuilder<R> {
         timeLapseEnableCheck.selectedProperty().addListener((obs, o, n) -> {
             PersistentPreferences.setTimeLapseEnabled(n);
             updatePreviewPanel();
+            refreshRail();
         });
         timeLapseTimepointsSpinner.valueProperty().addListener((obs, o, n) -> {
             if (n != null) {
@@ -1132,10 +1097,30 @@ abstract class AcquisitionDialogBuilder<R> {
         timeLapseOrderCombo
                 .disableProperty()
                 .bind(timeLapseEnableCheck.selectedProperty().not());
+        // The orders are sentences: the combo shows the name before the colon, the line under it
+        // the whole sentence, so neither is cut in a narrow window. The list shows them whole.
+        timeLapseOrderCombo.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(qupath.ext.qpsc.model.TimeLapseOrder item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : orderName(item));
+            }
+        });
+        Label timeLapseOrderText = new Label();
+        timeLapseOrderText.setWrapText(true);
+        timeLapseOrderText.getStyleClass().add("q-note");
+        timeLapseOrderText.setMinHeight(Region.USE_PREF_SIZE);
+        timeLapseOrderText
+                .textProperty()
+                .bind(javafx.beans.binding.Bindings.createStringBinding(
+                        () -> timeLapseOrderCombo.getValue() == null
+                                ? ""
+                                : timeLapseOrderCombo.getValue().label(),
+                        timeLapseOrderCombo.valueProperty()));
         timeLapseOrderNote = new Label();
         timeLapseOrderNote.setWrapText(true);
         timeLapseOrderNote.setMaxWidth(420);
-        timeLapseOrderNote.setStyle("-fx-text-fill: #b35900;");
+        timeLapseOrderNote.getStyleClass().add("acq-warn-text");
         timeLapseOrderNote.managedProperty().bind(timeLapseOrderNote.visibleProperty());
         timeLapseOrderCombo.valueProperty().addListener((obs, o, n) -> {
             if (n != null) {
@@ -1169,19 +1154,22 @@ abstract class AcquisitionDialogBuilder<R> {
         grid.add(timeLapseIntervalSpinner, 1, 1);
         grid.add(new Label("Timepoint projection:"), 0, 2);
         grid.add(timeLapseProjectionCombo, 1, 2);
+        // The order's items are long sentences: the combo gets the full width of its own row.
         grid.add(new Label("Order:"), 0, 3);
         grid.add(timeLapseOrderCombo, 1, 3);
         refreshTimeLapseOrderNote();
 
-        VBox content = new VBox(8, timeLapseEnableCheck, grid, timeLapseAfOffCheck, timeLapseOrderNote);
-        content.setPadding(new Insets(5));
+        VBox content =
+                new VBox(8, timeLapseEnableCheck, grid, timeLapseOrderText, timeLapseAfOffCheck, timeLapseOrderNote);
+        timeLapseContent = content;
+        return content;
+    }
 
-        TitledPane pane = new TitledPane("TIME-LAPSE OPTIONS", content);
-        pane.setExpanded(false);
-        pane.setAnimated(false);
-        pane.setStyle("-fx-font-weight: bold;");
-        highlightTitleWhenOn(pane, timeLapseEnableCheck.selectedProperty());
-        return pane;
+    /** The name of a time-lapse order, the part of its label before the colon. */
+    static String orderName(qupath.ext.qpsc.model.TimeLapseOrder order) {
+        String label = order.label();
+        int colon = label.indexOf(':');
+        return colon > 0 ? label.substring(0, colon) : label;
     }
 
     /**
@@ -1215,6 +1203,13 @@ abstract class AcquisitionDialogBuilder<R> {
             return "Per Z plane keeps every plane: set the Z-stack projection to None, or the run is refused.";
         }
         return null;
+    }
+
+    /** A Z field with its "current Z" button beside it. */
+    private static HBox zRow(TextField field, Button button) {
+        HBox row = new HBox(8, field, button);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
     }
 
     /** A narrow text field for a stage Z in micrometers. */
@@ -1264,7 +1259,7 @@ abstract class AcquisitionDialogBuilder<R> {
     // ==================== Z-stack section ====================
 
     /** Builds the Z-stack controls, the stitched-output choice and the loop-order toggle. */
-    protected TitledPane createZStackSection() {
+    protected Node createZStackSection() {
         zStackEnableCheck = new CheckBox("Enable Z-stack acquisition");
         zStackEnableCheck.setTooltip(
                 new Tooltip("Acquire multiple Z-planes at each tile position and compute a projection. "
@@ -1366,7 +1361,7 @@ abstract class AcquisitionDialogBuilder<R> {
         syncEdfButton.run();
 
         Label infoLabel = new Label();
-        infoLabel.setStyle("-fx-font-style: italic; -fx-font-size: 11;");
+        infoLabel.getStyleClass().add("q-note");
 
         // Update info label dynamically
         infoLabel.setWrapText(true);
@@ -1415,6 +1410,7 @@ abstract class AcquisitionDialogBuilder<R> {
             updateInfo.run();
             refreshTimeLapseOrderNote();
             triggerPreviewUpdate();
+            refreshRail();
         });
         rangeSpinner.valueProperty().addListener((obs, o, n) -> {
             if (n != null) PersistentPreferences.setZStackRange(2.0 * n);
@@ -1458,37 +1454,43 @@ abstract class AcquisitionDialogBuilder<R> {
         Label distanceLabel = new Label("Distance each way (um):");
         Label topLabel = new Label("Top Z (um):");
         Label bottomLabel = new Label("Bottom Z (um):");
-        grid.add(new Label("Stack given as:"), 0, 0);
-        grid.add(zModeRow, 1, 0, 2, 1);
-        grid.add(centerLabel, 0, 1);
-        grid.add(centerField, 1, 1);
-        grid.add(centerCurrentButton, 2, 1);
-        grid.add(distanceLabel, 0, 2);
-        grid.add(rangeSpinner, 1, 2);
-        grid.add(topLabel, 0, 3);
-        grid.add(topField, 1, 3);
-        grid.add(topCurrentButton, 2, 3);
-        grid.add(bottomLabel, 0, 4);
-        grid.add(bottomField, 1, 4);
-        grid.add(bottomCurrentButton, 2, 4);
-        grid.add(new Label("Z step (um):"), 0, 5);
-        grid.add(stepSpinner, 1, 5);
-        grid.add(infoLabel, 0, 6, 3, 1);
-        grid.add(afOffCheck, 0, 7, 3, 1);
-        grid.add(new Label("Projection:"), 0, 8);
-        grid.add(projectionCombo, 1, 8);
-        grid.add(edfSettingsButton, 2, 8);
-        grid.add(new Label("Stitched output:"), 0, 9);
-        grid.add(outputOrganizationCombo, 1, 9);
+        // Two columns: in three, the labels, fields and buttons were wider than the window.
+        grid.add(new Label("Stack given as:"), 0, 0, 2, 1);
+        grid.add(zModeRow, 0, 1, 2, 1);
+        grid.add(centerLabel, 0, 2);
+        grid.add(zRow(centerField, centerCurrentButton), 1, 2);
+        grid.add(distanceLabel, 0, 3);
+        grid.add(rangeSpinner, 1, 3);
+        grid.add(topLabel, 0, 4);
+        grid.add(zRow(topField, topCurrentButton), 1, 4);
+        grid.add(bottomLabel, 0, 5);
+        grid.add(zRow(bottomField, bottomCurrentButton), 1, 5);
+        grid.add(new Label("Z step (um):"), 0, 6);
+        grid.add(stepSpinner, 1, 6);
+        grid.add(infoLabel, 0, 7, 2, 1);
+        grid.add(afOffCheck, 0, 8, 2, 1);
+        grid.add(new Label("Projection:"), 0, 9);
+        grid.add(projectionCombo, 1, 9);
+        grid.add(edfSettingsButton, 1, 10);
+        grid.add(new Label("Stitched output:"), 0, 11);
+        grid.add(outputOrganizationCombo, 1, 11);
 
         // Only the rows of the selected way of giving the stack are shown.
-        for (javafx.scene.Node n :
-                new javafx.scene.Node[] {centerLabel, centerField, centerCurrentButton, distanceLabel, rangeSpinner}) {
+        for (javafx.scene.Node n : new javafx.scene.Node[] {
+            centerLabel, centerField.getParent(), centerField, centerCurrentButton, distanceLabel, rangeSpinner
+        }) {
             n.visibleProperty().bind(centerModeRadio.selectedProperty());
             n.managedProperty().bind(centerModeRadio.selectedProperty());
         }
         for (javafx.scene.Node n : new javafx.scene.Node[] {
-            topLabel, topField, topCurrentButton, bottomLabel, bottomField, bottomCurrentButton
+            topLabel,
+            topField.getParent(),
+            topField,
+            topCurrentButton,
+            bottomLabel,
+            bottomField.getParent(),
+            bottomField,
+            bottomCurrentButton
         }) {
             n.visibleProperty().bind(endsModeRadio.selectedProperty());
             n.managedProperty().bind(endsModeRadio.selectedProperty());
@@ -1543,7 +1545,7 @@ abstract class AcquisitionDialogBuilder<R> {
             PersistentPreferences.setAcqLoopOrder(family, chosen);
         });
         loopOrderLabel = new Label("Loop order:");
-        loopOrderLabel.setStyle("-fx-font-weight: bold;");
+        loopOrderLabel.getStyleClass().add("acq-strong");
         HBox loopOrderRadios = new HBox(15, loopOrderInnerZRadio, loopOrderInnerAltRadio);
         loopOrderRadios.setAlignment(Pos.CENTER_LEFT);
         loopOrderRow = new VBox(4, loopOrderLabel, loopOrderRadios);
@@ -1554,14 +1556,8 @@ abstract class AcquisitionDialogBuilder<R> {
         updateLoopOrderToggle(modalityBox != null ? modalityBox.getValue() : null);
 
         VBox content = new VBox(8, enableCheck, grid, loopOrderRow);
-        content.setPadding(new Insets(5));
-
-        TitledPane pane = new TitledPane("Z-STACK OPTIONS", content);
-        pane.setExpanded(false);
-        pane.setAnimated(false);
-        pane.setStyle("-fx-font-weight: bold;");
-        highlightTitleWhenOn(pane, zStackEnableCheck.selectedProperty());
-        return pane;
+        zStackContent = content;
+        return content;
     }
 
     /**
@@ -1686,19 +1682,9 @@ abstract class AcquisitionDialogBuilder<R> {
 
     // ==================== Preview section ====================
 
-    /** Wraps {@link #previewContentNodes} in a styled, non-collapsible titled pane. */
-    protected TitledPane createPreviewSection() {
-        VBox previewContent = new VBox(5, previewContentNodes());
-        previewContent.setPadding(new Insets(10));
-        previewContent.setStyle("-fx-background-color: " + (isDark() ? "#333" : "#f8f9fa") + "; -fx-border-color: "
-                + (isDark() ? "#555" : "#dee2e6") + "; -fx-border-width: 1px;");
-
-        TitledPane previewPane = new TitledPane("ACQUISITION PREVIEW", previewContent);
-        previewPane.setExpanded(true);
-        previewPane.setCollapsible(false);
-        previewPane.setStyle("-fx-font-weight: bold;");
-
-        return previewPane;
+    /** The pinned preview: {@link #previewContentNodes} as tiles under an "ACQUISITION PREVIEW" caption. */
+    protected Node createPreviewSection() {
+        return AcquisitionRailLayout.previewBlock(previewContentNodes());
     }
 
     /** Routes the preview debounce timer to {@link #updatePreviewPanel}. */
@@ -1954,21 +1940,27 @@ abstract class AcquisitionDialogBuilder<R> {
 
     // ==================== Validation ====================
 
-    /** Creates the hidden panel that lists validation errors. */
+    /**
+     * Creates the hidden panel that lists validation errors. It is pinned above the preview, next
+     * to the start button it explains; each error names its section and opens it on a click.
+     */
     protected void createErrorSummaryPanel() {
-        errorSummaryPanel = new VBox(5);
-        errorSummaryPanel.setStyle("-fx-background-color: " + (isDark() ? "#4a3800" : "#fff3cd") + "; "
-                + "-fx-border-color: " + (isDark() ? "#806000" : "#ffc107") + "; "
-                + "-fx-border-width: 1px; "
-                + "-fx-padding: 10px;");
+        errorSummaryPanel = new VBox(4);
+        errorSummaryPanel.getStyleClass().add("q-inline-warn");
         errorSummaryPanel.setVisible(false);
         errorSummaryPanel.setManaged(false);
 
-        Label errorTitle = new Label("Please fix the following errors:");
-        errorTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: " + accentColor("amber") + ";");
+        FontIcon warn = new FontIcon("ion4-md-warning");
+        warn.getStyleClass().addAll("q-warn-icon", "q-icon-md");
+        errorTitle = new Label("Fix these before starting:");
+        errorTitle.getStyleClass().add("q-card-title");
+        errorTitle.setWrapText(true);
+        errorTitle.setMnemonicParsing(false);
+        HBox head = new HBox(8, warn, errorTitle);
+        head.setAlignment(Pos.CENTER_LEFT);
 
-        errorListBox = new VBox(3);
-        errorSummaryPanel.getChildren().addAll(errorTitle, errorListBox);
+        errorListBox = new VBox(0);
+        errorSummaryPanel.getChildren().addAll(head, errorListBox);
     }
 
     /**
@@ -2024,24 +2016,178 @@ abstract class AcquisitionDialogBuilder<R> {
         updateErrorSummary();
     }
 
-    /** Shows the error list and disables Start while any validation error exists. */
+    /**
+     * Shows the error list and disables Start while any validation error exists, and marks the
+     * sections that hold an error in the rail.
+     */
     protected void updateErrorSummary() {
         if (validationErrors.isEmpty()) {
             errorSummaryPanel.setVisible(false);
             errorSummaryPanel.setManaged(false);
             startButton.setDisable(false);
         } else {
+            errorTitle.setText(startButton.getText().replace("...", "") + " stays off until these are fixed:");
             errorListBox.getChildren().clear();
             validationErrors.forEach((fieldId, errorMsg) -> {
-                Label errorLabel = new Label("- " + errorMsg);
-                errorLabel.setStyle("-fx-text-fill: " + accentColor("amber") + ";");
-                errorListBox.getChildren().add(errorLabel);
+                AcquisitionRailLayout.Entry section = layout != null ? layout.entryForError(fieldId) : null;
+                Labeled line;
+                if (section != null) {
+                    Hyperlink link = new Hyperlink(section.title() + ": " + errorMsg);
+                    link.setOnAction(e -> layout.select(section));
+                    link.setTooltip(new Tooltip("Show " + section.title()));
+                    line = link;
+                } else {
+                    line = new Label(errorMsg);
+                    line.getStyleClass().add("q-label");
+                }
+                line.setWrapText(true);
+                line.setMnemonicParsing(false);
+                line.setMinHeight(Region.USE_PREF_SIZE);
+                errorListBox.getChildren().add(line);
             });
 
             errorSummaryPanel.setVisible(true);
             errorSummaryPanel.setManaged(true);
             startButton.setDisable(true);
         }
+        refreshRail();
+    }
+
+    /** Updates every rail item's state (error, check mark, On/Off) and the Summary page. */
+    protected void refreshRail() {
+        if (layout != null) {
+            layout.refresh(validationErrors);
+        }
+    }
+
+    // ==================== Rail sections ====================
+
+    /** Adds the Project & Sample section; {@code extraErrorKeys} are the subclass's own keys for it. */
+    protected AcquisitionRailLayout.Entry addProjectRailSection(String... extraErrorKeys) {
+        List<String> keys = new ArrayList<>(List.of("sampleName", "projectsFolder"));
+        keys.addAll(List.of(extraErrorKeys));
+        var e = layout.addSection(
+                "Project & Sample",
+                "ion4-md-folder",
+                projectContent,
+                AcquisitionRailLayout.Kind.REQUIRED,
+                keys.toArray(String[]::new));
+        e.summary = this::projectSummary;
+        return e;
+    }
+
+    /** Adds the Hardware Configuration section. */
+    protected AcquisitionRailLayout.Entry addHardwareRailSection() {
+        var e = layout.addSection(
+                "Hardware Configuration",
+                "ion4-md-construct",
+                hardwareContent,
+                AcquisitionRailLayout.Kind.REQUIRED,
+                "modality",
+                "objective",
+                "detector");
+        e.summary = this::hardwareSummary;
+        return e;
+    }
+
+    /** Adds the Autofocus section. */
+    protected AcquisitionRailLayout.Entry addAutofocusRailSection() {
+        var e = layout.addSection("Autofocus", "ion4-md-locate", autofocusContent, AcquisitionRailLayout.Kind.REQUIRED);
+        e.summary = () -> afStrategyCombo != null ? afStrategyCombo.getValue() : null;
+        return e;
+    }
+
+    /** Adds the Modality-Specific Options section; no check mark in the rail when the modality has none. */
+    protected AcquisitionRailLayout.Entry addModalityRailSection() {
+        var e = layout.addSection(
+                "Modality-Specific Options",
+                "ion4-md-options",
+                modalityOptionsContent,
+                AcquisitionRailLayout.Kind.REQUIRED);
+        // No words: "None" beside the longest section name would not fit the rail.
+        e.notApplicable = () -> modalityHasOptions ? null : "";
+        e.summary = this::modalitySummary;
+        return e;
+    }
+
+    /** Adds the Z-Stack Options and Time-Lapse Options sections, "On" or "Off" in the rail. */
+    protected void addZStackAndTimeLapseRailSections() {
+        var z = layout.addSection(
+                "Z-Stack Options", "ion4-md-albums", zStackContent, AcquisitionRailLayout.Kind.OPTIONAL);
+        z.on = () -> zStackEnableCheck != null && zStackEnableCheck.isSelected();
+        z.summary = this::zStackSummary;
+        var t = layout.addSection(
+                "Time-Lapse Options", "ion4-md-time", timeLapseContent, AcquisitionRailLayout.Kind.OPTIONAL);
+        t.on = () -> timeLapseEnableCheck != null && timeLapseEnableCheck.isSelected();
+        t.summary = this::timeLapseSummary;
+    }
+
+    /** The text before " (id)" in a "friendly name (id)" item, or the item itself. */
+    static String shortName(String displayItem) {
+        if (displayItem == null) {
+            return null;
+        }
+        int i = displayItem.lastIndexOf(" (");
+        return i > 0 && displayItem.endsWith(")") ? displayItem.substring(0, i) : displayItem;
+    }
+
+    private String projectSummary() {
+        String name = sampleNameField != null ? sampleNameField.getText().trim() : "";
+        if (hasOpenProject && existingProjectName != null) {
+            return name + ", added to project " + existingProjectName;
+        }
+        String folder = folderField != null ? folderField.getText().trim() : "";
+        return name + ", new project in " + (folder.isEmpty() ? "(no folder chosen)" : folder);
+    }
+
+    private String hardwareSummary() {
+        List<String> parts = new ArrayList<>();
+        for (ComboBox<String> box : List.of(modalityBox, objectiveBox, detectorBox)) {
+            String v = box != null ? shortName(box.getValue()) : null;
+            parts.add(v == null ? "(none)" : v);
+        }
+        if (wbModeComboBox != null && wbModeComboBox.isVisible() && wbModeComboBox.getValue() != null) {
+            parts.add("WB " + wbModeComboBox.getValue());
+        }
+        return String.join(", ", parts);
+    }
+
+    private String modalitySummary() {
+        String modality = modalityBox != null ? modalityBox.getValue() : null;
+        if (modality == null) {
+            return null;
+        }
+        if (!modalityHasOptions) {
+            return "None for " + modality;
+        }
+        int n = getImagesPerTileForModality(modality);
+        return n + (isMultiAngle(modality) ? (n == 1 ? " angle" : " angles") : (n == 1 ? " channel" : " channels"))
+                + " per tile";
+    }
+
+    private String zStackSummary() {
+        if (zStackEnableCheck == null || !zStackEnableCheck.isSelected()) {
+            return "Off";
+        }
+        return String.format(
+                Locale.ROOT,
+                "%d planes, %.2f um step, projection %s",
+                zPlaneCount(),
+                PersistentPreferences.getZStackStep(),
+                PersistentPreferences.getZStackProjection());
+    }
+
+    private String timeLapseSummary() {
+        if (timeLapseEnableCheck == null || !timeLapseEnableCheck.isSelected()) {
+            return "Off";
+        }
+        return String.format(
+                Locale.ROOT,
+                "%d timepoints, every %.0f s, projection %s, order %s",
+                PersistentPreferences.getTimeLapseTimepoints(),
+                PersistentPreferences.getTimeLapseIntervalSec(),
+                PersistentPreferences.getTimeLapseProjection(),
+                PersistentPreferences.getTimeLapseOrder());
     }
 
     // ==================== Result and MDA export ====================

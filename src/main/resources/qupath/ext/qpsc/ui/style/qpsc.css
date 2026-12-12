@@ -652,3 +652,34 @@
     -fx-text-fill: -q-err; -fx-font-weight: bold; -fx-border-color: -q-err; -fx-border-width: 1;
     -fx-border-radius: 3; -fx-padding: 4 6 4 6; }
 /* === phase2:live-stage end === */
+
+/* === phase2:acq-rail begin === */
+/* Bounded Acquisition and Acquire from Existing Image (ui/acquisition/AcquisitionRailLayout):
+   band header, section rail, pinned preview, buttons, status footer. The rail fills the content
+   area edge to edge. */
+.qpsc-root.dialog-pane.acq-rail-pane > .content, .qpsc-root .dialog-pane.acq-rail-pane > .content { -fx-padding: 0; }
+.qpsc-root .acq-rail-pane .q-actions .button-bar > .container { -fx-padding: 0; }
+.qpsc-root .q-body.acq-pinned { -fx-padding: 0 16 12 16; -fx-spacing: 8; }
+.qpsc-root .q-body .acq-preview { -fx-padding: 10 12 10 12; }
+/* The primary button's play icon follows its text when the button is disabled. */
+.qpsc-root .button.primary:disabled .ikonli-font-icon { -fx-icon-color: -q-disabled; }
+.qpsc-root .acq-strong { -fx-font-weight: bold; }
+.qpsc-root .q-body .acq-small { -fx-font-size: 11px; }
+.qpsc-root .acq-ok-text { -fx-text-fill: -q-ok; }
+.qpsc-root .acq-warn-text { -fx-text-fill: -q-warn; }
+.qpsc-root .acq-err-text { -fx-text-fill: -q-err; }
+.qpsc-root .acq-info-text { -fx-text-fill: -q-accent; }
+.qpsc-root .acq-muted-text { -fx-text-fill: -q-text-2; }
+/* Information banners: the window color with a colored left edge, text in the body color. */
+.qpsc-root .q-body .acq-banner {
+    -fx-background-color: -q-window; -fx-background-radius: 6; -fx-border-radius: 6;
+    -fx-border-width: 0 0 0 4; -fx-padding: 8 10 8 10; -fx-text-fill: -q-text; }
+.qpsc-root .acq-banner.acq-ok { -fx-border-color: -q-ok; }
+.qpsc-root .acq-banner.acq-info { -fx-border-color: -q-accent; }
+.qpsc-root .acq-banner.acq-note { -fx-border-color: -q-warn; }
+.qpsc-root .acq-banner .label { -fx-text-fill: -q-text; }
+.qpsc-root .acq-banner .label.acq-ok-text { -fx-text-fill: -q-ok; }
+.qpsc-root .acq-banner .label.acq-warn-text { -fx-text-fill: -q-warn; }
+.qpsc-root .acq-banner .label.acq-info-text { -fx-text-fill: -q-accent; }
+.qpsc-root .acq-banner .label.q-note { -fx-text-fill: -q-text-2; }
+/* === phase2:acq-rail end === */

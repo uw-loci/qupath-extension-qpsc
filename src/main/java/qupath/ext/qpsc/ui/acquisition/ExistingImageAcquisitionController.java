@@ -32,7 +32,6 @@ import qupath.ext.qpsc.service.mda.MdaExportAction;
 import qupath.ext.qpsc.service.mda.MdaExportContext;
 import qupath.ext.qpsc.service.mda.TileStagePos;
 import qupath.ext.qpsc.ui.DialogPlacement;
-import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.UserErrors;
 import qupath.ext.qpsc.ui.stagemap.StageInsert;
@@ -59,7 +58,8 @@ import qupath.lib.projects.Project;
  *
  * <p>Key features:
  * <ul>
- *   <li>TitledPane sections for organized configuration</li>
+ *   <li>A section rail, one section at a time ({@link AcquisitionRailLayout}), with the
+ *       preview pinned under every section</li>
  *   <li>Real-time preview updates with debouncing</li>
  *   <li>Refinement recommendations</li>
  *   <li>Dynamic visibility based on selections</li>
@@ -335,16 +335,13 @@ public class ExistingImageAcquisitionController {
         private Label refinementRecommendationLabel;
         private VBox refinementBox;
 
-        // UI Components - Advanced Section
-        private TitledPane modalityPane;
-
         // UI Components - Preview Section
         private Label previewAnnotationsLabel;
         private Label previewTilesLabel;
 
-        // TitledPanes
-        private TitledPane alignmentPane;
-        private TitledPane refinementPane;
+        // Alignment and Refinement section contents
+        private Node alignmentContent;
+        private Node refinementContent;
 
         ConsolidatedDialogBuilder(
                 String defaultSampleName,
@@ -449,31 +446,13 @@ public class ExistingImageAcquisitionController {
                     && qupath.ext.qpsc.utilities.ImageMetadataManager.getBoundingBoxStageBounds(openEntry) != null;
         }
 
-        /** Info-banner background style for a given semantic color. */
-        private String bannerStyle(String semanticColor) {
-            // semanticColor: "green", "blue", "yellow"
-            boolean dark = isDark();
-            switch (semanticColor) {
-                case "green":
-                    return dark
-                            ? "-fx-background-color: #1B3A1B; -fx-border-color: #2E7D32; -fx-border-width: 0 0 1 0;"
-                            : "-fx-background-color: " + "ladder(-fx-background, #1B3A1B 49%, #E8F5E9 50%)"
-                                    + "; -fx-border-color: " + "ladder(-fx-background, #3A6B3E 49%, #A5D6A7 50%)"
-                                    + "; -fx-border-width: 0 0 1 0;";
-                case "blue":
-                    return dark
-                            ? "-fx-background-color: #1A2A3A; -fx-border-color: #42A5F5; -fx-border-width: 0 0 1 0;"
-                            : "-fx-background-color: " + "ladder(-fx-background, #1A2A3A 49%, #E3F2FD 50%)"
-                                    + "; -fx-border-color: " + "ladder(-fx-background, #2A5B8A 49%, #90CAF9 50%)"
-                                    + "; -fx-border-width: 0 0 1 0;";
-                case "yellow":
-                    return dark
-                            ? "-fx-background-color: #3A3000; -fx-background-radius: 4; -fx-font-size: 11px;"
-                            : "-fx-background-color: " + "ladder(-fx-background, #3A3000 49%, #FFF9E5 50%)"
-                                    + "; -fx-background-radius: 4; -fx-font-size: 11px;";
-                default:
-                    return "";
-            }
+        /**
+         * Gives {@code node} the banner look: the window color with a colored left edge.
+         *
+         * @param tone "acq-ok", "acq-info" or "acq-note"
+         */
+        private static void banner(javafx.scene.layout.Region node, String tone) {
+            node.getStyleClass().addAll("acq-banner", tone);
         }
 
         @Override
@@ -487,13 +466,15 @@ public class ExistingImageAcquisitionController {
         }
 
         @Override
-        protected void onModalityOptionsChanged(boolean hasOptions) {
-            modalityPane.setExpanded(hasOptions);
-        }
-
-        @Override
         protected Node[] previewContentNodes() {
-            return new Node[] {previewAnnotationsLabel, previewTilesLabel, previewTimeLabel, previewStorageLabel};
+            VBox tiles = AcquisitionRailLayout.statTile("Tiles and Images", previewTilesLabel);
+            tiles.setPrefWidth(2 * 176 + 8);
+            return new Node[] {
+                AcquisitionRailLayout.statTile("Annotations", previewAnnotationsLabel),
+                tiles,
+                AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
+                AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel)
+            };
         }
 
         @Override
@@ -523,6 +504,29 @@ public class ExistingImageAcquisitionController {
         }
 
         Optional<ExistingImageAcquisitionConfig> buildAndShow() {
+            build();
+            activeDialog = dialog;
+            QuPathGUI watchedGui = QuPathGUI.getInstance();
+            // imageDataProperty can change off the FX thread while an entry opens.
+            javafx.beans.value.ChangeListener<Object> openImageListener =
+                    (obs, was, now) -> Platform.runLater(this::validateAll);
+            if (watchedGui != null) {
+                watchedGui.projectProperty().addListener(openImageListener);
+                watchedGui.imageDataProperty().addListener(openImageListener);
+            }
+            try {
+                return dialog.showAndWait();
+            } finally {
+                if (watchedGui != null) {
+                    watchedGui.projectProperty().removeListener(openImageListener);
+                    watchedGui.imageDataProperty().removeListener(openImageListener);
+                }
+                activeDialog = null;
+            }
+        }
+
+        /** Builds the dialog without showing it. The render test calls this. */
+        Dialog<ExistingImageAcquisitionConfig> build() {
             dialog = new Dialog<>();
             // Modality NONE so this data-entry step does not grab app-wide input and
             // occlude the multi-slide panel's Abort All. showAndWait() below still blocks synchronously (nested event
@@ -539,14 +543,19 @@ public class ExistingImageAcquisitionController {
             dialog.setOnShown(e -> DialogPlacement.dockBesideBatchAnchor(
                     dialog.getDialogPane().getScene().getWindow()));
             dialog.setTitle("Acquire from Existing Image");
-            dialog.setHeaderText("Configure acquisition from the current image");
-            dialog.setGraphic(DocumentationHelper.createHelpButton("existingImage"));
+            String subtitle = "Configure acquisition from the current image";
+            layout = new AcquisitionRailLayout(
+                    dialog,
+                    "Acquire from Existing Image",
+                    subtitle,
+                    DocumentationHelper.createHelpButton("existingImage"));
+            dialog.setHeaderText(subtitle);
             dialog.setResizable(true);
 
             // Add buttons. "Save MDA..." is a non-closing footer action so
             // the user can export the MicroManager MDA file set without
             // committing to a live acquisition. The per-modality panels still
-            // expose the same action, but the modality TitledPane is easy to
+            // expose the same action, but the modality section is easy to
             // overlook when scrolling -- the footer button makes it
             // unmistakable that MDA export is a first-class exit path.
             // Named for what follows: an alignment and usually a refinement come before any
@@ -567,6 +576,7 @@ public class ExistingImageAcquisitionController {
             UIFunctions.neverDefaultButton(dialog.getDialogPane().lookupButton(startType));
 
             startButton = (Button) dialog.getDialogPane().lookupButton(startType);
+            AcquisitionRailLayout.primary(startButton);
             startButton.setDisable(true);
             guardStartAgainstSlowTimeLapse();
 
@@ -591,45 +601,45 @@ public class ExistingImageAcquisitionController {
             createAlignmentSection();
             createRefinementSection();
             createAdvancedSection();
-            TitledPane zStackPane = createZStackSection();
-            TitledPane timeLapsePane = createTimeLapseSection();
+            createZStackSection();
+            createTimeLapseSection();
             createPreviewPanel();
             createErrorSummaryPanel();
 
             // Setup listeners
             setupPreviewUpdateListeners();
 
-            // Assemble main content
-            VBox mainContent = new VBox(
-                    10,
-                    variantBanner,
-                    errorSummaryPanel,
-                    projectPane,
-                    hardwarePane,
-                    alignmentPane,
-                    refinementPane,
-                    autofocusPane,
-                    advancedPane,
-                    zStackPane,
-                    timeLapsePane,
-                    createPreviewSection());
-            mainContent.setPadding(new Insets(0));
-
-            // Wrap in scroll pane
-            ScrollPane scrollPane = new ScrollPane(mainContent);
-            scrollPane.setFitToWidth(true);
-            scrollPane.setPrefViewportHeight(650);
-            scrollPane.setPrefViewportWidth(650);
+            // One section at a time; only the shown section scrolls, so the buttons stay on
+            // screen. The error list, the preview and the "Next:" line stay under every section.
+            projectContent = new VBox(10, variantBanner, projectContent);
+            addProjectRailSection("openImage");
+            addHardwareRailSection();
+            var alignment = layout.addSection(
+                    "Alignment", "ion4-md-move", alignmentContent, AcquisitionRailLayout.Kind.REQUIRED, "transform");
+            alignment.summary = this::alignmentSummary;
+            var refinement = layout.addSection(
+                    "Refinement", "ion4-md-git-compare", refinementContent, AcquisitionRailLayout.Kind.REQUIRED);
+            refinement.notApplicable = () -> useExistingRadio.isSelected() ? null : "Not used";
+            refinement.summary =
+                    () -> useExistingRadio.isSelected() ? refinementSummary() : "Not used (manual alignment)";
+            addAutofocusRailSection();
+            addModalityRailSection();
+            addZStackAndTimeLapseRailSections();
+            layout.addSummarySection();
 
             nextStepsLabel = new Label();
             nextStepsLabel.setWrapText(true);
-            nextStepsLabel.setPadding(new Insets(6, 2, 0, 2));
-            nextStepsLabel.setStyle(subtleTextStyle());
+            nextStepsLabel.getStyleClass().add("q-note");
             refreshNextSteps();
-            VBox.setVgrow(scrollPane, javafx.scene.layout.Priority.ALWAYS);
-            dialog.getDialogPane().setContent(new VBox(4, scrollPane, nextStepsLabel));
-            dialog.getDialogPane().setPrefWidth(700);
-            dialog.getDialogPane().setPrefHeight(750);
+            layout.pin(errorSummaryPanel, createPreviewSection(), nextStepsLabel);
+            layout.footer()
+                    .objectiveProperty()
+                    .bind(javafx.beans.binding.Bindings.createStringBinding(
+                            () -> shortName(objectiveBox.getValue()), objectiveBox.valueProperty()));
+            layout.followMicroscope(dialog);
+
+            dialog.getDialogPane().setContent(layout.rail);
+            layout.size();
 
             // Initialize hardware dropdowns
             initializeHardwareSelections();
@@ -658,47 +668,26 @@ public class ExistingImageAcquisitionController {
             // Fires startType specifically -- never the "Save MDA..." secondary or Cancel.
             AutoAdvanceController.attach(dialog, startType);
 
-            activeDialog = dialog;
-            QuPathGUI watchedGui = QuPathGUI.getInstance();
-            // imageDataProperty can change off the FX thread while an entry opens.
-            javafx.beans.value.ChangeListener<Object> openImageListener =
-                    (obs, was, now) -> Platform.runLater(this::validateAll);
-            if (watchedGui != null) {
-                watchedGui.projectProperty().addListener(openImageListener);
-                watchedGui.imageDataProperty().addListener(openImageListener);
-            }
-            try {
-                return dialog.showAndWait();
-            } finally {
-                if (watchedGui != null) {
-                    watchedGui.projectProperty().removeListener(openImageListener);
-                    watchedGui.imageDataProperty().removeListener(openImageListener);
-                }
-                activeDialog = null;
-            }
+            return dialog;
         }
 
         private void createVariantBanner() {
             variantBanner = new HBox(10);
-            variantBanner.setPadding(new Insets(12, 15, 12, 15));
             variantBanner.setAlignment(Pos.CENTER_LEFT);
 
             Label iconLabel = new Label();
             Label textLabel = new Label();
             textLabel.setWrapText(true);
+            iconLabel.getStyleClass().add("acq-strong");
 
             if (hasOpenProject) {
-                variantBanner.setStyle(bannerStyle("green"));
+                banner(variantBanner, "acq-ok");
                 iconLabel.setText("[+]");
-                iconLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + accentColor("green") + ";");
                 textLabel.setText("Adding to existing project: " + existingProjectName);
-                textLabel.setStyle("-fx-text-fill: " + accentColor("green") + ";");
             } else {
-                variantBanner.setStyle(bannerStyle("blue"));
+                banner(variantBanner, "acq-info");
                 iconLabel.setText("[*]");
-                iconLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + accentColor("blue") + ";");
                 textLabel.setText("Creating new project");
-                textLabel.setStyle("-fx-text-fill: " + accentColor("blue") + ";");
             }
 
             variantBanner.getChildren().addAll(iconLabel, textLabel);
@@ -716,7 +705,7 @@ public class ExistingImageAcquisitionController {
                 folderField.setVisible(false);
 
                 Label projectLabel = new Label(existingProjectName);
-                projectLabel.setStyle("-fx-font-weight: bold;");
+                projectLabel.getStyleClass().add("acq-strong");
                 grid.add(new Label("Project:"), 0, row);
                 grid.add(projectLabel, 1, row);
             }
@@ -724,7 +713,6 @@ public class ExistingImageAcquisitionController {
 
         private void createAlignmentSection() {
             VBox content = new VBox(12);
-            content.setPadding(new Insets(10));
 
             // Alignment method toggle
             ToggleGroup alignmentGroup = new ToggleGroup();
@@ -747,15 +735,15 @@ public class ExistingImageAcquisitionController {
                 useExistingRadio.setDisable(true);
             }
 
-            // Quick comparison
-            HBox comparisonRow = new HBox(20);
+            // Quick comparison; the second option drops under the first in a narrow window.
+            javafx.scene.layout.FlowPane comparisonRow = new javafx.scene.layout.FlowPane(20, 8);
             comparisonRow.setAlignment(Pos.CENTER_LEFT);
 
             Label existingInfo = new Label("[T] 2-5 min | [A] +/- 20 um");
-            existingInfo.setStyle(subtleTextStyle());
+            existingInfo.getStyleClass().add("q-note");
 
             Label manualInfo = new Label("[T] 10-20 min | [A] +/- 5 um");
-            manualInfo.setStyle(subtleTextStyle());
+            manualInfo.getStyleClass().add("q-note");
 
             VBox existingOption = new VBox(3, useExistingRadio, existingInfo);
             VBox manualOption = new VBox(3, manualAlignRadio, manualInfo);
@@ -810,7 +798,6 @@ public class ExistingImageAcquisitionController {
             // When the selected preset was saved: a preset stores no fit quality, so its age is
             // all there is to show.
             presetAgeLabel = new Label();
-            presetAgeLabel.setStyle("-fx-font-size: 11px;");
             presetAgeLabel.setTooltip(new Tooltip(AlignmentHelper.PRESET_AGE_TOOLTIP));
             updatePresetAgeLabel();
 
@@ -834,8 +821,8 @@ public class ExistingImageAcquisitionController {
             Label slideAlignmentInfo = new Label(
                     "This image has stage coordinates from QPSC acquisition. " + "No scanner alignment needed.");
             slideAlignmentInfo.setWrapText(true);
-            slideAlignmentInfo.setStyle(
-                    "-fx-font-size: 11px; -fx-text-fill: " + accentColor("green") + "; -fx-padding: 4 0 0 20;");
+            slideAlignmentInfo.getStyleClass().addAll("acq-ok-text", "acq-small");
+            slideAlignmentInfo.setPadding(new Insets(4, 0, 0, 20));
             slideAlignmentInfo.setVisible(hasSlideAlignment && useExistingRadio.isSelected());
             slideAlignmentInfo.setManaged(hasSlideAlignment && useExistingRadio.isSelected());
 
@@ -843,7 +830,8 @@ public class ExistingImageAcquisitionController {
             Label recommendationLabel = new Label();
             recommendationLabel.setWrapText(true);
             recommendationLabel.setPadding(new Insets(8));
-            recommendationLabel.setStyle(bannerStyle("yellow"));
+            banner(recommendationLabel, "acq-note");
+            recommendationLabel.getStyleClass().add("acq-small");
 
             if (hasSlideAlignment) {
                 recommendationLabel.setText("[i] Image has auto-registered alignment from QPSC acquisition. "
@@ -868,14 +856,11 @@ public class ExistingImageAcquisitionController {
 
             content.getChildren().addAll(comparisonRow, transformSelectionBox, slideAlignmentInfo, recommendationLabel);
 
-            alignmentPane = new TitledPane("ALIGNMENT CONFIGURATION", content);
-            alignmentPane.setExpanded(true);
-            alignmentPane.setStyle("-fx-font-weight: bold;");
+            alignmentContent = content;
         }
 
         private void createRefinementSection() {
             refinementBox = new VBox(10);
-            refinementBox.setPadding(new Insets(10));
 
             // Add informational banner if using refined alignment
             if (isUsingRefinedAlignment()) {
@@ -921,29 +906,30 @@ public class ExistingImageAcquisitionController {
                     isUsingRefinedAlignment()
                             ? "    Fastest - use alignment as-is. Accuracy: +/- 5 um (previously refined)"
                             : "    Fastest - use alignment as-is. Accuracy: +/- 20 um");
-            noRefineDesc.setStyle(subtleTextStyle());
+            noRefineDesc.getStyleClass().add("q-note");
 
             Label singleTileDesc = new Label("    Verify position with one tile (offset only). Accuracy: +/- 5 um");
-            singleTileDesc.setStyle(subtleTextStyle());
+            singleTileDesc.getStyleClass().add("q-note");
 
             Label multiTileDesc = new Label(
                     "    2+ tiles - corrects rotation + scale (slide play in a holder slot). Accuracy: +/- 3 um");
-            multiTileDesc.setStyle(subtleTextStyle());
+            multiTileDesc.getStyleClass().add("q-note");
 
             Label clickPositionDesc =
                     new Label("    Drive the stage to a spot you recognize, then click it on the slide"
                             + " image or the Stage Map (offset only).\n    Accuracy: as good as the click on the slide image;"
                             + " tens of um on the Stage Map");
-            clickPositionDesc.setStyle(subtleTextStyle());
+            clickPositionDesc.getStyleClass().add("q-note");
 
             Label fullManualDesc = new Label("    Complete re-alignment. Accuracy: +/- 2 um");
-            fullManualDesc.setStyle(subtleTextStyle());
+            fullManualDesc.getStyleClass().add("q-note");
 
             // Recommendation label
             refinementRecommendationLabel = new Label();
             refinementRecommendationLabel.setWrapText(true);
             refinementRecommendationLabel.setPadding(new Insets(8));
-            refinementRecommendationLabel.setStyle(bannerStyle("yellow"));
+            banner(refinementRecommendationLabel, "acq-note");
+            refinementRecommendationLabel.getStyleClass().add("acq-small");
 
             // Set the default refinement
             updateRefinementRecommendation();
@@ -963,9 +949,14 @@ public class ExistingImageAcquisitionController {
                             fullManualDesc,
                             refinementRecommendationLabel);
 
-            refinementPane = new TitledPane("REFINEMENT OPTIONS", refinementBox);
-            refinementPane.setExpanded(true);
-            refinementPane.setStyle("-fx-font-weight: bold;");
+            // With manual alignment there is nothing to refine; the section says so.
+            Label notUsed = new Label("Refinement applies to an existing alignment. With manual alignment the"
+                    + " slide is aligned by hand, so there is nothing to refine.");
+            notUsed.setWrapText(true);
+            notUsed.getStyleClass().add("q-note");
+            notUsed.visibleProperty().bind(refinementBox.visibleProperty().not());
+            notUsed.managedProperty().bind(notUsed.visibleProperty());
+            refinementContent = new VBox(notUsed, refinementBox);
 
             // Initially visible only if using existing alignment
             refinementBox.setVisible(useExistingRadio.isSelected());
@@ -974,7 +965,6 @@ public class ExistingImageAcquisitionController {
 
         private void createAdvancedSection() {
             VBox content = new VBox(10);
-            content.setPadding(new Insets(10));
 
             // Note: Green box detection parameters are handled by ExistingAlignmentPath
             // which shows its own dialog during the alignment process
@@ -985,28 +975,25 @@ public class ExistingImageAcquisitionController {
             // Modality-specific options (will be populated by updateModalityUI)
             modalityContent = new VBox(5);
             Label modalityPlaceholder = new Label("Select a modality to see specific options.");
-            modalityPlaceholder.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-style: italic;");
+            modalityPlaceholder.getStyleClass().add("q-note");
             modalityContent.getChildren().add(modalityPlaceholder);
-
-            modalityPane = new TitledPane("Modality Options", modalityContent);
-            modalityPane.setExpanded(false);
 
             createAutofocusPane(afGrid);
 
-            content.getChildren().add(modalityPane);
+            content.getChildren().add(modalityContent);
 
             createAdvancedPane(content);
         }
 
         private void createPreviewPanel() {
             if (annotationCount > 0) {
-                previewAnnotationsLabel = new Label("Annotations: " + annotationCount + " regions selected");
+                previewAnnotationsLabel = new Label(annotationCount + " regions selected");
             } else {
-                previewAnnotationsLabel = new Label("Annotations: None (will be created after alignment)");
+                previewAnnotationsLabel = new Label("None (will be created after alignment)");
             }
-            previewTilesLabel = new Label("Tiles: --");
-            previewTimeLabel = new Label("Estimated Time: --");
-            previewStorageLabel = new Label("Estimated Storage: --");
+            previewTilesLabel = new Label("--");
+            previewTimeLabel = new Label("--");
+            previewStorageLabel = new Label("--");
         }
 
         /**
@@ -1160,7 +1147,7 @@ public class ExistingImageAcquisitionController {
         /**
          * Footer "Save MDA..." handler. Builds the export context from the
          * current dialog state and writes MDA files; mirrors the per-modality
-         * panel button so users who never expand the modality TitledPane (or
+         * panel button so users who never open the modality section (or
          * who scroll past it) still have a discoverable export path. Errors
          * and "not ready" states surface via the same alerts that
          * {@link MdaExportAction#exportAndConfirm} uses, re-parented over
@@ -1306,7 +1293,7 @@ public class ExistingImageAcquisitionController {
             grid.add(heightField, 1, 1);
             Label defaultHint = new Label(
                     String.format("Default = camera FoV %s x %s um", formatUm(defaultFovWum), formatUm(defaultFovHum)));
-            defaultHint.setStyle("-fx-text-fill: " + ThemeColors.MUTED + "; -fx-font-size: 11;");
+            defaultHint.getStyleClass().add("q-note");
             grid.add(defaultHint, 0, 2, 2, 1);
             grid.add(overlapCheck, 0, 3, 2, 1);
             d.getDialogPane().setContent(grid);
@@ -1356,14 +1343,15 @@ public class ExistingImageAcquisitionController {
         private void updatePresetAgeLabel() {
             AffineTransformManager.TransformPreset preset = transformCombo.getValue();
             presetAgeLabel.setText(AlignmentHelper.presetAgeText(preset));
-            String color =
+            String tone =
                     switch (AlignmentHelper.ageBand(AlignmentHelper.ageInDays(preset))) {
-                        case CURRENT -> accentColor("green");
-                        case AGING -> accentColor("amber");
-                        case OLD -> accentColor("red");
-                        case UNKNOWN -> ThemeColors.MUTED;
+                        case CURRENT -> "acq-ok-text";
+                        case AGING -> "acq-warn-text";
+                        case OLD -> "acq-err-text";
+                        case UNKNOWN -> "acq-muted-text";
                     };
-            presetAgeLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + color + ";");
+            presetAgeLabel.getStyleClass().removeAll("acq-ok-text", "acq-warn-text", "acq-err-text", "acq-muted-text");
+            presetAgeLabel.getStyleClass().addAll(tone, "acq-small", "acq-strong");
         }
 
         private void updateRefinementRecommendation() {
@@ -1512,6 +1500,7 @@ public class ExistingImageAcquisitionController {
                 PersistentPreferences.setUseExistingAlignment(selected);
                 triggerPreviewUpdate();
                 refreshNextSteps();
+                refreshRail();
             });
             refinementGroup.selectedToggleProperty().addListener((obs, old, now) -> refreshNextSteps());
         }
@@ -1523,6 +1512,30 @@ public class ExistingImageAcquisitionController {
             }
             return qupath.ext.qpsc.utilities.ImageMetadataManager.isSubAcquisition(
                     ((Project) project).getEntry((qupath.lib.images.ImageData) data));
+        }
+
+        /** The Alignment section's line on the Summary page. */
+        private String alignmentSummary() {
+            if (!useExistingRadio.isSelected()) {
+                return "Manual alignment";
+            }
+            if (hasSlideAlignment) {
+                return "Existing: the image's own slide alignment";
+            }
+            AffineTransformManager.TransformPreset preset = transformCombo.getValue();
+            return "Existing: " + (preset != null ? preset.getName() : "(no transform selected)") + " "
+                    + AlignmentHelper.presetAgeText(preset);
+        }
+
+        /** The Refinement section's line on the Summary page. */
+        private String refinementSummary() {
+            for (RadioButton rb :
+                    List.of(noRefineRadio, singleTileRadio, multiTileRadio, clickPositionRadio, fullManualRadio)) {
+                if (rb.isSelected()) {
+                    return rb.getText();
+                }
+            }
+            return "(none selected)";
         }
 
         /** Rewrites the "Next:" line from the alignment and refinement now selected. */
@@ -1673,20 +1686,17 @@ public class ExistingImageAcquisitionController {
          */
         private HBox createRefinedAlignmentBanner(String date, long ageInDays) {
             HBox banner = new HBox(10);
-            banner.setPadding(new Insets(12, 15, 12, 15));
 
             // Determine if alignment is outdated (> 1 day)
             boolean isOutdated = ageInDays > 1;
 
             // Style based on age
-            String semantic = isOutdated ? "yellow" : "blue";
-            String accentSemantic = isOutdated ? "amber" : "blue";
-            banner.setStyle(bannerStyle(semantic));
+            banner(banner, isOutdated ? "acq-note" : "acq-info");
+            String toneText = isOutdated ? "acq-warn-text" : "acq-info-text";
 
             // Icon
             Label iconLabel = new Label(isOutdated ? "[!]" : "[*]");
-            iconLabel.setStyle(String.format(
-                    "-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: %s;", accentColor(accentSemantic)));
+            iconLabel.getStyleClass().addAll(toneText, "acq-strong");
 
             // Message
             VBox messageBox = new VBox(2);
@@ -1695,8 +1705,7 @@ public class ExistingImageAcquisitionController {
             String titleText =
                     isOutdated ? "Previously Refined Alignment May Be Outdated" : "Using Previously Refined Alignment";
             Label titleLabel = new Label(titleText);
-            titleLabel.setStyle(String.format(
-                    "-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: %s;", accentColor(accentSemantic)));
+            titleLabel.getStyleClass().addAll(toneText, "acq-strong");
 
             // Date with age indicator
             String ageText;
@@ -1714,15 +1723,14 @@ public class ExistingImageAcquisitionController {
                     ? String.format("Last refined: %s%s", date, ageText.isEmpty() ? "" : " (" + ageText + ")")
                     : "Last refined: Unknown";
             Label detailLabel = new Label(detailText);
-            detailLabel.setStyle("-fx-font-size: 11px; -fx-opacity: 0.75;");
+            detailLabel.getStyleClass().add("q-note");
 
             // Recommendation
             String recommendationText = isOutdated
                     ? "The system may have shifted - consider re-aligning"
                     : "Recommendation: Proceed without refinement";
             Label recommendationLabel = new Label(recommendationText);
-            recommendationLabel.setStyle(String.format(
-                    "-fx-font-size: 11px; -fx-font-style: italic; -fx-text-fill: %s;", accentColor(accentSemantic)));
+            recommendationLabel.getStyleClass().addAll(toneText, "acq-small");
 
             messageBox.getChildren().addAll(titleLabel, detailLabel, recommendationLabel);
 
@@ -1738,16 +1746,16 @@ public class ExistingImageAcquisitionController {
                 String detector = extractIdFromDisplayString(detectorBox.getValue());
 
                 if (modality == null || objective == null || detector == null) {
-                    previewTilesLabel.setText("Tiles: --");
-                    previewTimeLabel.setText("Estimated Time: --");
-                    previewStorageLabel.setText("Estimated Storage: --");
+                    previewTilesLabel.setText("--");
+                    previewTimeLabel.setText("--");
+                    previewStorageLabel.setText("--");
                     return;
                 }
 
                 // Get FOV in microns
                 double[] fov = configManager.getModalityFOV(modality, objective, detector);
                 if (fov == null) {
-                    previewTilesLabel.setText("Tiles: -- (FOV not available)");
+                    previewTilesLabel.setText("-- (FOV not available)");
                     return;
                 }
                 double fovXUm = fov[0];
@@ -1796,20 +1804,19 @@ public class ExistingImageAcquisitionController {
                 if (imagesPerTile > 1) {
                     String unit = isMultiAngle(modality) ? "angles" : "channels";
                     previewTilesLabel.setText(String.format(
-                            "Images: %,d tiles x %d %s%s = %,d images",
-                            totalTiles, imagesPerTile, unit, zSuffix, totalImages));
+                            "%,d tiles x %d %s%s = %,d images", totalTiles, imagesPerTile, unit, zSuffix, totalImages));
                 } else {
                     previewTilesLabel.setText(
-                            String.format("Tiles: %,d%s = %,d images", totalTiles, zSuffix, totalImages));
+                            String.format("%,d tiles%s = %,d images", totalTiles, zSuffix, totalImages));
                 }
 
                 String timeEstimate = formatTimeEstimate(estimatedSec);
-                previewTimeLabel.setText("Estimated Time: " + timeEstimate);
+                previewTimeLabel.setText(timeEstimate);
 
                 // Storage estimate: ~4 MB per image
                 double estimatedMB = totalImages * 4.0;
                 String storageEstimate = formatStorage(estimatedMB);
-                previewStorageLabel.setText("Estimated Storage: " + storageEstimate);
+                previewStorageLabel.setText(storageEstimate);
 
             } catch (Exception e) {
                 logger.debug("Preview update error: {}", e.getMessage());
