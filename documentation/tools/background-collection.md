@@ -31,6 +31,8 @@ Sets collected before the calibration are stale in every background profile, and
 
 ## Options
 
+The dialog's header is a band in the current modality's color with the modality's name beside the title. The settings are grouped in panels: **Hardware**, **Background Profile**, **White Balance and Exposure Mode** (shown only when one of its rows applies to the selected camera), **Positions**, and **Exposure Times (ms)**. The panels scroll; the **Cancel** and **Acquire Backgrounds** buttons stay at the bottom. Under them a status line shows the microscope server connection, the stage position (or "Stage position unknown" when it cannot be read, for example while not connected), and the modality and objective.
+
 ### General Settings
 
 | Option | Type | Default | Description |
@@ -49,11 +51,10 @@ Sets collected before the calibration are stale in every background profile, and
 
 ### Background Status Per WB Mode
 
-Below the controls, the dialog shows a live status list of background coverage for each WB mode the active modality supports. Each row is color-coded:
+Under the White Balance Mode list (RGB cameras), the dialog shows a live status list of background coverage for each WB mode the active modality supports: an icon, the mode's name, and what was found, in green or orange:
 
-- **[OK]** -- backgrounds exist and match the active calibration.
-- **[STALE]** -- backgrounds exist but the calibration changed since they were collected; re-run for that mode to refresh.
-- **[MISSING]** -- no backgrounds for that mode yet.
+- **Check mark** -- backgrounds exist and match the active calibration (or the mode needs none).
+- **Exclamation mark** -- the backgrounds are stale (the calibration changed since they were collected; re-run for that mode to refresh) or missing; the text says which.
 
 Use this to verify, before clicking **Acquire Backgrounds**, that you only need to recapture the modes that are actually stale or missing.
 

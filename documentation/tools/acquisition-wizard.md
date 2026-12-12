@@ -23,7 +23,7 @@ when switching between hardware configurations.
 
 ## Wizard Layout
 
-The wizard has four sections, top to bottom: Hardware Configuration, Checklist, Autofocus Override, and Start Acquisition.
+The wizard's header is a band in the current modality's color, with the modality's icon and its name beside the title, so you can see at a glance which modality the wizard is set up for; it changes when the modality changes. (The colors are set in **Preferences > QuPath SCope > Modality colors...**; the name is always shown as well, so the color is never the only cue.) Below the header are two panels, Hardware Configuration and Checklist (with the autofocus status at its foot), then the Start Acquisition buttons.
 
 ### 1. Hardware Configuration
 
@@ -44,18 +44,18 @@ for white balance and background correction.
 
 Four prerequisite steps, each with a status indicator, description, and action button:
 
-| Step | Status Dot | Action Button | Description |
+| Step | Status | Action Button | Description |
 |------|-----------|---------------|-------------|
 | Server Connection | Green/Red | Connect | Connects to the microscope control server. Required before any acquisition. |
-| White Balance | Green/Orange (per mode) | Calibrate... | Launches the white balance calibration workflow. On a JAI camera each calibratable WB mode gets **its own dot and color**: Green when that mode is calibrated, Orange when it is not. Camera AWB is not listed — the camera does it itself and there is nothing on our side to check. Gray on a non-JAI camera, where white balance is configured through MicroManager instead. This row reports only whether each mode is **calibrated**; whether its *backgrounds* are still valid is the Background Correction row below. |
-| Background Correction | Green/Orange (per mode) | Collect... | Launches the background/flat-field image collection workflow. On a JAI camera each white-balance mode that needs backgrounds gets **its own dot and color**: Green when that mode's backgrounds are valid, Orange when they are stale (collected before the last WB calibration, by the set's `collected_at` time) or absent. Backgrounds are checked in the active background profile. So per-angle can read green while simple reads orange — which is the point: it tells you the mode you are about to acquire with is fine. A monochrome camera or a per-channel fluorescence profile shows a single status instead, since neither splits by WB mode. |
+| White Balance | Green/Orange (per mode) | Calibrate... | Launches the white balance calibration workflow. On a JAI camera each calibratable WB mode gets **its own status line**: Green when that mode is calibrated, Orange when it is not. Camera AWB is not listed — the camera does it itself and there is nothing on our side to check. Gray on a non-JAI camera, where white balance is configured through MicroManager instead. This row reports only whether each mode is **calibrated**; whether its *backgrounds* are still valid is the Background Correction row below. |
+| Background Correction | Green/Orange (per mode) | Collect... | Launches the background/flat-field image collection workflow. On a JAI camera each white-balance mode that needs backgrounds gets **its own status line**: Green when that mode's backgrounds are valid, Orange when they are stale (collected before the last WB calibration, by the set's `collected_at` time) or absent. Backgrounds are checked in the active background profile. So per-angle can read green while simple reads orange — which is the point: it tells you the mode you are about to acquire with is fine. A monochrome camera or a per-channel fluorescence profile shows a single status instead, since neither splits by WB mode. |
 | Microscope Alignment | Green/Orange/Red | Align... | Launches the microscope alignment workflow. Checks for a saved alignment transform and reports how many days ago the newest one for the active microscope was made (a transform saved for another microscope, such as the other camera's configuration, does not count); amber from 14 days. Required for the Existing Image workflow. |
 
-**Status dot colors:**
-- **Green** -- Step is satisfied and ready.
-- **Orange** -- Step has a result but it may be stale or incomplete (warning).
-- **Red** -- Step has not been completed or is missing.
-- **Gray** -- Step is not applicable for the current hardware configuration.
+**Status lines.** Each status is a line under the step's description: an icon, then the status in words, colored to match. The icon's shape tells the state on its own, so it reads without the colors:
+- **Check mark, green** -- Step is satisfied and ready.
+- **Exclamation mark, orange** -- Step has a result but it may be stale or incomplete (warning).
+- **Cross, red** -- Step has not been completed or is missing.
+- **Dash, gray** -- Step is not applicable for the current hardware configuration (the action button is then unavailable).
 
 ### 3. Autofocus Override
 
@@ -96,8 +96,9 @@ Two large buttons to launch the main acquisition workflows. Each shows an icon o
 - The wizard is **non-modal** and **always-on-top**, so you can interact with
   QuPath and other dialogs while it remains visible.
 - When the wizard **loses focus** (you click elsewhere), it automatically
-  **collapses** to a small floating pill showing four status dots. Click the
-  pill or bring it back into focus to expand.
+  **collapses** to a small floating pill in the modality's color: "Wizard", the
+  modality's name, and four status icons, one per checklist step (each shows the
+  step's most urgent status). Click the pill or bring it back into focus to expand.
 - When the wizard **regains focus**, it automatically **refreshes all statuses**
   and expands.
 - The pill and the wizard header are both **draggable** -- drag them anywhere
@@ -117,7 +118,7 @@ Two large buttons to launch the main acquisition workflows. Each shows an icon o
   stage has been moved.
 - **Existing Image button is disabled**: Either the server is not connected, or
   no image is currently open in QuPath. Open an image first.
-- **Collapsed pill dots are all gray**: The wizard has not yet checked statuses.
+- **Collapsed pill icons are all gray dashes**: The wizard has not yet checked statuses.
   Click the pill to expand and trigger a refresh.
 
 ## See Also
