@@ -336,22 +336,22 @@ public class MultiTileRefinement {
         javafx.scene.text.TextFlow step1 = stepLabel(
                 "1.  Select a tile with tissue on the QuPath image where you want to image -- the blue "
                         + "\"Select tile\" button moves the stage to its predicted position.",
-                "#1565C0");
+                "q-step-blue");
         javafx.scene.text.TextFlow step1b =
-                stepLabel("1b. Autofocus then runs automatically at that position (no click needed).", "#555555");
-        javafx.scene.text.TextFlow step2 =
-                stepLabel("2.  Click the amber \"Auto-Align (SIFT)\" to snap the stage onto that tile.", "#E65100");
+                stepLabel("1b. Autofocus then runs automatically at that position (no click needed).", null);
+        javafx.scene.text.TextFlow step2 = stepLabel(
+                "2.  Click the amber \"Auto-Align (SIFT)\" to snap the stage onto that tile.", "q-step-orange");
         Hyperlink siftHelp = new Hyperlink("SIFT struggling? Open the alignment docs, then adjust \"Settings...\"");
         siftHelp.setStyle("-fx-text-fill: " + ThemeColors.WARNING + ";");
         siftHelp.setOnAction(e -> DocumentationHelper.openDocumentation("microscopeAlignment"));
         javafx.scene.text.TextFlow step2b = stepLabel(
                 "2b. If it lands off-target, nudge the stage toward the tile via the Stage Map, then run "
                         + "SIFT again.",
-                "#E65100");
-        javafx.scene.text.TextFlow step3 =
-                stepLabel("3.  Click the teal \"Add reference point\" once the live view matches the tile.", "#00695C");
+                "q-step-orange");
+        javafx.scene.text.TextFlow step3 = stepLabel(
+                "3.  Click the teal \"Add reference point\" once the live view matches the tile.", "q-step-teal");
         javafx.scene.text.TextFlow step4 =
-                stepLabel("4.  With 2 or more points captured, click the green \"Solve & Save\".", "#2E7D32");
+                stepLabel("4.  With 2 or more points captured, click the green \"Solve & Save\".", "q-step-green");
         VBox instructions = new VBox(4, stepsHeader, step1, step1b, step2, siftHelp, step2b, step3, step4);
 
         Label pointsLabel = new Label("Points captured: 0");
@@ -945,12 +945,15 @@ public class MultiTileRefinement {
      * a skip completes with {@code null}. Clears the slot when the pane settles. Must
      * be called on the FX thread.
      */
-    /** A wrapped, bold, color-coded step label (color matches the step's button). */
     /**
      * One instruction line: the quoted button name in the button's color and bold, the rest in
      * the theme's normal text color.
+     *
+     * @param text       the line; its first double-quoted part is the button name
+     * @param stepClass  {@code q-step-blue}, {@code -orange}, {@code -teal} or {@code -green}
+     *                   (qpsc.css); null for a line with no button
      */
-    static javafx.scene.text.TextFlow stepLabel(String text, String colorHex) {
+    static javafx.scene.text.TextFlow stepLabel(String text, String stepClass) {
         String[] parts = splitAtQuoted(text);
         javafx.scene.text.TextFlow flow = new javafx.scene.text.TextFlow();
         for (int i = 0; i < parts.length; i++) {
@@ -958,8 +961,7 @@ public class MultiTileRefinement {
                 continue;
             }
             javafx.scene.text.Text t = new javafx.scene.text.Text(parts[i]);
-            t.setStyle(
-                    i == 1 ? "-fx-fill: " + colorHex + "; -fx-font-weight: bold;" : "-fx-fill: -fx-text-base-color;");
+            t.getStyleClass().add(i == 1 && stepClass != null ? stepClass : "q-text-run");
             flow.getChildren().add(t);
         }
         // Wrap at a fixed width and keep the wrapped height, so the VBox cannot squeeze the line
