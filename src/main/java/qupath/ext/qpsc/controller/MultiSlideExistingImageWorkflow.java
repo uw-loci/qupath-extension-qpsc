@@ -508,8 +508,9 @@ public final class MultiSlideExistingImageWorkflow {
         abortBtn.setTooltip(
                 new Tooltip("Stop the whole batch. If an acquisition is running you will be asked to confirm; "
                         + "captured tiles are kept, the current tile is discarded."));
-        // Red styling to mark the destructive action; anchored to the footer's right edge.
-        abortBtn.setStyle("-fx-base: #b00020; -fx-text-fill: white;");
+        // Red to mark the destructive action (acq-danger in qpsc.css); anchored to the footer's
+        // right edge.
+        abortBtn.getStyleClass().add("acq-danger");
         // Always clickable: never added to the disabled-during-run set, so the operator can
         // halt the whole batch at any point. The Abort All handler is wired below (after the
         // driver buttons exist), since a mid-acquire abort disables them while canceling.

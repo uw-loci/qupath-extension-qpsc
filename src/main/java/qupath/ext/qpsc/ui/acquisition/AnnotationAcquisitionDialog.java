@@ -143,9 +143,9 @@ public class AnnotationAcquisitionDialog {
             dialog.getDialogPane().getButtonTypes().addAll(collectButton, cancelButton);
             UIFunctions.neverDefaultButton(dialog.getDialogPane().lookupButton(collectButton));
 
-            // Style the collect button
+            // The window's primary action: the accent fill of the .primary class.
             Node collectNode = dialog.getDialogPane().lookupButton(collectButton);
-            collectNode.setStyle("-fx-base: #5a9fd4; -fx-font-weight: bold;");
+            collectNode.getStyleClass().add("primary");
 
             // Disable collect button if no annotations match. Re-evaluated when the class
             // selection changes AND whenever the count line is rewritten, which happens after
