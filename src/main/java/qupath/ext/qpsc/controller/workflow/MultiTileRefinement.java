@@ -333,24 +333,25 @@ public class MultiTileRefinement {
         // prediction for the next.
         Label stepsHeader = new Label("Alignment steps (repeat 1-3 for each point, then 4):");
         stepsHeader.setStyle("-fx-font-weight: bold;");
-        Label step1 = stepLabel(
+        javafx.scene.text.TextFlow step1 = stepLabel(
                 "1.  Select a tile with tissue on the QuPath image where you want to image -- the blue "
                         + "\"Select tile\" button moves the stage to its predicted position.",
                 "#1565C0");
-        Label step1b =
+        javafx.scene.text.TextFlow step1b =
                 stepLabel("1b. Autofocus then runs automatically at that position (no click needed).", "#555555");
-        Label step2 =
+        javafx.scene.text.TextFlow step2 =
                 stepLabel("2.  Click the amber \"Auto-Align (SIFT)\" to snap the stage onto that tile.", "#E65100");
         Hyperlink siftHelp = new Hyperlink("SIFT struggling? Open the alignment docs, then adjust \"Settings...\"");
         siftHelp.setStyle("-fx-text-fill: " + ThemeColors.WARNING + ";");
         siftHelp.setOnAction(e -> DocumentationHelper.openDocumentation("microscopeAlignment"));
-        Label step2b = stepLabel(
+        javafx.scene.text.TextFlow step2b = stepLabel(
                 "2b. If it lands off-target, nudge the stage toward the tile via the Stage Map, then run "
                         + "SIFT again.",
                 "#E65100");
-        Label step3 =
+        javafx.scene.text.TextFlow step3 =
                 stepLabel("3.  Click the teal \"Add reference point\" once the live view matches the tile.", "#00695C");
-        Label step4 = stepLabel("4.  With 2 or more points captured, click the green \"Solve & Save\".", "#2E7D32");
+        javafx.scene.text.TextFlow step4 =
+                stepLabel("4.  With 2 or more points captured, click the green \"Solve & Save\".", "#2E7D32");
         VBox instructions = new VBox(4, stepsHeader, step1, step1b, step2, siftHelp, step2b, step3, step4);
 
         Label pointsLabel = new Label("Points captured: 0");
@@ -945,17 +946,41 @@ public class MultiTileRefinement {
      * be called on the FX thread.
      */
     /** A wrapped, bold, color-coded step label (color matches the step's button). */
-    private static Label stepLabel(String text, String colorHex) {
-        Label l = new Label(text);
-        l.setWrapText(true);
-        // Constrain the wrap width so the label's preferred HEIGHT is computed for the wrapped
-        // (multi-line) layout up front, and pin minHeight to that pref so the VBox can never shrink
-        // the label back to one ellipsized line when a tall SiftCapturePane is embedded below it
-        // (the "text cut off on the 2nd point" symptom, since the window is non-resizable).
-        l.setMaxWidth(420);
-        l.setMinHeight(Region.USE_PREF_SIZE);
-        l.setStyle("-fx-text-fill: " + colorHex + "; -fx-font-weight: bold;");
-        return l;
+    /**
+     * One instruction line: the quoted button name in the button's color and bold, the rest in
+     * the theme's normal text color.
+     */
+    static javafx.scene.text.TextFlow stepLabel(String text, String colorHex) {
+        String[] parts = splitAtQuoted(text);
+        javafx.scene.text.TextFlow flow = new javafx.scene.text.TextFlow();
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].isEmpty()) {
+                continue;
+            }
+            javafx.scene.text.Text t = new javafx.scene.text.Text(parts[i]);
+            t.setStyle(
+                    i == 1 ? "-fx-fill: " + colorHex + "; -fx-font-weight: bold;" : "-fx-fill: -fx-text-base-color;");
+            flow.getChildren().add(t);
+        }
+        // Wrap at a fixed width and keep the wrapped height, so the VBox cannot squeeze the line
+        // when a tall SiftCapturePane is embedded below it (the window is not resizable).
+        flow.setMaxWidth(420);
+        flow.setPrefWidth(420);
+        flow.setMinHeight(Region.USE_PREF_SIZE);
+        return flow;
+    }
+
+    /**
+     * {@code text} split around its first double-quoted part: before, the quoted part (quotes
+     * kept), after. Without a quoted part, the whole text is the first element.
+     */
+    static String[] splitAtQuoted(String text) {
+        int open = text.indexOf('"');
+        int close = open < 0 ? -1 : text.indexOf('"', open + 1);
+        if (close < 0) {
+            return new String[] {text, "", ""};
+        }
+        return new String[] {text.substring(0, open), text.substring(open, close + 1), text.substring(close + 1)};
     }
 
     private static void hostCapturePane(
