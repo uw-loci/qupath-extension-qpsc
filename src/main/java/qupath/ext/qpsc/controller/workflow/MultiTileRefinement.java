@@ -374,12 +374,13 @@ public class MultiTileRefinement {
         Button addButton = new Button("Select tile");
         addButton.setDefaultButton(true);
         // Blue = step 1 "Select tile" in the numbered step list.
-        addButton.setStyle("-fx-font-weight: bold; -fx-base: #1565C0; -fx-text-fill: white;");
+        addButton.getStyleClass().add("q-wbg-fill-blue");
         addButton.setTooltip(new Tooltip("Select an unused tile on the QuPath image, then click; the stage moves "
                 + "to it.\nDisabled until exactly one tile is selected that has not already been captured."));
 
         Button solveButton = new Button("Solve & Save");
-        solveButton.setStyle("-fx-font-weight: bold; -fx-base: #4CAF50; -fx-text-fill: white;");
+        // Green = step 4 "Solve & Save".
+        solveButton.getStyleClass().add("q-wbg-fill-green");
         solveButton.setDisable(true);
 
         // Skip = acquire with the prior alignment; Cancel (and the window's X) = no

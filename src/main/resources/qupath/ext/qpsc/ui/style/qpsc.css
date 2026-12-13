@@ -548,6 +548,22 @@
     -fx-background-color: -q-card; -fx-background-radius: 11; -fx-padding: 4 7 4 7; -fx-spacing: 4;
     -fx-alignment: center; }
 .qpsc-root .q-wbg-pill-status .ikonli-font-icon { -fx-icon-size: 13px; }
+/* Multi-Tile Refinement: "Select tile" and "Solve & Save" are filled in the color of their step
+   line (q-step-blue / q-step-green), so the operator matches a step to its button. An inline
+   -fx-base no longer colors a button inside a QPSC window (the button rules above set the fill). */
+.qpsc-root .button.q-wbg-fill-blue, .qpsc-root .button.q-wbg-fill-blue:hover {
+    -fx-background-color: -q-step-blue; -fx-background-insets: 0; -fx-background-radius: 6;
+    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
+.qpsc-root .button.q-wbg-fill-green, .qpsc-root .button.q-wbg-fill-green:hover {
+    -fx-background-color: -q-step-green; -fx-background-insets: 0; -fx-background-radius: 6;
+    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
+.qpsc-root .button.q-wbg-fill-blue:focused {
+    -fx-background-color: -q-text, -q-step-blue; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
+.qpsc-root .button.q-wbg-fill-green:focused {
+    -fx-background-color: -q-text, -q-step-green; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
+.qpsc-root .button.q-wbg-fill-blue:disabled, .qpsc-root .button.q-wbg-fill-green:disabled {
+    -fx-background-color: -q-card; -fx-background-insets: 0; -fx-border-color: -q-disabled;
+    -fx-border-style: segments(4, 3); -fx-border-radius: 6; -fx-text-fill: -q-disabled; -fx-font-weight: normal; }
 /* === phase2:wizard-bg end === */
 
 /* === phase2:live-stage begin === */
