@@ -64,10 +64,14 @@
     -q-on-accent: #10151B;
     -q-accent-hover: #A5C8F9;
     -q-accent-tint: #2F3E52;
-    -q-card: derive(-fx-background, 14%);
-    -q-field: derive(-fx-background, -22%);
+    /* Concrete, like the light theme's white card: derive(-fx-background, ...) here resolved
+       inside a default button against Modena's default-button base, and a disabled default
+       button came out light blue (#A6CADB) under 3:1 text. These are QuPath dark's
+       derive(-fx-background, 14% / -22% / 40%). */
+    -q-card: #3B3E40;
+    -q-field: #252729;
     -q-line: #8A939E;
-    -q-track: derive(-fx-background, 40%);
+    -q-track: #5A5E61;
     -q-disabled: #949DA8;
     -q-text: #E8EBEF;
     -q-text-2: #B3BBC5;

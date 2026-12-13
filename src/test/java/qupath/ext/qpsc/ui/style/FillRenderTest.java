@@ -97,10 +97,22 @@ class FillRenderTest {
 
     @Test
     void busyStaysFilledWhenDisabledOthersLookDisabled() throws Exception {
-        Color[] busy = render(Theme.LIGHT, null, Fill.BUSY.styleClass(), false, true);
-        assertTrue(busy[0].getSaturation() > 0.2, "busy keeps its fill: " + StyleAudit.hex(busy[0]));
-        Color[] danger = render(Theme.LIGHT, null, Fill.DANGER.styleClass(), false, true);
-        assertTrue(danger[0].getSaturation() < 0.1, "a disabled danger button is plain: " + StyleAudit.hex(danger[0]));
+        for (Theme t : Theme.values()) {
+            Color[] busy = render(t, null, Fill.BUSY.styleClass(), false, true);
+            assertTrue(busy[0].getSaturation() > 0.2, "busy keeps its fill " + t + ": " + StyleAudit.hex(busy[0]));
+            for (Fill f : Fill.values()) {
+                if (f == Fill.BUSY) {
+                    continue;
+                }
+                for (boolean asDefault : new boolean[] {false, true}) {
+                    Color[] c = render(t, null, f.styleClass(), asDefault, true);
+                    assertTrue(
+                            c[0].getSaturation() < 0.1,
+                            "disabled " + f + " " + t + (asDefault ? " default" : "") + " is plain: "
+                                    + StyleAudit.hex(c[0]));
+                }
+            }
+        }
     }
 
     /** The attention pulse and the stage-position halo glow in token colors, per theme. */

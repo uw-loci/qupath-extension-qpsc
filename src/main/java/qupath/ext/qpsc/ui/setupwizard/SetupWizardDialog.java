@@ -24,6 +24,7 @@ import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.ui.QpscWindows;
 import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UserErrors;
+import qupath.ext.qpsc.ui.style.Fill;
 import qupath.fx.dialogs.Dialogs;
 
 /**
@@ -237,12 +238,16 @@ public class SetupWizardDialog {
         for (int i = 0; i < sidebarLabels.size(); i++) {
             Label lbl = sidebarLabels.get(i);
             if (i == index) {
-                lbl.setStyle("-fx-font-size: 12; -fx-font-weight: bold; "
-                        + "-fx-background-color: -fx-accent; -fx-background-radius: 3; "
-                        + "-fx-cursor: default;");
+                // The accent fill with its own text color (the default text on the accent was
+                // under 2:1 in the dark theme).
+                Fill.ACCENT.apply(lbl);
+                lbl.setStyle(
+                        "-fx-font-size: 12; -fx-font-weight: bold; -fx-background-radius: 3; -fx-cursor: default;");
             } else if (i < index) {
+                Fill.clear(lbl);
                 lbl.setStyle("-fx-font-size: 12; -fx-opacity: 0.6; -fx-cursor: hand;");
             } else {
+                Fill.clear(lbl);
                 lbl.setStyle("-fx-font-size: 12; -fx-cursor: hand;");
             }
         }

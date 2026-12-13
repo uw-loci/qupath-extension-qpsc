@@ -15,7 +15,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -344,6 +343,8 @@ public class MultiTileRefinement {
                 "2.  Click the amber \"Auto-Align (SIFT)\" to snap the stage onto that tile.", "q-step-orange");
         Hyperlink siftHelp = new Hyperlink("SIFT struggling? Open the alignment docs, then adjust \"Settings...\"");
         siftHelp.setStyle("-fx-text-fill: " + ThemeColors.WARNING + ";");
+        siftHelp.setWrapText(true);
+        siftHelp.setMinHeight(Region.USE_PREF_SIZE);
         siftHelp.setOnAction(e -> DocumentationHelper.openDocumentation("microscopeAlignment"));
         javafx.scene.text.TextFlow step2b = stepLabel(
                 "2b. If it lands off-target, nudge the stage toward the tile via the Stage Map, then run "
@@ -391,8 +392,13 @@ public class MultiTileRefinement {
         Button cancelButton = new Button("Cancel workflow");
         cancelButton.setTooltip(new Tooltip("Close without acquiring. The prior alignment is kept."));
 
-        HBox buttons = new HBox(10, addButton, solveButton, skipButton, cancelButton);
+        // Wraps onto a second row in a narrow window instead of cutting the button names.
+        javafx.scene.layout.FlowPane buttons =
+                new javafx.scene.layout.FlowPane(10, 8, addButton, solveButton, skipButton, cancelButton);
         buttons.setAlignment(Pos.CENTER_LEFT);
+        for (Button b : List.of(addButton, solveButton, skipButton, cancelButton)) {
+            b.setMinWidth(Region.USE_PREF_SIZE);
+        }
 
         // Live-state row: filled in by the prep pass below. Starts neutral so the dialog does
         // not claim a state it has not checked yet.
