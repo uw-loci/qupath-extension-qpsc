@@ -514,9 +514,12 @@
 .qpsc-root .button.q-wbg-acquire:focused {
     -fx-background-color: -q-accent, -q-card, -q-accent-tint; -fx-background-insets: 0, 2, 4;
     -fx-background-radius: 8, 6, 5; }
+/* A disabled tile sits on the window color: its dashed edge is 2 px, because a 1 px one lands off
+   the pixel grid on Windows and blends to 2.75:1 (CI, 2026-12-12). */
 .qpsc-root .button.q-wbg-acquire:disabled {
     -fx-background-color: -q-card; -fx-background-insets: 0; -fx-border-color: -q-disabled;
-    -fx-border-style: segments(4, 3); -fx-border-radius: 8; -fx-background-radius: 8; -fx-cursor: default; }
+    -fx-border-style: segments(5, 4); -fx-border-width: 2; -fx-border-radius: 8; -fx-background-radius: 8;
+    -fx-cursor: default; }
 .qpsc-root .q-wbg-acquire .q-wbg-acquire-title {
     -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -q-text; -fx-text-alignment: center; }
 .qpsc-root .q-wbg-acquire:disabled .q-wbg-acquire-title { -fx-text-fill: -q-disabled; }
