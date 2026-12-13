@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-12
+
+QPSC windows have a new look in this release. PPM extension releases built for this version need QPSC 0.15.0 or later; update QPSC first. Several items below need a microscope command server from 2026-12-03 to 2026-12-11 or later, and each one says which.
+
 ### Added
+
+- **Every QPSC window shows which modality it belongs to.** A colored line or header band runs across the top of each QPSC window, with a chip beside the title naming the modality and showing its icon (for example **PPM**). Windows that belong to no modality (connection settings, Stage Map, stage limits, setup wizard, bug report and similar) show a gray line and a **No modality** chip. QuPath's own windows are not changed.
+  - The colors follow QuPath's light and dark themes: each color is lightened or darkened for the theme so it stays visible against the window in both.
+  - **Edit > Preferences > QuPath SCope > Modality colors...** opens a window with one row per modality: a sample of its color on the light and dark themes, a color picker, and **Suggest**, which picks the color most distinct from those already in use, for normal color vision and the three common kinds of color blindness. The window warns when two colors are too close to tell apart. Open windows change color as soon as you press **Apply**.
+  - The modality's name is always shown next to its color. Color alone can keep up to about three modalities apart for every reader; with more, some pair looks alike to someone, and the name tells them apart.
+- **Redesigned windows: Acquisition Wizard, Background Collection, Live Viewer with Stage Control, Stage Map, Bounded Acquisition and Acquire from Existing Image.**
+  - **Bounded Acquisition and Acquire from Existing Image** show one section at a time, with a list of the sections on the left. Each entry in the list shows a check mark when its section is complete, a warning sign and **Fix** when a value is missing or invalid, and **On** or **Off** for Z-stack and time-lapse. Under every section is a list of everything that still blocks **Start Acquisition** (click a line to open its section) and the Acquisition Preview, which folds to one line. A **Summary** page lists the key value of every section and the full acquisition estimate (tiles, images, time, storage); read it before starting.
+  - **Acquisition Wizard and Background Collection** have a header band in the modality's color and group their settings in panels.
+  - **Live Viewer**: the toolbar's controls are in four groups that move to a second row when the window is narrow, instead of being cut short. The Stage Control panel is a little wider and keeps its labels whole.
+  - **Stage Map** follows QuPath's light or dark theme; only the area around the map stays dark.
+  - A status line at the bottom of the acquisition windows, Background Collection and the Live Viewer shows the microscope connection, the stage position (or "Stage position unknown") and the modality and objective.
 
 - **Camera View images name their microscope.** A new corrected companion is named for the microscope whose camera it is turned to match, for example `S.svs (PPM Camera View)` or `S.svs (rotated 90) (LCPolScope Camera View)`, so a project shared by several microscopes shows which one each belongs to. The name comes from `microscope.name` in the configuration. There is one companion per image and rotation: when another microscope needs the same flip, the companion is reused and renamed for it when a workflow switches to it; one that needs a different flip rebuilds it, as before. Existing `(Camera View)` entries get the microscope name the same way.
 
@@ -34,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Stage Map can show an overview image of the slide area.** A microscope config can name one under `stage_map.overview_image` (`file`, relative to the config's folder; `pixel_size_um`; `x_min_um` and `y_min_um`, the stage position of the image's top-left corner, with columns along +X and rows along +Y). The Stage Map draws it under the slide outline at that geometry, so it needs no scanner preset or alignment; **Reload** re-reads it. The demo microscope ships one: its virtual slide rendered in focus at 20 um/px, which lines up with the Live Viewer exactly. Connecting to the demo microscope replaces an older demo bundle (version 4) with this one; the old files are kept in a `previous-<date>` folder beside it.
 
 ### Fixed
+
+- **Cut-off labels, faint text and lost button colors.** Labels and buttons that were cut to "..." in narrow windows (Live Viewer toolbar and histogram buttons, Stage Control captions, Multi-Tile Refinement buttons, the saturation warning's buttons, the Stage Map's insert list) now wrap or keep their full width. Text and edges that were too faint to read, and buttons that lost their color (a white **Stop acquisition** button with white text, **Live: ON** without its green, **Collect Regions** and **Abort All** without theirs), have enough contrast again in both themes.
 
 - **Time remaining for a time-lapse.** The progress window counted the wait before each timepoint as time spent on that timepoint's files. On a 6 h run (360 timepoints, 60 s apart, 5 files each) it showed about 7.4 h, and up to 27 h on each timepoint's first files. The last file of a timepoint now still counts in that timepoint, and time per file is measured only when a file arrives. The per-annotation progress window, which drops the file that carries the wait from its average, now drops the right one.
 

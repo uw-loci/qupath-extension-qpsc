@@ -59,7 +59,13 @@ jobs:
       - name: Find JAR file
         id: find_jar
         run: |
-          JAR_PATH=$(find build/libs -name "*.jar" -not -name "*-javadoc.jar" -not -name "*-sources.jar" | head -n 1)
+          # build/libs holds the plain jar, the shadow -all jar (same entries) and the
+          # small test-fixtures jar; the release asset is the plain jar.
+          JAR_PATH="build/libs/qupath-extension-qpsc-${GITHUB_REF#refs/tags/v}.jar"
+          if [ ! -f "$JAR_PATH" ]; then
+            echo "Expected $JAR_PATH; build/libs holds:"; ls -la build/libs
+            exit 1
+          fi
           JAR_NAME=$(basename "$JAR_PATH")
           echo "jar_path=$JAR_PATH" >> $GITHUB_OUTPUT
           echo "jar_name=$JAR_NAME" >> $GITHUB_OUTPUT
