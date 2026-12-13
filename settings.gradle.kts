@@ -17,3 +17,6 @@ qupath {
 plugins {
     id("io.github.qupath.qupath-extension-settings") version "0.2.1"
 }
+// Fixed, so the published test-fixtures capability (qupath-extension-qpsc-test-fixtures) does not
+// take the name of whatever folder the repo was cloned into.
+rootProject.name = "qupath-extension-qpsc"
