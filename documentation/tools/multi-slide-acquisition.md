@@ -188,8 +188,8 @@ Setting a slide up again measures its focus afresh and replaces it.
 
 When **Disable All Autofocus (Danger)** is on in
 Preferences, when the run is a Z-stack and **Autofocus off for Z-stacks** is
-checked under Z-STACK OPTIONS, or when it is a time-lapse and **Autofocus off for
-time-lapse** is checked under TIME-LAPSE OPTIONS (both on by default), every tile is taken at the focus
+checked under Z-Stack Options, or when it is a time-lapse and **Autofocus off for
+time-lapse** is checked under Time-Lapse Options (both on by default), every tile is taken at the focus
 found during set-up. Before the
 unattended pass starts, **Acquire All Set-Up** compares each set-up slide's
 focus points: how far apart they are in Z, highest minus lowest. If any
@@ -205,7 +205,7 @@ can still be out of focus on a tilted mount.
 - **OK** starts the pass anyway.
 - **Cancel** stops it. To turn autofocus back on, clear **Disable All Autofocus
   (Danger)** in Edit > Preferences > QuPath SCope, or clear **Autofocus off for
-  Z-stacks** under Z-STACK OPTIONS for a Z-stack run, then click **Step 2: Acquire
+  Z-stacks** under Z-Stack Options for a Z-stack run, then click **Step 2: Acquire
   All Set-Up** again.
 
 With autofocus on, nothing is asked.

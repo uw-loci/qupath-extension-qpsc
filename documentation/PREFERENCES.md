@@ -640,7 +640,7 @@ Settings that control image acquisition and stitching behavior.
 
 ### Z-Stack Options
 
-Z-stack settings (enable, center and distance or top and bottom, step, projection, and "Autofocus off for Z-stacks") are configured per-acquisition in the acquisition dialog under **Z-STACK OPTIONS**. These settings persist between sessions, so the section's title bar turns blue while a Z-stack is enabled, even when the section is collapsed. See [Z-Stack / Time-Lapse](tools/z-stack-timelapse.md) for details.
+Z-stack settings (enable, center and distance or top and bottom, step, projection, and "Autofocus off for Z-stacks") are configured per-acquisition in the acquisition dialog under **Z-Stack Options**. These settings persist between sessions, so the section's item in the list on the left says **On** while a Z-stack is enabled, whichever section is shown. See [Z-Stack / Time-Lapse](tools/z-stack-timelapse.md) for details.
 
 ---
 
@@ -720,7 +720,7 @@ Tilt alone is not a reason to lower this. Like the window, the default has not b
 | Order | Choice | Across the region |
 
 **Description:**
-Time-lapse settings are configured per-acquisition in the acquisition dialog under **TIME-LAPSE OPTIONS**. When enabled, the full region acquisition repeats over multiple timepoints at a fixed interval. The setting persists between sessions, and the section's title bar is blue while it is enabled, even collapsed. If one timepoint takes longer than the interval, the start button asks first (see [Z-Stack / Time-Lapse](tools/z-stack-timelapse.md)).
+Time-lapse settings are configured per-acquisition in the acquisition dialog under **Time-Lapse Options**. When enabled, the full region acquisition repeats over multiple timepoints at a fixed interval. The setting persists between sessions, and the section's item in the list on the left says **On** while it is enabled. If one timepoint takes longer than the interval, the start button asks first (see [Z-Stack / Time-Lapse](tools/z-stack-timelapse.md)).
 
 | Setting | Range | Purpose |
 |---------|-------|---------|
@@ -737,7 +737,7 @@ Time-lapse settings are configured per-acquisition in the acquisition dialog und
 - The feature is backward-compatible: omitting time-lapse settings produces single-timepoint acquisitions identical to pre-time-lapse builds.
 
 **Persistence:**
-These settings persist globally across sessions and are restored when you open the acquisition dialog. See [Bounded Acquisition](tools/bounded-acquisition.md#time-lapse-options-collapsed-by-default) for UI details and how the preview folds timepoints into total-images and time estimates.
+These settings persist globally across sessions and are restored when you open the acquisition dialog. See [Bounded Acquisition](tools/bounded-acquisition.md#time-lapse-options) for UI details and how the preview folds timepoints into total-images and time estimates.
 
 ---
 
@@ -1384,7 +1384,7 @@ When enabled, the Java side emits `--af-disabled` on the ACQUIRE wire payload (i
 
 This is broader than [No Manual Autofocus](#no-manual-autofocus-danger): No-Manual still runs AF and only suppresses the user prompt on failure; Disable-All-Autofocus skips AF entirely.
 
-This preference does not cover Z-stacks alone: a Z-stack also runs without autofocus while **Autofocus off for Z-stacks** is checked under Z-STACK OPTIONS in the acquisition dialog (on by default). Clear that box to let a Z-stack autofocus as configured here. The same holds for a time-lapse with **Autofocus off for time-lapse** checked under TIME-LAPSE OPTIONS (on by default).
+This preference does not cover Z-stacks alone: a Z-stack also runs without autofocus while **Autofocus off for Z-stacks** is checked under Z-Stack Options in the acquisition dialog (on by default). Clear that box to let a Z-stack autofocus as configured here. The same holds for a time-lapse with **Autofocus off for time-lapse** checked under Time-Lapse Options (on by default).
 
 **This preference is the single on/off switch.** The Acquisition Wizard shows a read-only `Autofocus: enabled / DISABLED` status that reflects this preference and links you back here -- there is no separate wizard toggle. (A former wizard "Disable Autofocus" checkbox wrote this very preference; it was removed because it made operators think there were two independent settings.)
 

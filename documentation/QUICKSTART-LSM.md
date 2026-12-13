@@ -234,7 +234,7 @@ The system acquires tiles, stitches them, and adds the result to your QuPath pro
 
 SHG and multiphoton imaging often benefit from Z-stacks to capture signal across the tissue depth.
 
-1. In the acquisition dialog, expand **Z-STACK OPTIONS**
+1. In the acquisition dialog, open **Z-Stack Options** in the section list on the left
 2. Check **Enable Z-stack acquisition**
 3. Keep **Center and distance** selected, set **Distance each way** (e.g., 10 um for typical tissue sections, a 20 um stack), and focus on the middle of the tissue, then press **Use current Z** next to **Center Z**
 4. Set **Z step** (e.g., 2 um)

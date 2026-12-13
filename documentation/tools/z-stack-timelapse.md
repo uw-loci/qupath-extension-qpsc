@@ -84,7 +84,7 @@ The estimate is conservative and intended to catch order-of-magnitude misconfigu
 
 For example, a 21-plane PPM Z-stack with 4 angles requires ~25 seconds per timepoint, so an interval of 10 seconds would trigger the warning.
 
-**Region acquisitions (Bounded and Existing Image).** The acquisition dialogs run the same kind of check when you press the start button, using the dialog's own time estimate for one timepoint (every tile of the region, at the per-image time measured on earlier runs). If one timepoint takes longer than the interval, a warning gives both times and the run's total, and offers **Change settings** or **Start anyway**. A typical cause is a time-lapse left on from an earlier run; the **TIME-LAPSE OPTIONS** title bar is blue whenever it is on. In a multi-slide batch the check runs in the set-up dialog, before any slide is acquired.
+**Region acquisitions (Bounded and Existing Image).** The acquisition dialogs run the same kind of check when you press the start button, using the dialog's own time estimate for one timepoint (every tile of the region, at the per-image time measured on earlier runs). If one timepoint takes longer than the interval, a warning gives both times and the run's total, and offers **Change settings** or **Start anyway**. A typical cause is a time-lapse left on from an earlier run; the **Time-Lapse Options** item in the dialog's section list says **On** whenever it is on. In a multi-slide batch the check runs in the set-up dialog, before any slide is acquired.
 
 **What happens if you proceed:**
 
@@ -130,8 +130,8 @@ The main QPSC acquisition workflow supports Z-stacks at every tile position. Thi
 
 When Z-stack parameters are included in an acquisition command (`--z-stack --z-start --z-end --z-step`), the system:
 
-1. Performs autofocus at each tile position to find the optimal Z (or skips when `--af-disabled`). Z-stacks skip autofocus by default ("Autofocus off for Z-stacks" in the acquisition dialog's Z-STACK OPTIONS); clear that box to autofocus as configured.
-2. Acquires multiple Z-planes centered on the autofocus result, or on the Z set in the dialog (center or top and bottom) when autofocus is off -- per channel for IF, per angle for PPM, single-pass for BF. See [Existing Image Acquisition](existing-image-acquisition.md) for the Z-STACK OPTIONS controls.
+1. Performs autofocus at each tile position to find the optimal Z (or skips when `--af-disabled`). Z-stacks skip autofocus by default ("Autofocus off for Z-stacks" in the acquisition dialog's Z-Stack Options); clear that box to autofocus as configured.
+2. Acquires multiple Z-planes centered on the autofocus result, or on the Z set in the dialog (center or top and bottom) when autofocus is off -- per channel for IF, per angle for PPM, single-pass for BF. See [Existing Image Acquisition](existing-image-acquisition.md) for the Z-Stack Options controls.
 3. Computes a projection (e.g., max intensity) to produce a single 2D tile (per channel / angle when applicable).
 4. Saves the projected tile for stitching (same pipeline as 2D acquisition).
 

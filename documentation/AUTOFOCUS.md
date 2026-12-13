@@ -663,7 +663,7 @@ This can be disabled with the **"No Manual Autofocus"** preference (Extensions >
 
 The **"Disable All Autofocus"** preference (Extensions > QP Scope > Preferences > "Disable All Autofocus (Danger)") suppresses *every* AF call for an acquisition, not just manual fallback. When ticked, the Java side emits `--af-disabled` on the wire (in place of the `--af-tiles`/`--af-steps`/`--af-range` triplet). The server's `_configure_autofocus` short-circuits on this flag: no autofocus YAML load required, no AF positions scheduled, no pre-acquisition AF, no per-tile sweep autofocus, no manual-focus prompts. Use only when Z drift over the acquisition window is known to be small or you're staging a hint-Z manually. Server log shows a single `Autofocus DISABLED for this acquisition` line at workflow start. The acquisition progress dialogs then show "Off: Disable All Autofocus is on in Preferences, so no focus searches run in this acquisition." and draw no focus curve.
 
-A Z-stack also runs without autofocus when **Autofocus off for Z-stacks** is checked under Z-STACK OPTIONS in the acquisition dialog (on by default), even with this preference off. The stack is then centered on the Z set in the dialog. Clear that box to autofocus a Z-stack as configured. A time-lapse likewise runs without autofocus when **Autofocus off for time-lapse** is checked under TIME-LAPSE OPTIONS (on by default), so every timepoint is taken at the same Z.
+A Z-stack also runs without autofocus when **Autofocus off for Z-stacks** is checked under Z-Stack Options in the acquisition dialog (on by default), even with this preference off. The stack is then centered on the Z set in the dialog. Clear that box to autofocus a Z-stack as configured. A time-lapse likewise runs without autofocus when **Autofocus off for time-lapse** is checked under Time-Lapse Options (on by default), so every timepoint is taken at the same Z.
 
 ## Canceling during autofocus
 
@@ -935,7 +935,7 @@ These hints name the likely cause and suggest fixes. Common hints:
 ### Z-stack used in place of autofocus (background-correction artifacts)
 - Acquiring a Z-stack with autofocus **disabled** (`--af-disabled`) fixes the stack center at the last/drifting Z. On a brightfield slide with flat-field (background) correction, the divide correction (`image * background_mean / background_pixel`) amplifies the vignetted corners wherever the acquisition Z no longer matches the *focused* Z at which the background reference was captured -- producing bright-cornered tiles that survive the min-intensity projection.
 - Background correction is applied **per Z-plane before the projection** (verified 2026-06-21), so the projection operates on already-corrected planes; the artifact is the focus/reference mismatch, not the projection order.
-- **Fix:** re-enable autofocus (uncheck [Disable All Autofocus](#disable-all-autofocus-danger), and clear **Autofocus off for Z-stacks** under Z-STACK OPTIONS, which is on by default) so tiles are acquired at the focused Z that matches the background reference, and keep only a small Z bracket (e.g. +/-5-10 um) as residual safety rather than a coarse +/-20 um stack.
+- **Fix:** re-enable autofocus (uncheck [Disable All Autofocus](#disable-all-autofocus-danger), and clear **Autofocus off for Z-stacks** under Z-Stack Options, which is on by default) so tiles are acquired at the focused Z that matches the background reference, and keep only a small Z bracket (e.g. +/-5-10 um) as residual safety rather than a coarse +/-20 um stack.
 
 ---
 

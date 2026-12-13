@@ -18,6 +18,40 @@ open -- which is what **"Use Current Position as Center"** and **"Get Stage Posi
 for, since both read the center of the Live Viewer field of view. Only one copy can be open
 at a time; choosing the menu item again brings the existing window to the front.
 
+## The window
+
+The window opens at 880 x 700 (shorter on a short screen, so the buttons are never below its
+edge). Across the top, a band in the modality's color names the window and the modality, with
+the **?** help button at the right.
+
+On the left, a list of sections: **Project & Sample**, **Hardware Configuration**,
+**Acquisition Region**, **Autofocus**, **Modality-Specific Options**, **Z-Stack Options**,
+**Time-Lapse Options** and **Summary**. Click one (or move with the Up and Down keys and press
+Enter) to show it on the right; only one section shows at a time. Each item says what its section
+needs:
+
+| Mark in the list | Meaning |
+|------------------|---------|
+| Check mark | The section is complete. |
+| Warning sign and **Fix** | A field in this section is missing or invalid. |
+| **On** / **Off** | Z-Stack Options and Time-Lapse Options: whether that option is switched on. A Z-stack or time-lapse left on from the last run shows **On** here without opening its section. |
+| Nothing | Modality-Specific Options when the modality has no options of its own. |
+
+Under every section, two things stay in view:
+
+- **The error list**, while anything needs fixing. **Start Acquisition** stays grayed out until the
+  list is empty. Each line names its section; click it to open that section.
+- **Acquisition Preview**: tile grid, total images, estimated time and storage, updated as you
+  type. Click its title to fold it to one line and give a long section (the fluorescence channel
+  table) the window's height; it stays folded until you unfold it.
+
+**Summary** lists the key value of every section on one page, each with a link to its section,
+and the full acquisition estimate (region, field of view, tile grid, angles or channels, images,
+time, completion, storage). Read it before **Start Acquisition**.
+
+The line at the bottom shows the microscope connection, the stage position (or "Stage position
+unknown") and the modality and objective.
+
 ## Prerequisites
 
 - Python microscope server running
@@ -44,7 +78,7 @@ The dialog follows QuPath's open project while it is up. If you open or close a 
 | Quick Start (link, next to Modality) | Hyperlink | - | Opens the Acquisition Wizard pre-focused on the current modality so prerequisite checklists (server, white balance, background, alignment, AF) can be run without leaving this dialog. |
 | Objective | ComboBox | From config | Objective lens. List updates based on selected modality. **Objective changes sync across all open dialogs** (Acquisition Wizard, Live Viewer Camera Control, Background Collection, Existing-Image Acquisition, etc.), so selecting a new objective here updates all other open dialogs' selectors automatically. |
 | Detector | ComboBox | From config | Camera/detector. List updates based on selected objective. |
-| WB Mode | ComboBox | From preference | White balance mode (JAI cameras only): Off, Camera AWB, Simple, or Per-angle calibrated exposures (Simple and Per-angle appear only for PPM). Applies immediately on selection. Lives under Hardware (rather than the Modality-Specific pane) because the choice is camera-specific and the underlying calibration set is loaded the moment the detector changes. |
+| WB Mode | ComboBox | From preference | White balance mode (JAI cameras only): Off, Camera AWB, Simple, or Per-angle calibrated exposures (Simple and Per-angle appear only for PPM). Applies immediately on selection. Lives under Hardware (rather than Modality-Specific Options) because the choice is camera-specific and the underlying calibration set is loaded the moment the detector changes. |
 | Background profile | ComboBox + Manage... | Active profile | The [background profile](background-profiles.md) for the sample setup on the stage now (carrier, slide source, medium). Shows the QuPath-wide active profile and sets it for every acquisition dialog; the background status for the chosen hardware sits beside it. (none) runs without background correction. When the profile keeps no white balance for the chosen PPM WB mode, the run asks first: **Use scope-wide white balance** or **Cancel**. |
 | Flat-field correction | ComboBox + folder | Background images | Monochrome detectors only. **None**, **Background images**, or, for laser-scanning and widefield modalities (not BF+IF), **BaSiC profile**, with its folder. Use one or the other, not both; see [Background Profiles](background-profiles.md#basic-profiles-when-there-is-no-background-image). |
 
@@ -69,7 +103,7 @@ The center position defines the midpoint of the acquisition area. Tiles extend e
 | Width (um) | Text | Total width of the acquisition region in micrometers |
 | Height (um) | Text | Total height of the acquisition region in micrometers |
 | Use Current Position as Center | Button | Set center coordinates from the current stage position (Live Viewer field of view center). While connected, the button has a red halo whenever the stage is more than 1 um from the Center X / Center Y typed beside it (or those are empty), and its tooltip gives the stage position; pressing it, or typing the stage's coordinates, clears the halo. |
-| Tile count | Display | Shown beside **Height (um)**: how many tiles the region will take at the selected objective and detector, e.g. `20 tiles (10 x 2)`. It includes the half-field margin on each side and the tile overlap, and matches **Tile Grid** in the Acquisition Preview. A region that fits inside one field takes a single tile centered on it, with no margin; the same holds for one direction alone, so a thin strip takes one row or one column. |
+| Tile count | Display | Shown beside **Use Current Position as Center**: how many tiles the region will take at the selected objective and detector, e.g. `20 tiles (10 x 2)`. It includes the half-field margin on each side and the tile overlap, and matches **Tile Grid** in the Acquisition Preview. A region that fits inside one field takes a single tile centered on it, with no margin; the same holds for one direction alone, so a thin strip takes one row or one column. |
 
 **Two Corners Mode:**
 
@@ -80,7 +114,7 @@ The center position defines the midpoint of the acquisition area. Tiles extend e
 | Get Stage Position | Button | Populate each corner from current stage position |
 | Tile count | Display | Shown under the Corner 2 inputs; the same count as in Center Point + Size mode. |
 
-### Modality-Specific Options (Collapsed by Default)
+### Modality-Specific Options
 
 | Option | Type | Description |
 |--------|------|-------------|
@@ -141,9 +175,9 @@ Presets are shared with the [Live Viewer](live-viewer.md) Camera tab, so a prese
 
 The **Intensity** spinner's range comes from Micro-Manager when the microscope is connected: QPSC asks the device what values the channel's `intensity_property` accepts and limits the spinner to that (so a 0-100 LED will not accept 105). If the scope is offline, or the property has no numeric limits, the spinner keeps its default wide range and the hardware remains the final arbiter.
 
-### Time-Lapse Options (Collapsed by Default)
+### Time-Lapse Options
 
-A collapsible **TIME-LAPSE OPTIONS** pane repeats the entire acquisition over multiple timepoints at a fixed interval.
+The **Time-Lapse Options** section repeats the entire acquisition over multiple timepoints at a fixed interval. Its item in the section list says **On** while the time-lapse is switched on.
 
 | Option | Type | Description |
 |--------|------|-------------|
@@ -152,7 +186,7 @@ A collapsible **TIME-LAPSE OPTIONS** pane repeats the entire acquisition over mu
 | Interval (s) | Spinner | Seconds between the *start* of consecutive timepoints. |
 | Autofocus off for time-lapse | CheckBox | On by default. While time-lapse is enabled, the run sends `--af-disabled`: no autofocus at any timepoint, whatever the autofocus settings and preferences say, so every timepoint is taken at the same Z. Clear it to refocus during the time-lapse as configured. |
 | Timepoint projection | Dropdown | How the timepoints are combined, as the Z projection combines Z planes. **None** (default) keeps every timepoint: the stitched image is a time series. **Mean**, **Max Intensity**, **Min Intensity**, **Sum** or **Std Deviation** reduce each tile over the timepoints after the last one (for example **Mean** to average out noise), and the stitched image has one timepoint. With **Save raw tiles** on, the individual timepoints are kept in the raw folder; otherwise they are removed once the projection is written. LC-PolScope orientation images are never averaged (orientations are angles) and keep their timepoints. For PPM, **Mean** and **Sum** compute the birefringence once from the time-averaged +/- angle images instead of averaging each timepoint's birefringence: birefringence is a magnitude, so each frame's noise would otherwise remain as a positive floor. Both ways were tested on PPM 40x runs; the structure was the same and the background floor about 18% lower this way. **Max**, **Min** and **Std Deviation** reduce each timepoint's birefringence. |
-| Order | Dropdown | Where the timepoints go relative to positions and Z planes. **Across the region** (default): each timepoint visits every position and takes its Z-stack there, then the next timepoint starts, which is the pattern for repeated rounds over a well plate. **Per position**: each position runs all its timepoints, each a full Z-stack, before the stage moves on; the interval counts from that position's first timepoint. **Per Z plane**: each Z plane of a position runs all its timepoints before Z moves to the next plane, so no Z move falls between the frames of a plane and short intervals are reachable; it needs the Z projection **None**, and a note under the options says so when it is not. With **Per position** and **Per Z plane**, only a position's first timepoint moves the stage and autofocuses; the rest image where it focused. The tile folders are the same for all three. |
+| Order | Dropdown | Where the timepoints go relative to positions and Z planes. The dropdown shows the order's name; the line under it says what the order does. **Across the region** (default): each timepoint visits every position and takes its Z-stack there, then the next timepoint starts, which is the pattern for repeated rounds over a well plate. **Per position**: each position runs all its timepoints, each a full Z-stack, before the stage moves on; the interval counts from that position's first timepoint. **Per Z plane**: each Z plane of a position runs all its timepoints before Z moves to the next plane, so no Z move falls between the frames of a plane and short intervals are reachable; it needs the Z projection **None**, and a note under the options says so when it is not. With **Per position** and **Per Z plane**, only a position's first timepoint moves the stage and autofocuses; the rest image where it focused. The tile folders are the same for all three. |
 
 Every timepoint is written to its own `t000/`, `t001/`, ... folder inside the angle or channel folder. Before 2026-11-11 each timepoint overwrote the same tile file, so only the last timepoint was kept.
 
@@ -164,7 +198,7 @@ If a timepoint takes longer than the requested interval, the remaining timepoint
 
 While a time-lapse runs, the progress window counts every timepoint. The positions line says which timepoint is in progress (for example "Positions acquired: 3 of 10 (timepoint 2 of 5)"), and the time left includes the waits between timepoints, not just the time per file. The wait is not counted as acquisition time. The stall check also allows for the interval, so a wait longer than the usual five-minute stall timeout does not close the window as stalled.
 
-### Autofocus (Collapsed by Default)
+### Autofocus
 
 Its own section between Acquisition Region and Modality-Specific Options, because every modality autofocuses.
 
@@ -177,7 +211,7 @@ Its own section between Acquisition Region and Modality-Specific Options, becaus
 
 ### Acquisition Preview
 
-Real-time preview showing calculated acquisition details:
+The preview under every section shows **Tile Grid**, **Total Images**, **Est. Time** and **Est. Storage**; the **Summary** section shows every field:
 
 | Field | Description |
 |-------|-------------|
@@ -186,7 +220,7 @@ Real-time preview showing calculated acquisition details:
 | Tile Grid | Number of tiles (X x Y) and overlap percentage |
 | Angles | Number of angles for the modality |
 | Total Images | Total images to be acquired |
-| Est. Time | Rough time estimate (displayed in bold for emphasis), marked "(based on previous acquisitions)" once this install has timed an acquisition, or "(estimate)" until then. It counts the PPM angles that are ticked, and for channel modalities the channels ticked under **Customize channel selection for this acquisition** (every configured channel when that is off). It updates as you change that selection or the Z-stack. |
+| Est. Time | Rough time estimate, marked "(based on previous acquisitions)" once this install has timed an acquisition, or "(estimate)" until then. It counts the PPM angles that are ticked, and for channel modalities the channels ticked under **Customize channel selection for this acquisition** (every configured channel when that is off). It updates as you change that selection or the Z-stack. |
 | Est. Completion | Estimated completion date and time in local format (e.g., "Tue May 20, 14:30") |
 | Est. Storage | Rough storage estimate |
 
@@ -194,9 +228,9 @@ Real-time preview showing calculated acquisition details:
 
 ## Workflow
 
-### Step 1: Unified Acquisition Dialog
+### Step 1: Bounded Acquisition window
 
-All configuration is presented in a single screen with collapsible sections. Fill in sample name, select hardware configuration, define the acquisition region, and review the acquisition preview.
+Go through the sections in the list on the left: fill in the sample name, select the hardware, define the acquisition region, and set any autofocus, modality, Z-stack or time-lapse options. Check the **Summary** section, then click **Start Acquisition** (bottom right). If it is grayed out, the list above the preview says what is missing.
 
 To save the set-up instead of acquiring, click **Save Workflow**. It writes each region's set-up to `<projects folder>/<sample>/workflows/<scan type>_<region>.json`, lists the files in a **Workflow Steps Saved** window, and acquires nothing. Run saved steps later from **Acquisition controls > Workflow Chain...** (see [UTILITIES](../UTILITIES.md)). Each replayed step is stitched and added to the open project once it has acquired.
 
