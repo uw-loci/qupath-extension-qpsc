@@ -314,7 +314,11 @@ class QpscStyleRenderTest {
                 }
             }
             double w8 = Math.floor(w * 0.8);
-            FxSupport.settle(root, w8, h);
+            // A window that sizes to its content (no fixed height) grows when it is narrowed: its
+            // text wraps onto more lines. Refit it, or the narrow pass reports SHORT labels a real
+            // window would never show.
+            double h8 = hFixed > 0 ? h : Math.ceil(root.prefHeight(w8)) + 1;
+            FxSupport.settle(root, w8, h8);
             StyleAudit.scan(root, w8).forEach(s -> offenders.add("80%: " + s));
             return new Result(offenders, under, png);
         });

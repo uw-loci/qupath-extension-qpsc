@@ -23,17 +23,20 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
  * Port of the GUI-redesign mock-up's Audit.java: the label rules of gui_scan_all.groovy (CUT,
- * SHORT, HSCROLL) plus OVERFLOW, VOVERFLOW, NARROW and SMALL, and WCAG contrast of every rendered
- * text, icon and control edge, sampled from snapshot pixels. Floors: body text 4.5, large text,
- * icons, disabled text and edges 3.0.
+ * SHORT, HSCROLL) plus OVERFLOW, VOVERFLOW, NARROW and SMALL, shown texts that cover each other
+ * ({@link #overlaps}), and WCAG contrast of every rendered text, icon and control edge, sampled
+ * from snapshot pixels. Floors: body text 4.5, large text, icons, disabled text and edges 3.0.
+ *
+ * <p>A test fixture (src/testFixtures): QPSC's render tests use it, and so can an extension built
+ * on QPSC, with {@code testImplementation(testFixtures("io.github.uw-loci:qupath-extension-qpsc:<v>"))}.
  */
-final class StyleAudit {
+public final class StyleAudit {
 
     private StyleAudit() {}
 
     /** One measured contrast. */
-    record Finding(String kind, double ratio, double floor, String detail) {
-        boolean under() {
+    public record Finding(String kind, double ratio, double floor, String detail) {
+        public boolean under() {
             return ratio + 1e-9 < floor;
         }
 
@@ -43,7 +46,7 @@ final class StyleAudit {
         }
     }
 
-    static boolean shown(Node n) {
+    public static boolean shown(Node n) {
         if (!n.isManaged()) {
             return false;
         }
@@ -55,7 +58,7 @@ final class StyleAudit {
         return true;
     }
 
-    static boolean inChain(Node n, String cls) {
+    public static boolean inChain(Node n, String cls) {
         for (Node p = n; p != null; p = p.getParent()) {
             if (p.getStyleClass().contains(cls)) {
                 return true;
@@ -64,7 +67,7 @@ final class StyleAudit {
         return false;
     }
 
-    static Node ancestor(Node n, String cls) {
+    public static Node ancestor(Node n, String cls) {
         for (Node p = n.getParent(); p != null; p = p.getParent()) {
             if (p.getStyleClass().contains(cls)) {
                 return p;
@@ -73,12 +76,12 @@ final class StyleAudit {
         return null;
     }
 
-    static String take(String s, int n) {
+    public static String take(String s, int n) {
         return s.length() <= n ? s : s.substring(0, n);
     }
 
     /** The label rules. Returns the distinct offenders. */
-    static Set<String> scan(Region root, double w) {
+    public static Set<String> scan(Region root, double w) {
         Set<String> b = new LinkedHashSet<>();
         for (Node n : root.lookupAll("*")) {
             if (!shown(n)) {
@@ -142,21 +145,88 @@ final class StyleAudit {
         return b;
     }
 
-    static double lin(double c) {
+    /**
+     * Shown texts whose boxes cover each other, as "OVERLAP 'a' and 'b'". Wrapped values in a flow
+     * of tiles overlapped in a real QuPath (the acquisition dialogs' Summary page), which the
+     * label rules cannot see. A node and its own ancestors do not count.
+     *
+     * @param root the laid-out root
+     */
+    public static List<String> overlaps(Region root) {
+        List<Labeled> texts = new ArrayList<>();
+        for (Node n : root.lookupAll("*")) {
+            if (n instanceof Labeled l
+                    && l.getText() != null
+                    && !l.getText().isBlank()
+                    && l.getWidth() > 0
+                    && shown(l)) {
+                texts.add(l);
+            }
+        }
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < texts.size(); i++) {
+            for (int j = i + 1; j < texts.size(); j++) {
+                Labeled a = texts.get(i);
+                Labeled b = texts.get(j);
+                if (isAncestor(a, b) || isAncestor(b, a)) {
+                    continue;
+                }
+                Bounds ba = visible(a);
+                Bounds bb = visible(b);
+                if (ba == null || bb == null) {
+                    continue;
+                }
+                double w = Math.min(ba.getMaxX(), bb.getMaxX()) - Math.max(ba.getMinX(), bb.getMinX());
+                double h = Math.min(ba.getMaxY(), bb.getMaxY()) - Math.max(ba.getMinY(), bb.getMinY());
+                if (w > 2 && h > 2) {
+                    out.add("OVERLAP '" + take(a.getText(), 30) + "' and '" + take(b.getText(), 30) + "'");
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The part of a node's box inside every scroll pane above it, in scene coordinates; null when none shows. */
+    public static Bounds visible(Node n) {
+        Bounds b = n.localToScene(n.getLayoutBounds());
+        double x0 = b.getMinX(), y0 = b.getMinY(), x1 = b.getMaxX(), y1 = b.getMaxY();
+        for (Node p = n.getParent(); p != null; p = p.getParent()) {
+            if (p instanceof ScrollPane) {
+                Bounds v = p.localToScene(p.getLayoutBounds());
+                x0 = Math.max(x0, v.getMinX());
+                y0 = Math.max(y0, v.getMinY());
+                x1 = Math.min(x1, v.getMaxX());
+                y1 = Math.min(y1, v.getMaxY());
+            }
+        }
+        return x1 > x0 && y1 > y0 ? new javafx.geometry.BoundingBox(x0, y0, x1 - x0, y1 - y0) : null;
+    }
+
+    /** Whether {@code a} is {@code b} or one of its ancestors. */
+    public static boolean isAncestor(Node a, Node b) {
+        for (Node p = b; p != null; p = p.getParent()) {
+            if (p == a) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static double lin(double c) {
         return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 
-    static double lum(Color c) {
+    public static double lum(Color c) {
         return 0.2126 * lin(c.getRed()) + 0.7152 * lin(c.getGreen()) + 0.0722 * lin(c.getBlue());
     }
 
-    static double contrast(Color a, Color b) {
+    public static double contrast(Color a, Color b) {
         double la = lum(a);
         double lb = lum(b);
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
 
-    static String hex(Color c) {
+    public static String hex(Color c) {
         return String.format(
                 Locale.ROOT,
                 "#%02X%02X%02X",
@@ -165,14 +235,14 @@ final class StyleAudit {
                 (int) Math.round(c.getBlue() * 255));
     }
 
-    static Color at(PixelReader pr, WritableImage img, double x, double y) {
+    public static Color at(PixelReader pr, WritableImage img, double x, double y) {
         int xi = (int) Math.max(0, Math.min(img.getWidth() - 1, Math.floor(x)));
         int yi = (int) Math.max(0, Math.min(img.getHeight() - 1, Math.floor(y)));
         return pr.getColor(xi, yi);
     }
 
     /** Most frequent color inside a text's rectangle, in coarse bins, skipping the text's own color. */
-    static Color mode(PixelReader pr, WritableImage img, Bounds b, Color own) {
+    public static Color mode(PixelReader pr, WritableImage img, Bounds b, Color own) {
         Map<Integer, Integer> counts = new HashMap<>();
         Map<Integer, Integer> sample = new HashMap<>();
         int x0 = (int) Math.max(0, Math.floor(b.getMinX()));
@@ -204,7 +274,7 @@ final class StyleAudit {
     }
 
     /** Most frequent color on the 2 px frame just outside a rectangle: the ground behind a glyph. */
-    static Color ring(PixelReader pr, WritableImage img, Bounds b) {
+    public static Color ring(PixelReader pr, WritableImage img, Bounds b) {
         Map<Integer, Integer> counts = new HashMap<>();
         int x0 = (int) Math.floor(b.getMinX()) - 2;
         int x1 = (int) Math.ceil(b.getMaxX()) + 2;
@@ -229,7 +299,7 @@ final class StyleAudit {
         return Color.rgb((best >> 16) & 255, (best >> 8) & 255, best & 255);
     }
 
-    static boolean visibleInViewport(Node n, Bounds sb, WritableImage img) {
+    public static boolean visibleInViewport(Node n, Bounds sb, WritableImage img) {
         if (sb.getMinX() < 0 || sb.getMinY() < 0 || sb.getMaxX() > img.getWidth() || sb.getMaxY() > img.getHeight()) {
             return false;
         }
@@ -262,7 +332,7 @@ final class StyleAudit {
     };
 
     /** Contrast of every shown text, icon and framed control. The root must be at scene (0, 0). */
-    static List<Finding> measure(Region root, WritableImage img) {
+    public static List<Finding> measure(Region root, WritableImage img) {
         List<Finding> out = new ArrayList<>();
         PixelReader pr = img.getPixelReader();
         for (Node n : root.lookupAll("*")) {

@@ -11,6 +11,9 @@ plugins {
     id("com.github.spotbugs") version "6.5.4"
     // Publish to local Maven for dependent extensions (e.g., qupath-extension-ppm)
     id("maven-publish")
+    // Render-test support (StyleAudit, FxSupport, PaletteForTests) shared with dependent
+    // extensions' tests: testImplementation(testFixtures("io.github.uw-loci:qupath-extension-qpsc:<v>"))
+    `java-test-fixtures`
 }
 
 // Configure your extension here
@@ -144,6 +147,14 @@ dependencies {
     // out of the shipped jar.
     testRuntimeOnly("io.github.qupath:qupath-extension-bioformats:0.7.0")
     testImplementation("org.mockito:mockito-junit-jupiter:5.21.0")
+
+    // Test fixtures (src/testFixtures): the window render audit and its JavaFX plumbing.
+    testFixturesImplementation(libs.bundles.qupath)
+    testFixturesImplementation(libs.bundles.ikonli)
+    testFixturesImplementation("org.junit.jupiter:junit-jupiter-api:5.13.4")
+    testFixturesImplementation("org.openjfx:javafx-base:$javafxVersion")
+    testFixturesImplementation("org.openjfx:javafx-graphics:$javafxVersion")
+    testFixturesImplementation("org.openjfx:javafx-controls:$javafxVersion")
 }
 
 //TODO remove before release

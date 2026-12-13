@@ -17,12 +17,15 @@ import org.junit.jupiter.api.Assumptions;
 import qupath.ext.qpsc.ui.style.ModalityColors.Theme;
 import qupath.lib.gui.QuPathGUI;
 
-/** JavaFX plumbing for the style tests: toolkit, FX-thread calls, QuPath themes, PNGs. */
-final class FxSupport {
+/**
+ * JavaFX plumbing for the style tests: toolkit, FX-thread calls, QuPath themes, PNGs. A test
+ * fixture (src/testFixtures), usable from any package and from extensions built on QPSC.
+ */
+public final class FxSupport {
 
     private FxSupport() {}
 
-    static void startToolkit() {
+    public static void startToolkit() {
         try {
             CountDownLatch started = new CountDownLatch(1);
             Platform.startup(started::countDown);
@@ -36,7 +39,7 @@ final class FxSupport {
     }
 
     /** Runs on the FX thread and returns the result; rethrows what it threw. */
-    static <T> T fx(Callable<T> c) throws Exception {
+    public static <T> T fx(Callable<T> c) throws Exception {
         AtomicReference<T> out = new AtomicReference<>();
         AtomicReference<Throwable> err = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(1);
@@ -62,7 +65,7 @@ final class FxSupport {
     }
 
     /** Lets queued runLater work (the styler's follow-ups) run. */
-    static void flush() throws Exception {
+    public static void flush() throws Exception {
         fx(() -> null);
         fx(() -> null);
     }
@@ -71,7 +74,7 @@ final class FxSupport {
      * A scene with QuPath's own main.css (plus dark.css for the dark theme), the QPSC sheets and
      * the root classes, the way a real QPSC window ends up.
      */
-    static Scene themedScene(Parent root, Theme theme, double w, double h) {
+    public static Scene themedScene(Parent root, Theme theme, double w, double h) {
         QpscTheme.set(theme);
         Scene s = new Scene(root, w, h);
         s.getStylesheets().add(QuPathGUI.class.getResource("/css/main.css").toExternalForm());
@@ -84,7 +87,7 @@ final class FxSupport {
         return s;
     }
 
-    static void settle(Region root, double w, double h) {
+    public static void settle(Region root, double w, double h) {
         for (int i = 0; i < 4; i++) {
             root.resize(w, h);
             root.applyCss();
@@ -93,19 +96,19 @@ final class FxSupport {
     }
 
     /** Where render PNGs go: build/qpsc-style-renders, or QPSC_STYLE_RENDERS when set. */
-    static Path renderDir() throws Exception {
+    public static Path renderDir() throws Exception {
         String env = System.getenv("QPSC_STYLE_RENDERS");
         Path dir = env != null ? Path.of(env) : Path.of("build", "qpsc-style-renders");
         Files.createDirectories(dir);
         return dir;
     }
 
-    static WritableImage snapshot(Region root) {
+    public static WritableImage snapshot(Region root) {
         SnapshotParameters p = new SnapshotParameters();
         return root.snapshot(p, null);
     }
 
-    static void writePng(WritableImage img, Path file) throws Exception {
+    public static void writePng(WritableImage img, Path file) throws Exception {
         int w = (int) img.getWidth();
         int h = (int) img.getHeight();
         var buffered = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);

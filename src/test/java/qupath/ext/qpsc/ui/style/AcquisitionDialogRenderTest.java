@@ -182,70 +182,6 @@ class AcquisitionDialogRenderTest {
         }
     }
 
-    /**
-     * Shown texts whose boxes cover each other: wrapped values in a flow of tiles overlapped on
-     * the Summary page in a real QuPath, which the label rules cannot see.
-     */
-    static List<String> overlaps(javafx.scene.layout.Region root) {
-        List<javafx.scene.control.Labeled> shown = new ArrayList<>();
-        for (Node n : root.lookupAll("*")) {
-            if (n instanceof javafx.scene.control.Labeled l
-                    && l.getText() != null
-                    && !l.getText().isBlank()
-                    && l.getWidth() > 0
-                    && StyleAudit.shown(l)) {
-                shown.add(l);
-            }
-        }
-        List<String> out = new ArrayList<>();
-        for (int i = 0; i < shown.size(); i++) {
-            for (int j = i + 1; j < shown.size(); j++) {
-                var a = shown.get(i);
-                var b = shown.get(j);
-                if (isAncestor(a, b) || isAncestor(b, a)) {
-                    continue;
-                }
-                Bounds ba = visible(a);
-                Bounds bb = visible(b);
-                if (ba == null || bb == null) {
-                    continue;
-                }
-                double w = Math.min(ba.getMaxX(), bb.getMaxX()) - Math.max(ba.getMinX(), bb.getMinX());
-                double h = Math.min(ba.getMaxY(), bb.getMaxY()) - Math.max(ba.getMinY(), bb.getMinY());
-                if (w > 2 && h > 2) {
-                    out.add("OVERLAP '" + StyleAudit.take(a.getText(), 30) + "' and '"
-                            + StyleAudit.take(b.getText(), 30) + "'");
-                }
-            }
-        }
-        return out;
-    }
-
-    /** The part of a node's box inside every scroll pane above it; null when none of it shows. */
-    static Bounds visible(Node n) {
-        Bounds b = n.localToScene(n.getLayoutBounds());
-        double x0 = b.getMinX(), y0 = b.getMinY(), x1 = b.getMaxX(), y1 = b.getMaxY();
-        for (Node p = n.getParent(); p != null; p = p.getParent()) {
-            if (p instanceof javafx.scene.control.ScrollPane) {
-                Bounds v = p.localToScene(p.getLayoutBounds());
-                x0 = Math.max(x0, v.getMinX());
-                y0 = Math.max(y0, v.getMinY());
-                x1 = Math.min(x1, v.getMaxX());
-                y1 = Math.min(y1, v.getMaxY());
-            }
-        }
-        return x1 - x0 > 0 && y1 - y0 > 0 ? new javafx.geometry.BoundingBox(x0, y0, x1 - x0, y1 - y0) : null;
-    }
-
-    static boolean isAncestor(Node a, Node b) {
-        for (Node p = b.getParent(); p != null; p = p.getParent()) {
-            if (p == a) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** Renders every rail section of one dialog at one width and returns what the audit found. */
     static List<String> audit(String name, boolean bounded, Theme theme, double w, double h) throws Exception {
         Object builder = fx(() -> newBuilder(bounded));
@@ -302,7 +238,7 @@ class AcquisitionDialogRenderTest {
                 for (String f : StyleAudit.scan(pane, w)) {
                     out.add(tag + ": " + f);
                 }
-                for (String f : overlaps(pane)) {
+                for (String f : StyleAudit.overlaps(pane)) {
                     out.add(tag + ": " + f);
                 }
                 for (StyleAudit.Finding f : StyleAudit.measure(pane, img)) {
