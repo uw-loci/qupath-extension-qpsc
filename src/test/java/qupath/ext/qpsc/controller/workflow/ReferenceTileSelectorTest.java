@@ -390,4 +390,22 @@ class ReferenceTileSelectorTest {
         assertSame(a, chosen.get(0));
         assertSame(far, chosen.get(1));
     }
+
+    @Test
+    void aTileOverTheImageEdgeIsMeasuredNotDropped() {
+        var img = new BufferedImage(100, 100, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 100; y++) {
+            for (int x = 0; x < 100; x++) {
+                int v = ((x / 4 + y / 4) % 2 == 0) ? 90 : 160;
+                img.setRGB(x, y, (v << 16) | (v << 8) | v);
+            }
+        }
+        var server = new qupath.lib.images.servers.WrappedBufferedImageServer("edge", img);
+        ROI overEdge = ROIs.createRectangleROI(60, 20, 80, 40, ImagePlane.getDefaultPlane());
+
+        double[] measures = ReferenceTileSelector.measureRegion(server, overEdge);
+
+        assertEquals(0.5, measures[0], 0.02, "half the tile is image, half is the zeros past the edge");
+        assertTrue(measures[1] > 0, "the in-image half still has texture");
+    }
 }

@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.function.ToDoubleFunction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import qupath.ext.qpsc.utilities.RegionReads;
 import qupath.lib.gui.QuPathGUI;
 import qupath.lib.images.servers.ImageServer;
 import qupath.lib.objects.PathObject;
@@ -95,29 +96,6 @@ public final class ReferenceTileSelector {
     private static final int TISSUE_WHITE_MAX = 230;
 
     private static final int TISSUE_DARK_MIN = 20;
-
-    /**
-     * Tissue coverage at or above which a tile's texture score is taken at face value. Below
-     * it the score is scaled down in proportion, so a field that is 20% tissue ranks below one
-     * that is 60% even when the sparse field's edges give it a respectable gradient spread.
-     *
-     * <p>A reference tile is what SIFT matches against and what autofocus scans on. Both want
-     * a field FULL of structure, not one with a little structure and a lot of glass -- which
-     * is how a point that landed exactly on target still failed to focus.
-     */
-    private static final double PREFERRED_TISSUE_FRACTION = 0.5;
-
-    /**
-     * Smallest share of its texture score a tile keeps when it has no measurable tissue at all.
-     *
-     * <p>Without a floor, the coverage term can multiply EVERY candidate to zero -- if the
-     * coverage measure is wrong for a given image type, say -- and a set of all-zero scores makes
-     * the ranking arbitrary. That is worse than not weighting at all: it silently turns a
-     * considered pick into a random one, and a random interior tile on a sparse slide is very
-     * likely to be empty. The floor keeps texture ranking the tiles even when coverage tells us
-     * nothing, while a full field still outranks an empty one ten to one.
-     */
-    private static final double MIN_COVERAGE_WEIGHT = 0.1;
 
     private ReferenceTileSelector() {}
 
@@ -474,25 +452,17 @@ public final class ReferenceTileSelector {
     // ---- texture ---------------------------------------------------------------
 
     /**
-     * How good a reference tile this region is: gradient spread, scaled down when the field is
-     * mostly background.
+     * Measures one tile region: {@code [tissueCoverage, gradientStd]}, both from a single read
+     * (the read is the expensive part). The caller ranks on coverage first, then on gradient
+     * spread among the densest tiles.
      *
      * <p>Standard deviation of gradient magnitude rather than mean: a uniformly grainy region
      * (noise, or an evenly stained blank) has a high mean gradient but little structure, while
      * real tissue has a wide spread of edge strengths.
      *
-     * <p>Texture alone is not enough, which is what an FNA slide showed: a field with a small
-     * cluster of cells on glass has strong edges at the cluster boundary and scores
-     * respectably, but autofocus has almost nothing to work with and SIFT has few features to
-     * match. Scaling by tissue coverage prefers the field that is full of structure over the
-     * one that merely contains some.
-     *
-     * <p>Returns 0 when the region cannot be read, which ranks the tile last rather than
+     * <p>A tile reaching past the image edge reads zeros there, which count as not tissue.
+     * Returns zeros when the region cannot be read, which ranks the tile last rather than
      * aborting the selection.
-     */
-    /**
-     * One region read, both measures: {@code [tissueCoverage, gradientStd]}. Reading once matters
-     * because the read is the expensive part -- the arithmetic either side of it is free.
      */
     static double[] measureRegion(ImageServer<BufferedImage> server, ROI roi) {
         if (server == null || roi == null) {
@@ -508,36 +478,11 @@ public final class ReferenceTileSelector {
                     (int) Math.round(roi.getBoundsY()),
                     (int) Math.round(roi.getBoundsWidth()),
                     (int) Math.round(roi.getBoundsHeight()));
-            BufferedImage img = server.readRegion(request);
+            BufferedImage img = RegionReads.readRegionPadded(server, request);
             return new double[] {tissueFraction(img), gradientStd(img)};
         } catch (Exception e) {
             logger.debug("Reference tile selection: could not read tile region ({})", e.getMessage());
             return new double[] {0.0, 0.0};
-        }
-    }
-
-    public static double textureScore(ImageServer<BufferedImage> server, ROI roi) {
-        if (server == null || roi == null) {
-            return 0.0;
-        }
-        try {
-            double longEdge = Math.max(roi.getBoundsWidth(), roi.getBoundsHeight());
-            double downsample = Math.max(1.0, longEdge / SCORE_TARGET_PX);
-            RegionRequest request = RegionRequest.createInstance(
-                    server.getPath(),
-                    downsample,
-                    (int) Math.round(roi.getBoundsX()),
-                    (int) Math.round(roi.getBoundsY()),
-                    (int) Math.round(roi.getBoundsWidth()),
-                    (int) Math.round(roi.getBoundsHeight()));
-            BufferedImage img = server.readRegion(request);
-            double coverage = tissueFraction(img);
-            double weight = MIN_COVERAGE_WEIGHT
-                    + (1.0 - MIN_COVERAGE_WEIGHT) * Math.min(1.0, coverage / PREFERRED_TISSUE_FRACTION);
-            return gradientStd(img) * weight;
-        } catch (Exception e) {
-            logger.debug("Reference tile selection: could not score tile region ({})", e.getMessage());
-            return 0.0;
         }
     }
 

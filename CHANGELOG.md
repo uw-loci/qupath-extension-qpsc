@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Works on QuPath 0.7.1** (and still on 0.7.0). QuPath 0.7.1 refuses to read pixels outside the image, where 0.7.0 returned black. When the automatic batch picks a reference tile, a tile that reaches past the image edge is still scored, with the part outside counted as empty; on 0.7.1 it was ranked last.
+
 ## [0.15.0] - 2026-12-12
 
 QPSC windows have a new look in this release. PPM extension releases built for this version need QPSC 0.15.0 or later; update QPSC first. Several items below need a microscope command server from 2026-12-03 to 2026-12-11 or later, and each one says which.
