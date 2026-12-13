@@ -38,6 +38,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.TitledPane;
 import javafx.scene.layout.GridPane;
+import qupath.ext.qpsc.ui.style.SectionRail;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.preferences.PersistentPreferences;
 import qupath.ext.qpsc.preferences.QPPreferenceDialog;
@@ -53,6 +54,9 @@ import qupath.lib.roi.ROIs;
  * Real-QuPath scenario: opens one of the two acquisition dialogs (bounded acquisition, or
  * acquisition from an existing image) in a hidden QuPathGUI, drives it, and writes the state of
  * every control after each step to a text file.
+ *
+ * <p>The dialogs show one rail section at a time; the dump lists every section's content and
+ * its rail state (DONE, ATTENTION, OFF, NONE), so a field moved between sections shows.
  *
  * <p>The steps: every modality, then every detector and objective of each; a bad sample name; an
  * empty, a relative and a full projects folder (no project open only); Z-stack on; for the
@@ -452,6 +456,16 @@ public final class AcquisitionDialogDumpScenario {
                 out.append(" disabled=").append(b.isDisabled()).append('\n');
             }
             node(pane.getContent(), 0);
+            // The rail shows one section at a time: dump every section's content, and its state.
+            if (pane.getContent() instanceof SectionRail rail) {
+                for (SectionRail.Section sec : rail.getSections()) {
+                    out.append("section [").append(sec.titleProperty().get()).append("] state=")
+                            .append(sec.stateProperty().get())
+                            .append(sec == rail.selectedProperty().get() ? " shown" : "")
+                            .append('\n');
+                    node(sec.getContent(), 1);
+                }
+            }
             return null;
         });
     }
@@ -510,6 +524,16 @@ public final class AcquisitionDialogDumpScenario {
             node(t.getContent(), depth + 1);
         } else if (n instanceof ScrollPane s) {
             node(s.getContent(), depth + 1);
+        } else if (n instanceof SectionRail rail) {
+            // The pinned error list and preview under the sections; the sections themselves are
+            // dumped one by one in dump().
+            if (rail.getCenter() instanceof Parent column) {
+                for (Node child : column.getChildrenUnmodifiable()) {
+                    if (!(child instanceof ScrollPane)) {
+                        node(child, depth + 1);
+                    }
+                }
+            }
         } else if (!(n instanceof Control) && n instanceof Parent p) {
             for (Node child : p.getChildrenUnmodifiable()) {
                 node(child, depth + 1);
