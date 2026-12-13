@@ -98,7 +98,7 @@ public class PPMBoundingBoxUI implements ModalityHandler.BoundingBoxUI, qupath.e
         this.minusTick = defaultMinus;
 
         Label label = new Label("PPM Polarization Angles:");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("acq-strong");
 
         // Angle selection (front-loaded here so nothing pops per image / per slide).
         Label selLabel = new Label("Angles to acquire:");
@@ -134,10 +134,11 @@ public class PPMBoundingBoxUI implements ModalityHandler.BoundingBoxUI, qupath.e
         HBox angleSelRow = new HBox(10, selMinus, selZero, selPlus, selUncrossed);
         angleSelRow.setAlignment(Pos.CENTER_LEFT);
         Label expNote = new Label("Exposures are auto-derived per angle (background flat-field -> config -> prefs).");
-        expNote.setStyle("-fx-font-style: italic;");
+        expNote.getStyleClass().add("q-note");
+        expNote.setWrapText(true);
 
         readoutLabel = new Label();
-        readoutLabel.setStyle("-fx-font-size: 11px; -fx-font-family: monospace;");
+        readoutLabel.getStyleClass().add("acq-mono");
         readoutLabel.setWrapText(true);
 
         overrideAngles = new CheckBox("Override default angles for this acquisition");
