@@ -30,6 +30,7 @@ import qupath.ext.qpsc.ui.AttentionPulse;
 import qupath.ext.qpsc.ui.QpscWindows;
 import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.alignment.SiftAutoAlignHelper;
+import qupath.ext.qpsc.ui.style.Fill;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.fx.dialogs.Dialogs;
 import qupath.lib.gui.QuPathGUI;
@@ -374,13 +375,13 @@ public class MultiTileRefinement {
         Button addButton = new Button("Select tile");
         addButton.setDefaultButton(true);
         // Blue = step 1 "Select tile" in the numbered step list.
-        addButton.getStyleClass().add("q-wbg-fill-blue");
+        addButton.getStyleClass().add("q-fill-step-blue");
         addButton.setTooltip(new Tooltip("Select an unused tile on the QuPath image, then click; the stage moves "
                 + "to it.\nDisabled until exactly one tile is selected that has not already been captured."));
 
         Button solveButton = new Button("Solve & Save");
         // Green = step 4 "Solve & Save".
-        solveButton.getStyleClass().add("q-wbg-fill-green");
+        solveButton.getStyleClass().add("q-fill-step-green");
         solveButton.setDisable(true);
 
         // Skip = acquire with the prior alignment; Cancel (and the window's X) = no
@@ -452,7 +453,7 @@ public class MultiTileRefinement {
             if (points.size() < MIN_POINTS) {
                 diagLabel.setText("Add at least " + MIN_POINTS + " points to solve a correction.");
                 solveButton.setDisable(true);
-                outerPulse.highlight(addButton, "#1565C0");
+                outerPulse.highlight(addButton, Fill.STEP_BLUE);
                 return;
             }
             TransformationFunctions.SimilarityFit fit = solve(points, initialTransform);
@@ -496,7 +497,7 @@ public class MultiTileRefinement {
                         fit.pointCount(), fit.rotationDeg(), fit.scale()));
                 // Keep the operator pointed at "Select tile" rather than "Solve & Save".
                 solveButton.setDisable(false);
-                outerPulse.highlight(addButton, "#EF6C00");
+                outerPulse.highlight(addButton, Fill.STEP_ORANGE);
                 return;
             } else {
                 diagLabel.setStyle("-fx-font-style: italic; -fx-text-fill: " + ThemeColors.MUTED + ";");
@@ -516,7 +517,7 @@ public class MultiTileRefinement {
                                 : ""));
             }
             solveButton.setDisable(false);
-            outerPulse.highlight(solveButton, "#2E7D32");
+            outerPulse.highlight(solveButton, Fill.STEP_GREEN);
         };
 
         // Drives the panel through its own steps during an automatic batch: count down onto

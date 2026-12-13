@@ -23,7 +23,8 @@ public final class StagePositionHalo {
     /** How far the stage may be from the typed coordinates, in um, and still match. */
     static final double TOLERANCE_UM = 1.0;
 
-    static final String HALO_STYLE = "-fx-effect: dropshadow(gaussian, #e53935, 12, 0.55, 0, 0);";
+    /** qpsc.css class: a glow in the error color (-q-err), so it follows the theme. */
+    static final String HALO_CLASS = "q-halo-err";
 
     private StagePositionHalo() {}
 
@@ -51,7 +52,6 @@ public final class StagePositionHalo {
      * @param baseTooltip the button's tooltip text; the stage position is appended while it differs
      */
     public static void attach(Button button, TextField xField, TextField yField, String baseTooltip) {
-        String baseStyle = button.getStyle() == null ? "" : button.getStyle();
         Tooltip tooltip = new Tooltip(baseTooltip);
         button.setTooltip(tooltip);
         StagePositionManager manager = StagePositionManager.getInstance();
@@ -60,7 +60,11 @@ public final class StagePositionHalo {
             double sx = manager.getX();
             double sy = manager.getY();
             boolean differs = differs(xField.getText(), yField.getText(), sx, sy);
-            button.setStyle(differs ? baseStyle + HALO_STYLE : baseStyle);
+            if (!differs) {
+                button.getStyleClass().remove(HALO_CLASS);
+            } else if (!button.getStyleClass().contains(HALO_CLASS)) {
+                button.getStyleClass().add(HALO_CLASS);
+            }
             tooltip.setText(
                     differs
                             ? baseTooltip

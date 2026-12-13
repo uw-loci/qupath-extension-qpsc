@@ -87,22 +87,22 @@ public class MacroImageController {
                     java.time.LocalDate.now());
             Tab transformTab = createTransformTab(transformManager, currentMicroscope, suggestedName);
             Label transformLabel = new Label("1. Transform");
-            transformLabel.setStyle(
-                    "-fx-text-fill: white; -fx-font-weight: bold; -fx-background-color: #3498db; -fx-padding: 5;");
+            transformLabel.setStyle("-fx-font-weight: bold; -fx-padding: 5;");
+            qupath.ext.qpsc.ui.style.Fill.STEP_BLUE.apply(transformLabel);
             transformTab.setGraphic(transformLabel);
 
             // Tab 2: Green Box Detection (with asterisk to show it needs visiting)
             Tab greenBoxTab = createGreenBoxTab(gui);
             Label greenBoxLabel = new Label("2. Green Box Detection *");
-            greenBoxLabel.setStyle(
-                    "-fx-text-fill: white; -fx-font-weight: bold; -fx-background-color: #27ae60; -fx-padding: 5;");
+            greenBoxLabel.setStyle("-fx-font-weight: bold; -fx-padding: 5;");
+            qupath.ext.qpsc.ui.style.Fill.STEP_GREEN.apply(greenBoxLabel);
             greenBoxTab.setGraphic(greenBoxLabel);
 
             // Tab 3: Tissue Threshold Settings (with asterisk to show it needs visiting)
             Tab thresholdTab = createThresholdTab(gui);
             Label thresholdLabel = new Label("3. Tissue Detection *");
-            thresholdLabel.setStyle(
-                    "-fx-text-fill: white; -fx-font-weight: bold; -fx-background-color: #e67e22; -fx-padding: 5;");
+            thresholdLabel.setStyle("-fx-font-weight: bold; -fx-padding: 5;");
+            qupath.ext.qpsc.ui.style.Fill.STEP_ORANGE.apply(thresholdLabel);
             thresholdTab.setGraphic(thresholdLabel);
 
             tabs.getTabs().addAll(transformTab, greenBoxTab, thresholdTab);

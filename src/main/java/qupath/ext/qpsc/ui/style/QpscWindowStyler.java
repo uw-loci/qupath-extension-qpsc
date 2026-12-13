@@ -80,6 +80,10 @@ public final class QpscWindowStyler {
     private static final String SELF = QpscWindowStyler.class.getName();
     private static final String QPSC = "qupath.ext.qpsc.";
 
+    /** Class prefixes whose windows get a set modality (QpscStyle.markWindowsShownBy), in registration order. */
+    private static final java.util.Map<String, ModalityIdentity> CALLER_MODALITY =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Package prefixes whose windows count as QPSC's: QPSC itself plus registered family members (PPM). */
     private static final java.util.List<String> FAMILY = new java.util.concurrent.CopyOnWriteArrayList<>(List.of(QPSC));
 
@@ -145,6 +149,30 @@ public final class QpscWindowStyler {
         }
     }
 
+    static void addCallerModality(String classPrefix, ModalityIdentity id) {
+        CALLER_MODALITY.put(classPrefix, id);
+        logger.info("Windows shown by {}* show modality '{}'", classPrefix, id.key());
+    }
+
+    static void removeCallerModality(String classPrefix) {
+        CALLER_MODALITY.remove(classPrefix);
+    }
+
+    /** The modality registered for the class that showed a window, or null; the longest prefix wins. */
+    static ModalityIdentity callerModality(List<String> classNames) {
+        String first = firstApplicationFrame(classNames);
+        if (first == null) {
+            return null;
+        }
+        String best = null;
+        for (String prefix : CALLER_MODALITY.keySet()) {
+            if (first.startsWith(prefix) && (best == null || prefix.length() > best.length())) {
+                best = prefix;
+            }
+        }
+        return best == null ? null : CALLER_MODALITY.get(best);
+    }
+
     static void removeFamilyPackage(String prefix) {
         if (!QPSC.equals(prefix)) {
             FAMILY.remove(prefix);
@@ -177,6 +205,20 @@ public final class QpscWindowStyler {
      * Frames of this class and of framework packages are skipped.
      */
     static Creator creatorOf(List<String> classNames) {
+        String c = firstApplicationFrame(classNames);
+        if (c == null) {
+            return Creator.NONE;
+        }
+        for (String member : FAMILY) {
+            if (c.startsWith(member)) {
+                return Creator.QPSC;
+            }
+        }
+        return Creator.OTHER;
+    }
+
+    /** The first class on the stack (innermost first) that is neither this class nor framework code. */
+    static String firstApplicationFrame(List<String> classNames) {
         for (String c : classNames) {
             if (c.startsWith(SELF)) {
                 continue;
@@ -188,17 +230,11 @@ public final class QpscWindowStyler {
                     break;
                 }
             }
-            if (framework) {
-                continue;
+            if (!framework) {
+                return c;
             }
-            for (String member : FAMILY) {
-                if (c.startsWith(member)) {
-                    return Creator.QPSC;
-                }
-            }
-            return Creator.OTHER;
         }
-        return Creator.NONE;
+        return null;
     }
 
     /** Whether a window is QPSC's, given who showed it. */
@@ -254,13 +290,21 @@ public final class QpscWindowStyler {
             return;
         }
         QpscStyle.mark(w);
+        DialogPane pane = w.getScene() == null ? null : QpscStyle.dialogPaneOf(w.getScene());
+        if (!QpscStyle.hasModalityMark(w, pane)) {
+            ModalityIdentity id = callerModality(stack);
+            if (id != null) {
+                w.getProperties().put(QpscStyle.KEY_MODALITY, id);
+            }
+        }
         style(stage);
     }
 
     /** Styles a QPSC stage and keeps it styled if its scene or root is replaced. */
     static void style(Stage stage) {
         boolean custom = stage.getStyle() == StageStyle.TRANSPARENT || stage.getStyle() == StageStyle.UNDECORATED;
-        if (custom && !QpscStyle.CUE_OWN.equals(stage.getProperties().get(QpscStyle.KEY_CUE))) {
+        DialogPane pane = stage.getScene() == null ? null : QpscStyle.dialogPaneOf(stage.getScene());
+        if (custom && !QpscStyle.CUE_OWN.equals(QpscStyle.cueMark(stage, pane))) {
             // A custom frame (the Acquisition Wizard) draws its own header; restyling its controls
             // would fight its inline styles. It opts in with markOwnCue once converted.
             logger.debug("Skipping custom-frame window '{}'", stage.getTitle());
@@ -282,8 +326,8 @@ public final class QpscWindowStyler {
         }
         DialogPane pane = QpscStyle.dialogPaneOf(scene);
         ObservableValue<ModalityIdentity> modality = QpscStyle.modalityFor(stage, pane);
-        boolean addCue = !QpscStyle.CUE_OWN.equals(stage.getProperties().get(QpscStyle.KEY_CUE))
-                && !QpscStyle.CUE_NONE.equals(stage.getProperties().get(QpscStyle.KEY_CUE));
+        Object cue = QpscStyle.cueMark(stage, pane);
+        boolean addCue = !QpscStyle.CUE_OWN.equals(cue) && !QpscStyle.CUE_NONE.equals(cue);
         if (pane != null) {
             if (addCue) {
                 cueDialogPane(stage, pane, modality);

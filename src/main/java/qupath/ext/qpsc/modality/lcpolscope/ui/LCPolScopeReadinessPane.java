@@ -32,7 +32,7 @@ public final class LCPolScopeReadinessPane extends VBox {
     public LCPolScopeReadinessPane() {
         super(4);
         Label heading = new Label("Ready to acquire?");
-        heading.getStyleClass().add("acq-strong");
+        heading.getStyleClass().add("q-strong");
         Button recheck = new Button("Recheck");
         recheck.setOnAction(e -> refresh());
         HBox top = new HBox(10, heading, recheck);
@@ -102,9 +102,9 @@ public final class LCPolScopeReadinessPane extends VBox {
     /** The text color class for a check's level (qpsc.css, acq-rail block). */
     private static String toneClass(Level level) {
         return switch (level) {
-            case OK -> "acq-ok-text";
-            case WARN -> "acq-warn-text";
-            case FAIL -> "acq-err-text";
+            case OK -> "q-tone-ok";
+            case WARN -> "q-tone-warn";
+            case FAIL -> "q-tone-err";
             case INFO -> "q-note";
         };
     }

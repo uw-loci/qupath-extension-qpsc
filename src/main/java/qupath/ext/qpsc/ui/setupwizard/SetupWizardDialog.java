@@ -139,8 +139,7 @@ public class SetupWizardDialog {
     private VBox buildSidebar() {
         VBox sb = new VBox(2);
         sb.setPadding(new Insets(20, 15, 20, 15));
-        sb.setStyle("-fx-background-color: derive(-fx-base, -10%); "
-                + "-fx-border-color: derive(-fx-base, -20%); -fx-border-width: 0 1 0 0;");
+        sb.getStyleClass().add("q-sidebar");
         sb.setPrefWidth(180);
 
         Label title = new Label("Steps");
@@ -222,7 +221,7 @@ public class SetupWizardDialog {
         HBox buttonBox = new HBox(10, errorLabel, backButton, nextButton, cancelButton);
         buttonBox.setAlignment(Pos.CENTER_RIGHT);
         buttonBox.setPadding(new Insets(10, 20, 15, 20));
-        buttonBox.setStyle("-fx-border-color: derive(-fx-base, -20%); -fx-border-width: 1 0 0 0;");
+        buttonBox.getStyleClass().add("q-rule-top");
 
         return buttonBox;
     }

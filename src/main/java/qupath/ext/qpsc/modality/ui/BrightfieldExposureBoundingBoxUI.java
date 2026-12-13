@@ -63,7 +63,7 @@ public class BrightfieldExposureBoundingBoxUI implements ModalityHandler.Boundin
         root = new VBox(5);
 
         Label title = new Label("Brightfield Exposure");
-        title.getStyleClass().add("acq-strong");
+        title.getStyleClass().add("q-strong");
 
         readoutLabel = new Label();
         readoutLabel.getStyleClass().add("acq-mono");
@@ -161,9 +161,9 @@ public class BrightfieldExposureBoundingBoxUI implements ModalityHandler.Boundin
         }
         readoutLabel.setText(sb.toString());
         boolean warn = exp.warning() && overrideMs == null;
-        readoutLabel.getStyleClass().remove("acq-err-text");
+        readoutLabel.getStyleClass().remove("q-tone-err");
         if (warn) {
-            readoutLabel.getStyleClass().add("acq-err-text");
+            readoutLabel.getStyleClass().add("q-tone-err");
         }
     }
 

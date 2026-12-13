@@ -50,7 +50,7 @@ public class NoiseStatsPanel extends TitledPane {
 
     private static final String GREEN_STYLE = "q-ls-ch-green";
     private static final String BLUE_STYLE = "q-ls-ch-blue";
-    private static final String MONO_STYLE = "q-ls-muted";
+    private static final String MONO_STYLE = "q-tone-muted";
 
     private final Button measureButton;
     private final Label measureStatus;
@@ -105,7 +105,7 @@ public class NoiseStatsPanel extends TitledPane {
         measureButton.setOnAction(e -> runMultiFrameMeasurement());
 
         measureStatus = new Label("");
-        setStatusClass("q-ls-muted");
+        setStatusClass("q-tone-muted");
 
         HBox buttonRow = new HBox(10, measureButton, measureStatus);
         buttonRow.setAlignment(Pos.CENTER_LEFT);
@@ -203,7 +203,7 @@ public class NoiseStatsPanel extends TitledPane {
     private void runMultiFrameMeasurement() {
         measureButton.setDisable(true);
         measureStatus.setText("Measuring...");
-        setStatusClass("q-ls-muted");
+        setStatusClass("q-tone-muted");
 
         Thread thread = new Thread(() -> {
             try {
@@ -221,14 +221,14 @@ public class NoiseStatsPanel extends TitledPane {
                     greenSnr.setText(String.format("%.1f", result.greenSNR()));
                     blueSnr.setText(String.format("%.1f", result.blueSNR()));
                     measureStatus.setText("Temporal (10 frames)");
-                    setStatusClass("q-ls-ok");
+                    setStatusClass("q-tone-ok");
                     measureButton.setDisable(false);
                 });
             } catch (Exception e) {
                 logger.error("Failed to measure noise: {}", e.getMessage());
                 Platform.runLater(() -> {
                     measureStatus.setText("Error: " + e.getMessage());
-                    setStatusClass("q-ls-err");
+                    setStatusClass("q-tone-err");
                     measureButton.setDisable(false);
                 });
             }
@@ -239,17 +239,17 @@ public class NoiseStatsPanel extends TitledPane {
 
     private static void setChannelClass(Label label, String cls) {
         label.getStyleClass().removeAll(RED_STYLE, GREEN_STYLE, BLUE_STYLE, MONO_STYLE);
-        label.getStyleClass().addAll(cls, "q-ls-bold");
+        label.getStyleClass().addAll(cls, "q-strong");
     }
 
     private void setStatusClass(String cls) {
-        measureStatus.getStyleClass().removeAll("q-ls-muted", "q-ls-ok", "q-ls-err");
+        measureStatus.getStyleClass().removeAll("q-tone-muted", "q-tone-ok", "q-tone-err");
         measureStatus.getStyleClass().add(cls);
     }
 
     private static Label createHeaderLabel(String text) {
         Label label = new Label(text);
-        label.getStyleClass().addAll("q-ls-bold", "q-ls-muted");
+        label.getStyleClass().addAll("q-strong", "q-tone-muted");
         return label;
     }
 

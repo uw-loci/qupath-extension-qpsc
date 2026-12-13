@@ -1136,7 +1136,7 @@ abstract class AcquisitionDialogBuilder<R> {
         timeLapseOrderNote = new Label();
         timeLapseOrderNote.setWrapText(true);
         timeLapseOrderNote.setMaxWidth(420);
-        timeLapseOrderNote.getStyleClass().add("acq-warn-text");
+        timeLapseOrderNote.getStyleClass().add("q-tone-warn");
         timeLapseOrderNote.managedProperty().bind(timeLapseOrderNote.visibleProperty());
         timeLapseOrderCombo.valueProperty().addListener((obs, o, n) -> {
             if (n != null) {
@@ -1561,7 +1561,7 @@ abstract class AcquisitionDialogBuilder<R> {
             PersistentPreferences.setAcqLoopOrder(family, chosen);
         });
         loopOrderLabel = new Label("Loop order:");
-        loopOrderLabel.getStyleClass().add("acq-strong");
+        loopOrderLabel.getStyleClass().add("q-strong");
         // One under the other: side by side, the PPM labels were wider than the window at 80 %.
         VBox loopOrderRadios = new VBox(6, loopOrderInnerZRadio, loopOrderInnerAltRadio);
         loopOrderRow = new VBox(4, loopOrderLabel, loopOrderRadios);

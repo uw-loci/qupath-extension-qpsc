@@ -26,6 +26,7 @@ import qupath.ext.qpsc.ui.QpscWindows;
 import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.alignment.SiftAutoAlignHelper;
+import qupath.ext.qpsc.ui.style.Fill;
 import qupath.fx.dialogs.Dialogs;
 import qupath.lib.gui.QuPathGUI;
 import qupath.lib.images.ImageData;
@@ -591,7 +592,7 @@ public class SingleTileRefinement {
         HBox newAlignmentBox;
         if (batchAbort != null) {
             Button abortBatchButton = new Button("Abort Batch");
-            abortBatchButton.setStyle("-fx-base: #b00020; -fx-text-fill: white;");
+            Fill.DANGER.apply(abortBatchButton);
             abortBatchButton.setTooltip(new Tooltip(
                     "Stop the whole multi-slide batch. Keeps this slide's current alignment; no further slots run."));
             abortBatchButton.setOnAction(e -> {

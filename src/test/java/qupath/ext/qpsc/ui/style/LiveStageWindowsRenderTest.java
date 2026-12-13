@@ -19,7 +19,6 @@ import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import qupath.ext.qpsc.ui.liveviewer.LiveTone;
 import qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow;
 import qupath.ext.qpsc.ui.stagemap.StageMapWindow;
 import qupath.ext.qpsc.ui.style.ModalityColors.Theme;
@@ -128,7 +127,7 @@ class LiveStageWindowsRenderTest {
         rgb.setManaged(true);
         Label mean = (Label) get(hv, "meanLabel");
         mean.setText("Mean: R=255.0  G=255.0  B=255.0  |  Sat: R=100.0%  G=100.0%  B=100.0%");
-        LiveTone.ERR.apply(mean);
+        Tone.ERR.apply(mean);
     }
 
     /**

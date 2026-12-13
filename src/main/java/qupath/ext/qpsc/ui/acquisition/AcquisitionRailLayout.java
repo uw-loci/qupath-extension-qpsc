@@ -32,7 +32,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
-import javafx.stage.Window;
 import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
 import qupath.ext.qpsc.acquisition.StagePositionManager;
@@ -120,24 +119,11 @@ final class AcquisitionRailLayout {
         band = help == null ? new ModalityBand(title, subtitle) : new ModalityBand(title, subtitle, help);
         pane.setHeader(band);
         // The band is this window's modality cue; the styler adds the stylesheet only.
-        Window w = pane.getScene() != null ? pane.getScene().getWindow() : null;
-        if (w != null) {
-            QpscStyle.markOwnCue(w);
-        }
-        dialog.addEventHandler(DialogEvent.DIALOG_SHOWING, e -> {
-            if (pane.getScene() != null) {
-                QpscStyle.markOwnCue(pane.getScene().getWindow());
-            }
-        });
+        QpscStyle.markOwnCue(dialog);
 
         pinned.getStyleClass().addAll("q-body", "acq-pinned");
         pinned.setMinHeight(Region.USE_PREF_SIZE);
-        Node scroll = rail.getCenter();
-        rail.setCenter(null);
-        VBox column = new VBox(scroll, pinned);
-        VBox.setVgrow(scroll, Priority.ALWAYS);
-        column.setMinWidth(0);
-        rail.setCenter(column);
+        rail.setFooter(pinned);
 
         summaryGrid.getStyleClass().add("acq-summary");
         summaryGrid.setHgap(12);

@@ -2529,9 +2529,13 @@ public class AutofocusEditorWorkflow {
                     }
                     if (ok) {
                         targetMap.put(key, list);
-                        for (TextField tf : fields) tf.setStyle("");
+                        for (TextField tf : fields) tf.getStyleClass().remove("q-invalid");
                     } else {
-                        for (TextField tf : fields) tf.setStyle("-fx-border-color: #F44336;");
+                        for (TextField tf : fields) {
+                            if (!tf.getStyleClass().contains("q-invalid")) {
+                                tf.getStyleClass().add("q-invalid");
+                            }
+                        }
                     }
                 };
                 for (TextField tf : fields) {

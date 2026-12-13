@@ -63,6 +63,7 @@ import qupath.ext.qpsc.ui.acquisition.SaturationSummaryDialog;
 import qupath.ext.qpsc.ui.components.WorkflowDialogs;
 import qupath.ext.qpsc.ui.stagemap.StageInsert;
 import qupath.ext.qpsc.ui.stagemap.StageMapWindow;
+import qupath.ext.qpsc.ui.style.Fill;
 import qupath.ext.qpsc.utilities.ImageMetadataManager;
 import qupath.fx.dialogs.Dialogs;
 import qupath.lib.gui.QuPathGUI;
@@ -508,9 +509,8 @@ public final class MultiSlideExistingImageWorkflow {
         abortBtn.setTooltip(
                 new Tooltip("Stop the whole batch. If an acquisition is running you will be asked to confirm; "
                         + "captured tiles are kept, the current tile is discarded."));
-        // Red to mark the destructive action (acq-danger in qpsc.css); anchored to the footer's
-        // right edge.
-        abortBtn.getStyleClass().add("acq-danger");
+        // Red to mark the destructive action; anchored to the footer's right edge.
+        Fill.DANGER.apply(abortBtn);
         // Always clickable: never added to the disabled-during-run set, so the operator can
         // halt the whole batch at any point. The Abort All handler is wired below (after the
         // driver buttons exist), since a mid-acquire abort disables them while canceling.
@@ -672,13 +672,13 @@ public final class MultiSlideExistingImageWorkflow {
             }
             int step;
             if (anyNeedsSetup) {
-                nextStepPulse.highlight(setUpAllBtn, "#1565C0"); // Step 1
+                nextStepPulse.highlight(setUpAllBtn, Fill.STEP_BLUE); // Step 1
                 step = 0;
             } else if (anySetUp) {
-                nextStepPulse.highlight(acquireAllBtn, "#1565C0"); // Step 2
+                nextStepPulse.highlight(acquireAllBtn, Fill.STEP_BLUE); // Step 2
                 step = 1;
             } else {
-                nextStepPulse.highlight(finishBtn, "#2E7D32"); // all terminal -> Finish
+                nextStepPulse.highlight(finishBtn, Fill.STEP_GREEN); // all terminal -> Finish
                 step = 2;
             }
             // On the transition into "Step 2 ready" (setup finished, nothing acquiring yet), re-open
@@ -926,21 +926,21 @@ public final class MultiSlideExistingImageWorkflow {
         Label banner = new Label("SETUP PASS - " + carrier.getName());
         HBox.setHgrow(banner, Priority.ALWAYS);
         banner.setMaxWidth(Double.MAX_VALUE);
-        banner.setStyle(
-                "-fx-background-color: #1565c0; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 6 12 6 12;");
+        banner.setStyle("-fx-font-weight: bold; -fx-padding: 6 12 6 12;");
 
         // Collapse toggle: shrink the panel to just this banner so it is out of the way while the
         // operator performs (and checks) per-slide alignment in the Stage Map / refinement dialogs.
         // Standard window chrome stays, so the thin collapsed bar is still draggable/closable, and
         // Abort Batch remains available inside the refinement dialog while collapsed.
         Button collapseBtn = new Button("Collapse");
-        collapseBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: white; -fx-font-weight: bold;");
+        // The button takes the banner's fill, so it reads as part of the bar.
+        Fill.STEP_BLUE.apply(collapseBtn);
         collapseBtn.setTooltip(
                 new Tooltip("Collapse this panel to a thin bar so it does not cover the alignment views. "
                         + "Click again to expand."));
         HBox bannerRow = new HBox(banner, collapseBtn);
         bannerRow.setAlignment(Pos.CENTER_LEFT);
-        bannerRow.setStyle("-fx-background-color: #1565c0;");
+        Fill.STEP_BLUE.apply(bannerRow);
 
         VBox topBox = new VBox(6, bannerRow, header);
         topBox.setPadding(new Insets(12, 12, 4, 12));
@@ -953,9 +953,9 @@ public final class MultiSlideExistingImageWorkflow {
         manualHint.setWrapText(true);
         manualHint.setMaxWidth(560);
         manualHint.setMinHeight(Region.USE_PREF_SIZE);
-        manualHint.setStyle("-fx-font-weight: bold; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
+        manualHint.getStyleClass().add("q-step-green");
         VBox slotsContent = new VBox(8, manualHint, grid);
-        slotsContent.setStyle("-fx-border-color: #2E7D32; -fx-border-width: 2; -fx-border-radius: 6; -fx-padding: 10;");
+        slotsContent.getStyleClass().add("q-frame-step-green");
         TitledPane slotsSection = SectionBuilder.section("Slots", true, slotsContent);
         slotsSection.setTooltip(new Tooltip("Every slide in the holder, its status, and per-row controls."));
 
@@ -1073,13 +1073,13 @@ public final class MultiSlideExistingImageWorkflow {
         // Finish / Abort row. The blue frame pairs with the green MANUAL Slots section above: blue
         // = run every slide unattended, green = drive one slide by hand.
         Label autoTitle = new Label("AUTOMATED RUN -- every slide in the holder");
-        autoTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: " + ThemeColors.INFO + ";");
+        autoTitle.getStyleClass().add("q-step-blue");
 
         HBox stepRow = new HBox(10, setUpAllBtn, acquireAllBtn);
         stepRow.setAlignment(Pos.CENTER_LEFT);
 
         VBox autoBox = new VBox(8, autoTitle, stepRow, stopAfterCurrent, estimateLabel);
-        autoBox.setStyle("-fx-border-color: #1565C0; -fx-border-width: 2; -fx-border-radius: 6; -fx-padding: 10;");
+        autoBox.getStyleClass().add("q-frame-step-blue");
 
         Region footerSpacer = new Region();
         HBox.setHgrow(footerSpacer, Priority.ALWAYS);
@@ -1089,7 +1089,7 @@ public final class MultiSlideExistingImageWorkflow {
         VBox footer = new VBox(8, autoBox, finishRow);
 
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: -fx-base;");
+        root.getStyleClass().add("q-window-bg");
         root.setTop(topBox);
         root.setCenter(scroll);
         root.setBottom(footer);

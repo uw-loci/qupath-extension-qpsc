@@ -142,7 +142,7 @@ public final class BackgroundProfilesDialog {
             @Override
             protected void updateItem(BackgroundProfile p, boolean empty) {
                 super.updateItem(p, empty);
-                getStyleClass().remove("q-wbg-strong");
+                getStyleClass().remove("q-strong");
                 if (empty || p == null) {
                     setText(null);
                     return;
@@ -150,7 +150,7 @@ public final class BackgroundProfilesDialog {
                 boolean active = p.id().equals(BackgroundProfiles.activeId());
                 setText(p.displayName() + (active ? "   (active)" : ""));
                 if (active) {
-                    getStyleClass().add("q-wbg-strong");
+                    getStyleClass().add("q-strong");
                 }
             }
         });
@@ -532,12 +532,12 @@ public final class BackgroundProfilesDialog {
             okButton.setDisable(idProblem != null);
             if (idProblem != null) {
                 problems.setText(idProblem + (warnings.isEmpty() ? "" : "\n" + String.join("\n", warnings)));
-                problems.getStyleClass().removeAll("q-wbg-err-text", "q-wbg-warn-text");
-                problems.getStyleClass().add("q-wbg-err-text");
+                problems.getStyleClass().removeAll("q-tone-err", "q-tone-warn");
+                problems.getStyleClass().add("q-tone-err");
             } else if (!warnings.isEmpty()) {
                 problems.setText(String.join("\n", warnings));
-                problems.getStyleClass().removeAll("q-wbg-err-text", "q-wbg-warn-text");
-                problems.getStyleClass().add("q-wbg-warn-text");
+                problems.getStyleClass().removeAll("q-tone-err", "q-tone-warn");
+                problems.getStyleClass().add("q-tone-warn");
             } else {
                 problems.setText("");
             }

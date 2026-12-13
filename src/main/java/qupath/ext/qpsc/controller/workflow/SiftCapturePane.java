@@ -16,6 +16,7 @@ import qupath.ext.qpsc.service.microscope.MountedHardware;
 import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UserErrors;
 import qupath.ext.qpsc.ui.alignment.SiftAutoAlignHelper;
+import qupath.ext.qpsc.ui.style.Fill;
 import qupath.lib.gui.QuPathGUI;
 import qupath.lib.objects.PathObject;
 
@@ -137,7 +138,7 @@ class SiftCapturePane extends VBox {
 
         siftButton = new Button("Auto-Align (SIFT)");
         // Amber = the "SIFT" step in the numbered alignment-step list (matches its step label).
-        siftButton.setStyle("-fx-font-weight: bold; -fx-base: #E65100; -fx-text-fill: white;");
+        Fill.STEP_ORANGE.apply(siftButton);
         siftButton.setTooltip(new Tooltip("Run SIFT to snap the stage to the selected tile automatically."));
         siftButton.setOnAction(e -> runSift(false, confidenceThreshold));
 
@@ -149,7 +150,7 @@ class SiftCapturePane extends VBox {
         captureButton = new Button(captureLabel);
         captureButton.setDefaultButton(true);
         // Teal = the "Add reference point" / capture step in the numbered step list.
-        captureButton.setStyle("-fx-font-weight: bold; -fx-base: #00695C; -fx-text-fill: white;");
+        Fill.STEP_TEAL.apply(captureButton);
         captureButton.setTooltip(new Tooltip("Record the current stage position for this reference point."));
         captureButton.setOnAction(e -> captureStagePosition());
         captureButton.setDisable(gateCaptureOnSift);
@@ -188,7 +189,7 @@ class SiftCapturePane extends VBox {
 
         // Guide the next action: pulse SIFT first; runSift moves the pulse to Capture on a good
         // match. Clear the pulse whenever the pane finishes (capture / skip / auto-accept).
-        pulse.highlight(siftButton, "#E65100");
+        pulse.highlight(siftButton, Fill.STEP_ORANGE);
         resultFuture.whenComplete((r, ex) -> Platform.runLater(pulse::clear));
     }
 
@@ -272,10 +273,10 @@ class SiftCapturePane extends VBox {
                                     } else {
                                         if (validMatch) {
                                             // Good match -- point the operator at Capture / Add reference point.
-                                            pulse.highlight(captureButton, "#00695C");
+                                            pulse.highlight(captureButton, Fill.STEP_TEAL);
                                         } else {
                                             // No usable match -- keep pointing at SIFT (nudge + re-run).
-                                            pulse.highlight(siftButton, "#E65100");
+                                            pulse.highlight(siftButton, Fill.STEP_ORANGE);
                                         }
                                         // Whether this pane has to drive itself is a property of the
                                         // BATCH, not of how SIFT happened to be started. Gating it on
@@ -328,7 +329,7 @@ class SiftCapturePane extends VBox {
                                                 + " -- nudge manually, then Capture.");
                                     }
                                     siftButton.setDisable(false);
-                                    pulse.highlight(siftButton, "#E65100");
+                                    pulse.highlight(siftButton, Fill.STEP_ORANGE);
                                     if (qupath.ext.qpsc.ui.acquisition.AutoAdvanceController.isArmed()) {
                                         // Same hand-back as a below-threshold match. Without it a SIFT
                                         // that THREW (socket dropped, region file missing) leaves the
@@ -376,7 +377,7 @@ class SiftCapturePane extends VBox {
             widerButton.setText(String.format("Search wider (%.0f mm)", wider / 1000.0));
             widerButton.setVisible(true);
             widerButton.setManaged(true);
-            pulse.highlight(widerButton, "#E65100");
+            pulse.highlight(widerButton, Fill.STEP_ORANGE);
         } else {
             siftResultLabel.setText("SIFT found no match even within " + searched + " of where the alignment puts "
                     + "this tile. The slide may have moved since it was aligned: move the stage onto the tile "

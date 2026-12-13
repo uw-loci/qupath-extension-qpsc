@@ -15,6 +15,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import qupath.ext.qpsc.service.microscope.FrameData;
+import qupath.ext.qpsc.ui.style.Tone;
 
 /**
  * Histogram display with min/max contrast sliders and FullRange/AutoScale buttons.
@@ -361,7 +362,7 @@ public class HistogramView extends VBox {
             if (channels == 1) {
                 double satPct = 100.0 * satR / pixelCount;
                 meanLabel.setText(String.format("Mean: %.1f  |  Sat: %.1f%%", (double) sumR / pixelCount, satPct));
-                (satPct > 1.0 ? LiveTone.ERR : LiveTone.MUTED).apply(meanLabel);
+                (satPct > 1.0 ? Tone.ERR : Tone.MUTED).apply(meanLabel);
             } else {
                 double satPctR = 100.0 * satR / pixelCount;
                 double satPctG = 100.0 * satG / pixelCount;
@@ -375,7 +376,7 @@ public class HistogramView extends VBox {
                         satPctR,
                         satPctG,
                         satPctB));
-                (anySaturated ? LiveTone.ERR : LiveTone.MUTED).apply(meanLabel);
+                (anySaturated ? Tone.ERR : Tone.MUTED).apply(meanLabel);
             }
         }
 

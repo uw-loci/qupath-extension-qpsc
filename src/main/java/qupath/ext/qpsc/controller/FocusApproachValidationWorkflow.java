@@ -34,6 +34,7 @@ import qupath.ext.qpsc.ui.QpscWindows;
 import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.UserErrors;
+import qupath.ext.qpsc.ui.style.Fill;
 import qupath.lib.gui.QuPathGUI;
 
 /**
@@ -498,7 +499,7 @@ public final class FocusApproachValidationWorkflow {
         bar.setPrefWidth(460);
 
         Button cancelButton = new Button("CANCEL - stop the scan");
-        cancelButton.setStyle("-fx-base: #c62828; -fx-font-weight: bold;");
+        Fill.DANGER.apply(cancelButton);
         Runnable abort = () -> {
             cancelled[0] = true;
             status.setText("Canceling -- sending abort and returning to the safe Z...");

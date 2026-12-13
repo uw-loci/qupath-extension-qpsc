@@ -98,7 +98,7 @@ public class PPMBoundingBoxUI implements ModalityHandler.BoundingBoxUI, qupath.e
         this.minusTick = defaultMinus;
 
         Label label = new Label("PPM Polarization Angles:");
-        label.getStyleClass().add("acq-strong");
+        label.getStyleClass().add("q-strong");
 
         // Angle selection (front-loaded here so nothing pops per image / per slide).
         Label selLabel = new Label("Angles to acquire:");

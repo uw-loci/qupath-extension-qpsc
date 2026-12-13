@@ -681,7 +681,7 @@ public class ExistingImageAcquisitionController {
             Label iconLabel = new Label();
             Label textLabel = new Label();
             textLabel.setWrapText(true);
-            iconLabel.getStyleClass().add("acq-strong");
+            iconLabel.getStyleClass().add("q-strong");
 
             if (hasOpenProject) {
                 banner(variantBanner, "acq-ok");
@@ -708,7 +708,7 @@ public class ExistingImageAcquisitionController {
                 folderField.setVisible(false);
 
                 Label projectLabel = new Label(existingProjectName);
-                projectLabel.getStyleClass().add("acq-strong");
+                projectLabel.getStyleClass().add("q-strong");
                 grid.add(new Label("Project:"), 0, row);
                 grid.add(projectLabel, 1, row);
             }
@@ -824,7 +824,7 @@ public class ExistingImageAcquisitionController {
             Label slideAlignmentInfo = new Label(
                     "This image has stage coordinates from QPSC acquisition. " + "No scanner alignment needed.");
             slideAlignmentInfo.setWrapText(true);
-            slideAlignmentInfo.getStyleClass().addAll("acq-ok-text", "acq-small");
+            slideAlignmentInfo.getStyleClass().addAll("q-tone-ok", "acq-small");
             slideAlignmentInfo.setPadding(new Insets(4, 0, 0, 20));
             slideAlignmentInfo.setVisible(hasSlideAlignment && useExistingRadio.isSelected());
             slideAlignmentInfo.setManaged(hasSlideAlignment && useExistingRadio.isSelected());
@@ -1348,13 +1348,13 @@ public class ExistingImageAcquisitionController {
             presetAgeLabel.setText(AlignmentHelper.presetAgeText(preset));
             String tone =
                     switch (AlignmentHelper.ageBand(AlignmentHelper.ageInDays(preset))) {
-                        case CURRENT -> "acq-ok-text";
-                        case AGING -> "acq-warn-text";
-                        case OLD -> "acq-err-text";
-                        case UNKNOWN -> "acq-muted-text";
+                        case CURRENT -> "q-tone-ok";
+                        case AGING -> "q-tone-warn";
+                        case OLD -> "q-tone-err";
+                        case UNKNOWN -> "q-tone-muted";
                     };
-            presetAgeLabel.getStyleClass().removeAll("acq-ok-text", "acq-warn-text", "acq-err-text", "acq-muted-text");
-            presetAgeLabel.getStyleClass().addAll(tone, "acq-small", "acq-strong");
+            presetAgeLabel.getStyleClass().removeAll("q-tone-ok", "q-tone-warn", "q-tone-err", "q-tone-muted");
+            presetAgeLabel.getStyleClass().addAll(tone, "acq-small", "q-strong");
         }
 
         private void updateRefinementRecommendation() {
@@ -1695,11 +1695,11 @@ public class ExistingImageAcquisitionController {
 
             // Style based on age
             banner(banner, isOutdated ? "acq-note" : "acq-info");
-            String toneText = isOutdated ? "acq-warn-text" : "acq-info-text";
+            String toneText = isOutdated ? "q-tone-warn" : "q-tone-info";
 
             // Icon
             Label iconLabel = new Label(isOutdated ? "[!]" : "[*]");
-            iconLabel.getStyleClass().addAll(toneText, "acq-strong");
+            iconLabel.getStyleClass().addAll(toneText, "q-strong");
 
             // Message
             VBox messageBox = new VBox(2);
@@ -1708,7 +1708,7 @@ public class ExistingImageAcquisitionController {
             String titleText =
                     isOutdated ? "Previously Refined Alignment May Be Outdated" : "Using Previously Refined Alignment";
             Label titleLabel = new Label(titleText);
-            titleLabel.getStyleClass().addAll(toneText, "acq-strong");
+            titleLabel.getStyleClass().addAll(toneText, "q-strong");
 
             // Date with age indicator
             String ageText;

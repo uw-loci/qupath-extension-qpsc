@@ -64,7 +64,9 @@ import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.service.microscope.MountedHardware;
 import qupath.ext.qpsc.state.ModalityState;
 import qupath.ext.qpsc.ui.UIFunctions;
+import qupath.ext.qpsc.ui.style.Fill;
 import qupath.ext.qpsc.ui.style.StatusFooter;
+import qupath.ext.qpsc.ui.style.Tone;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.lib.gui.QuPathGUI;
 
@@ -107,11 +109,11 @@ public class LiveViewerWindow {
     /** How long the Stop button waits for the run to end before it can be pressed again. */
     private static final long STOP_RETRY_AFTER_MS = 30_000;
 
-    /** Button state classes (qpsc.css, block phase2:live-stage): filled ok / danger / busy. */
-    static final String STATE_ON = "q-ls-on";
+    /** Button states: filled ok (Live on), danger (Stop, Cancel), busy (microscope focusing). */
+    static final Fill STATE_ON = Fill.OK;
 
-    static final String STATE_DANGER = "q-ls-danger";
-    static final String STATE_BUSY = "q-ls-busy";
+    static final Fill STATE_DANGER = Fill.DANGER;
+    static final Fill STATE_BUSY = Fill.BUSY;
     private javafx.animation.Timeline acquisitionWatch;
 
     /** Stops the autofocus feed when the window closes. */
@@ -1063,7 +1065,7 @@ public class LiveViewerWindow {
 
         // Toolbar with Live toggle button and display scale selector
         liveToggleButton = new Button("Live: OFF");
-        liveToggleButton.getStyleClass().add("q-ls-strong");
+        liveToggleButton.getStyleClass().add("q-strong");
         updateLiveButtonStyle(false);
         liveToggleButton.setOnAction(e -> toggleLiveMode());
 
@@ -1371,7 +1373,7 @@ public class LiveViewerWindow {
         statusLabel = new Label("Ready - press Live to start");
         statusLabel.getStyleClass().add("q-ls-mono");
         fovLabel = new Label("FoV: --");
-        fovLabel.getStyleClass().addAll("q-ls-mono", "q-ls-bold");
+        fovLabel.getStyleClass().addAll("q-ls-mono", "q-strong");
         cursorLabel = new Label("Pixel: --");
         cursorLabel.getStyleClass().add("q-ls-mono");
         Region statusSpacer = new Region();
@@ -1639,24 +1641,18 @@ public class LiveViewerWindow {
     }
 
     /**
-     * Puts one filled state on a button (qpsc.css block phase2:live-stage), or none.
+     * Puts one filled state on a button, or none.
      *
      * @param button the button
      * @param state {@link #STATE_ON}, {@link #STATE_DANGER}, {@link #STATE_BUSY}, or null for plain
      */
-    static void setButtonState(Button button, String state) {
-        button.getStyleClass().removeAll(STATE_ON, STATE_DANGER, STATE_BUSY);
-        if (state != null) {
-            button.getStyleClass().add(state);
-        }
+    static void setButtonState(Button button, Fill state) {
+        Fill.set(button, state);
     }
 
     /** FoV readout in the error color (no config, unknown objective, no pixel size) or plain. */
     private void setFovError(boolean error) {
-        fovLabel.getStyleClass().remove("q-ls-err");
-        if (error) {
-            fovLabel.getStyleClass().add("q-ls-err");
-        }
+        (error ? Tone.ERR : Tone.NORMAL).apply(fovLabel);
     }
 
     /** Footer connection state: either socket connected counts as connected. FX thread. */

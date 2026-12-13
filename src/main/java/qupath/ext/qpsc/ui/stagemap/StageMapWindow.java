@@ -38,7 +38,7 @@ import qupath.ext.qpsc.project.QPProjectFunctions;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.UserErrors;
-import qupath.ext.qpsc.ui.liveviewer.LiveTone;
+import qupath.ext.qpsc.ui.style.Tone;
 import qupath.ext.qpsc.utilities.AffineTransformManager;
 import qupath.ext.qpsc.utilities.DocumentationHelper;
 import qupath.ext.qpsc.utilities.ImageMetadataManager;
@@ -634,7 +634,7 @@ public class StageMapWindow {
 
         slideFrameWarningLabel = new Label();
         slideFrameWarningLabel.setWrapText(true);
-        slideFrameWarningLabel.getStyleClass().addAll("q-ls-warn", "q-ls-bold");
+        slideFrameWarningLabel.getStyleClass().addAll("q-tone-warn", "q-strong");
         slideFrameWarningLabel.setVisible(false);
         slideFrameWarningLabel.setManaged(false);
         canvas.setMacroCoverageListener(gap -> Platform.runLater(() -> updateSlideFrameWarning(gap)));
@@ -747,7 +747,7 @@ public class StageMapWindow {
 
         // Movement direction warning label - shows when Live View controls move opposite to expected
         movementWarningLabel = new Label();
-        movementWarningLabel.getStyleClass().addAll("q-ls-warn", "q-ls-bold");
+        movementWarningLabel.getStyleClass().addAll("q-tone-warn", "q-strong");
         movementWarningLabel.setVisible(false);
         movementWarningLabel.setManaged(false);
 
@@ -1019,7 +1019,7 @@ public class StageMapWindow {
                         () -> {
                             reloadConfiguration();
                             statusLabel.setText("Stage limits saved");
-                            LiveTone.OK.apply(statusLabel);
+                            Tone.OK.apply(statusLabel);
                         }));
     }
 
@@ -1284,7 +1284,7 @@ public class StageMapWindow {
             InsertCalibrationDialog.show(stage, configPath, selected.getId(), selected.getName(), insertConfig, () -> {
                 reloadConfiguration();
                 statusLabel.setText("Insert calibration saved");
-                LiveTone.OK.apply(statusLabel);
+                Tone.OK.apply(statusLabel);
             });
         } catch (Exception e) {
             logger.error("Insert calibration failed: {}", e.getMessage(), e);
@@ -1301,7 +1301,7 @@ public class StageMapWindow {
             String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
             if (configPath == null || configPath.isEmpty()) {
                 statusLabel.setText("No config file set");
-                LiveTone.ERR.apply(statusLabel);
+                Tone.ERR.apply(statusLabel);
                 return;
             }
 
@@ -1346,17 +1346,17 @@ public class StageMapWindow {
 
             if (serverReconfigOk) {
                 statusLabel.setText("Config reloaded");
-                LiveTone.OK.apply(statusLabel);
+                Tone.OK.apply(statusLabel);
             } else {
                 statusLabel.setText("Config reloaded (server reconfig failed)");
-                LiveTone.ERR.apply(statusLabel);
+                Tone.ERR.apply(statusLabel);
             }
             logger.info("Configuration reloaded from: {}", configPath);
 
         } catch (Exception e) {
             logger.error("Failed to reload configuration: {}", e.getMessage(), e);
             statusLabel.setText("Reload failed");
-            LiveTone.ERR.apply(statusLabel);
+            Tone.ERR.apply(statusLabel);
         }
     }
 
@@ -1376,7 +1376,7 @@ public class StageMapWindow {
     @SuppressWarnings("unchecked")
     private void loadAndPaintAcquisitions() {
         statusLabel.setText("Loading acquisitions...");
-        LiveTone.MUTED.apply(statusLabel);
+        Tone.MUTED.apply(statusLabel);
 
         Thread loader = new Thread(
                 () -> {
@@ -1385,7 +1385,7 @@ public class StageMapWindow {
                         if (gui == null || gui.getProject() == null) {
                             Platform.runLater(() -> {
                                 statusLabel.setText("No project open");
-                                LiveTone.ERR.apply(statusLabel);
+                                Tone.ERR.apply(statusLabel);
                                 showAcquisitionsCheckbox.setSelected(false);
                             });
                             return;
@@ -1515,13 +1515,13 @@ public class StageMapWindow {
                                 statusLabel.setText("No acquisitions from "
                                         + (activeForStatus == null ? "this microscope" : activeForStatus)
                                         + " (" + finalSkippedOther + " from another microscope)");
-                                LiveTone.MUTED.apply(statusLabel);
+                                Tone.MUTED.apply(statusLabel);
                             } else if (nothingButImports) {
                                 statusLabel.setText("No acquisitions yet (imported slides only)");
-                                LiveTone.MUTED.apply(statusLabel);
+                                Tone.MUTED.apply(statusLabel);
                             } else {
                                 statusLabel.setText(finalCount + " acquisitions loaded");
-                                LiveTone.OK.apply(statusLabel);
+                                Tone.OK.apply(statusLabel);
                             }
                         });
 
@@ -1529,7 +1529,7 @@ public class StageMapWindow {
                         logger.error("Failed to load acquisition thumbnails: {}", e.getMessage(), e);
                         Platform.runLater(() -> {
                             statusLabel.setText("Load failed");
-                            LiveTone.ERR.apply(statusLabel);
+                            Tone.ERR.apply(statusLabel);
                             showAcquisitionsCheckbox.setSelected(false);
                         });
                     }
@@ -1582,8 +1582,8 @@ public class StageMapWindow {
 
     /** Target readout: the info color for a reachable target, the warning color outside the insert. */
     private void setTargetLegal(boolean legal) {
-        targetLabel.getStyleClass().removeAll("q-ls-info", "q-ls-warn");
-        targetLabel.getStyleClass().add(legal ? "q-ls-info" : "q-ls-warn");
+        targetLabel.getStyleClass().removeAll("q-tone-info", "q-tone-warn");
+        targetLabel.getStyleClass().add(legal ? "q-tone-info" : "q-tone-warn");
     }
 
     private HBox buildBottomBar() {
@@ -1591,7 +1591,7 @@ public class StageMapWindow {
         bottomBar.getStyleClass().add("q-ls-map-bar");
 
         positionLabel = new Label("Position: -- , --");
-        positionLabel.getStyleClass().addAll("q-ls-mono", "q-ls-muted");
+        positionLabel.getStyleClass().addAll("q-ls-mono", "q-tone-muted");
 
         targetLabel = new Label("");
         targetLabel.getStyleClass().add("q-ls-mono");
@@ -1663,7 +1663,7 @@ public class StageMapWindow {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         statusLabel = new Label("");
-        LiveTone.MUTED.apply(statusLabel);
+        Tone.MUTED.apply(statusLabel);
 
         bottomBar
                 .getChildren()
@@ -1816,7 +1816,7 @@ public class StageMapWindow {
         } catch (Exception e) {
             logger.error("Error loading insert configurations: {}", e.getMessage(), e);
             statusLabel.setText("Config error");
-            LiveTone.ERR.apply(statusLabel);
+            Tone.ERR.apply(statusLabel);
         }
     }
 
@@ -2455,7 +2455,7 @@ public class StageMapWindow {
                     canvas.updatePosition(pos[0], pos[1]);
                     positionLabel.setText(String.format("Pos: %.1f, %.1f um", pos[0], pos[1]));
                     statusLabel.setText("");
-                    LiveTone.MUTED.apply(statusLabel);
+                    Tone.MUTED.apply(statusLabel);
 
                     // Update target label based on mouse position
                     double[] target = canvas.getTargetPosition();
@@ -2521,7 +2521,7 @@ public class StageMapWindow {
                     // slide rect, and insert outline -- exactly what the user
                     // wants to keep seeing when live position polling breaks.
                     statusLabel.setText("Stage not answering - retrying every few seconds");
-                    LiveTone.ERR.apply(statusLabel);
+                    Tone.ERR.apply(statusLabel);
                 }
             });
         }
@@ -2590,7 +2590,7 @@ public class StageMapWindow {
             if (w != null && w.canvas != null) {
                 w.canvas.setPositionPick(pick);
                 w.statusLabel.setText("Shift+click the spot the stage is on, on the slide overview");
-                LiveTone.WARN.apply(w.statusLabel);
+                Tone.WARN.apply(w.statusLabel);
             }
         });
     }
@@ -2602,7 +2602,7 @@ public class StageMapWindow {
             if (w != null && w.canvas != null) {
                 w.canvas.setPositionPick(null);
                 w.statusLabel.setText("");
-                LiveTone.NORMAL.apply(w.statusLabel);
+                Tone.NORMAL.apply(w.statusLabel);
             }
         });
     }
@@ -2616,7 +2616,7 @@ public class StageMapWindow {
         // cache and makes the server's STATUS authoritative.
         if (MicroscopeController.getInstance().isAcquisitionActive()) {
             statusLabel.setText("Verifying acquisition state...");
-            LiveTone.WARN.apply(statusLabel);
+            Tone.WARN.apply(statusLabel);
             new Thread(
                             () -> {
                                 boolean stillActive;
@@ -2635,12 +2635,12 @@ public class StageMapWindow {
                                 Platform.runLater(() -> {
                                     if (blocked) {
                                         statusLabel.setText("Locked during acquisition");
-                                        LiveTone.WARN.apply(statusLabel);
+                                        Tone.WARN.apply(statusLabel);
                                     } else {
                                         // Stale flag was cleared inside the controller. Re-fire
                                         // the click so the user's intended move actually happens.
                                         statusLabel.setText("");
-                                        LiveTone.MUTED.apply(statusLabel);
+                                        Tone.MUTED.apply(statusLabel);
                                         handleCanvasClick(stageX, stageY);
                                     }
                                 });
@@ -2774,7 +2774,7 @@ public class StageMapWindow {
     private void executeMove(double targetX, double targetY) {
         logger.info("Moving stage to ({}, {})", targetX, targetY);
         statusLabel.setText("Moving...");
-        LiveTone.WARN.apply(statusLabel);
+        Tone.WARN.apply(statusLabel);
 
         // The move is sent from a background thread: on the FX thread it waited for
         // the auxiliary socket, which a slow or absent server holds for its whole
@@ -2789,7 +2789,7 @@ public class StageMapWindow {
                         showError("Movement Failed", "Failed to move stage: " + e.getMessage());
                         Platform.runLater(() -> {
                             statusLabel.setText("Move failed");
-                            LiveTone.ERR.apply(statusLabel);
+                            Tone.ERR.apply(statusLabel);
                         });
                     }
                 },

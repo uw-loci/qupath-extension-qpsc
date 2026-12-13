@@ -249,6 +249,79 @@ class QpscWindowStylerTest {
         });
     }
 
+    @Test
+    void dialogMarkedOwnCueBeforeItHasAWindowKeepsItsHeader() throws Exception {
+        fx(() -> {
+            javafx.scene.control.Dialog<Void> d = new javafx.scene.control.Dialog<>();
+            d.setTitle("QPSC Style Test - Own Band");
+            ModalityBand band = new ModalityBand("QPSC Style Test - Own Band", null);
+            d.getDialogPane().setHeader(band);
+            d.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+            d.initModality(Modality.NONE);
+            QpscStyle.markOwnCue(d);
+            d.show();
+            opened.add(d.getDialogPane().getScene().getWindow());
+            assertSame(band, d.getDialogPane().getHeader(), "no stripe over a dialog that draws its own band");
+            assertTrue(hasSheet(d.getDialogPane().getScene()));
+            return null;
+        });
+    }
+
+    @Test
+    void dialogMarkedWithAModalityShowsItWhateverIsCurrent() throws Exception {
+        fx(() -> {
+            Alert a = new Alert(Alert.AlertType.INFORMATION, "About LC-PolScope", ButtonType.OK);
+            a.setTitle("QPSC Style Test - Dialog Modality");
+            a.initModality(Modality.NONE);
+            QpscStyle.markModality(a, "LC-PolScope");
+            a.show();
+            opened.add(a.getDialogPane().getScene().getWindow());
+            Parent root = a.getDialogPane().getScene().getRoot();
+            String key = ModalityIdentity.of("LC-PolScope").cssClass();
+            assertTrue(root.getStyleClass().contains(key), root.getStyleClass() + " lacks " + key);
+            assertFalse(root.getStyleClass().contains("qpsc-mod-ppm"));
+            return null;
+        });
+    }
+
+    @Test
+    void windowsShownByARegisteredClassGetItsModality() throws Exception {
+        String helper = qupath.ext.qpsc.testhelper.SharedPrompt.class.getName();
+        assertThrows(IllegalArgumentException.class, () -> QpscStyle.markWindowsShownBy("other.Foo", null));
+        fx(() -> {
+            QpscStyle.markWindowsShownBy(helper, null);
+            try {
+                Alert shared = qupath.ext.qpsc.testhelper.SharedPrompt.show("QPSC Style Test - Shared Prompt");
+                opened.add(shared.getDialogPane().getScene().getWindow());
+                assertTrue(shared.getDialogPane()
+                        .getScene()
+                        .getRoot()
+                        .getStyleClass()
+                        .contains("qpsc-mod-none"));
+                assertEquals(
+                        "No modality",
+                        ((ModalityStripe) shared.getDialogPane().getHeader())
+                                .chip()
+                                .nameLabel()
+                                .getText());
+                // Any other QPSC alert still shows the current modality.
+                Alert ours = new Alert(Alert.AlertType.INFORMATION, "Ours", ButtonType.OK);
+                ours.setTitle("QPSC Style Test - Not Shared");
+                ours.initModality(Modality.NONE);
+                ours.show();
+                opened.add(ours.getDialogPane().getScene().getWindow());
+                assertTrue(ours.getDialogPane()
+                        .getScene()
+                        .getRoot()
+                        .getStyleClass()
+                        .contains("qpsc-mod-ppm"));
+            } finally {
+                QpscWindowStyler.removeCallerModality(helper);
+            }
+            return null;
+        });
+    }
+
     // ------------------------------------------------------------------ live changes
 
     @Test

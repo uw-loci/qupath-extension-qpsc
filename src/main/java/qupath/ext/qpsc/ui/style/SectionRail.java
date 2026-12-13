@@ -20,6 +20,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
@@ -29,7 +32,8 @@ import org.kordamp.ikonli.javafx.FontIcon;
  *
  * <p>Usage: {@code rail.addSection("Acquisition Region", "ion4-md-crop", content)}, then put the
  * rail in the window's center. The content of every section stays in the scene graph's ownership
- * of the rail: only the shown one is attached.
+ * of the rail: only the shown one is attached. {@link #setFooter} pins a node under the shown
+ * section. The rail column is as wide as its longest item, and at least 220 px.
  */
 public class SectionRail extends BorderPane {
 
@@ -65,9 +69,11 @@ public class SectionRail extends BorderPane {
             name.setMnemonicParsing(false);
             stateText.getStyleClass().add("q-rail-state");
             stateText.setMinWidth(Region.USE_PREF_SIZE);
-            Region spacer = new Region();
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-            item = new HBox(icon, name, spacer, stateText, mark);
+            // The name takes the free room, which puts the state at the right edge (a spacer node
+            // would cost two gaps of width in every item).
+            name.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(name, Priority.ALWAYS);
+            item = new HBox(icon, name, stateText, mark);
             item.getStyleClass().add("q-rail-item");
             item.setAlignment(Pos.CENTER_LEFT);
             item.setFocusTraversable(true);
@@ -131,8 +137,18 @@ public class SectionRail extends BorderPane {
         }
     }
 
-    private final VBox rail = new VBox();
+    /** Narrowest the rail column gets; it grows to its longest item. */
+    static final double RAIL_MIN_WIDTH = 220;
+
+    private final VBox rail = new VBox() {
+        @Override
+        protected double computePrefWidth(double height) {
+            return railWidth();
+        }
+    };
     private final VBox body = new VBox(12);
+    private final VBox footerSlot = new VBox();
+    private double widest;
     private final Label bodyTitle = new Label();
     private final List<Section> sections = new ArrayList<>();
     private final ReadOnlyObjectWrapper<Section> selected = new ReadOnlyObjectWrapper<>();
@@ -144,8 +160,9 @@ public class SectionRail extends BorderPane {
      */
     public SectionRail(String heading) {
         rail.getStyleClass().add("q-rail");
-        rail.setMinWidth(220);
-        rail.setPrefWidth(250);
+        // As wide as the longest item, never narrower than RAIL_MIN_WIDTH; never squeezed.
+        rail.setMinWidth(Region.USE_PREF_SIZE);
+        rail.setMaxWidth(Region.USE_PREF_SIZE);
         if (heading != null) {
             Label h = new Label(heading);
             h.getStyleClass().add("q-section-label");
@@ -158,8 +175,43 @@ public class SectionRail extends BorderPane {
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
         scroll.setMinHeight(0);
+        footerSlot.setMinHeight(Region.USE_PREF_SIZE);
+        footerSlot.managedProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(footerSlot.getChildren()));
+        VBox column = new VBox(scroll, footerSlot);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        column.setMinWidth(0);
         setLeft(rail);
-        setCenter(scroll);
+        setCenter(column);
+    }
+
+    /**
+     * The rail column's width: its widest item (title in bold), at least {@link #RAIL_MIN_WIDTH}.
+     * It never shrinks while the rail lives, so a state word that comes and goes ("Fix") does not
+     * shift the body sideways as the user types.
+     */
+    private double railWidth() {
+        double w = 0;
+        for (Node n : rail.getChildren()) {
+            w = Math.max(w, n.prefWidth(-1));
+        }
+        for (Section s : sections) {
+            w = Math.max(w, boldWidth(s));
+        }
+        widest = Math.max(
+                widest, Math.max(RAIL_MIN_WIDTH, Math.ceil(w + rail.snappedLeftInset() + rail.snappedRightInset())));
+        return widest;
+    }
+
+    /** An item's width with its title in bold, as it is when selected, so selecting one moves nothing. */
+    private static double boldWidth(Section s) {
+        double now = s.item.prefWidth(-1);
+        Font f = s.name.getFont();
+        if (f == null || f.getStyle().toLowerCase(java.util.Locale.ROOT).contains("bold")) {
+            return now;
+        }
+        Text t = new Text(s.name.getText());
+        t.setFont(Font.font(f.getFamily(), FontWeight.BOLD, f.getSize()));
+        return now + Math.max(0, t.getLayoutBounds().getWidth() - s.name.prefWidth(-1));
     }
 
     /** Adds a section; the first one added is shown. */
@@ -197,6 +249,23 @@ public class SectionRail extends BorderPane {
 
     public List<Section> getSections() {
         return List.copyOf(sections);
+    }
+
+    /**
+     * Pins a node under the shown section, outside its scroll (an acquisition preview, a summary):
+     * it stays in view whichever section is shown. Null removes it.
+     *
+     * @param footer the node; its own classes give it padding (e.g. {@code q-body})
+     */
+    public void setFooter(Node footer) {
+        footerSlot.getChildren().setAll(footer == null ? List.of() : List.of(footer));
+    }
+
+    /** The pinned footer, or null. */
+    public Node getFooter() {
+        return footerSlot.getChildren().isEmpty()
+                ? null
+                : footerSlot.getChildren().get(0);
     }
 
     /** The rail column (for width and layout checks). */

@@ -25,7 +25,8 @@
 }
 
 /* Every pair below measured (WCAG 2.1) against window #F4F4F4 and card #FFFFFF:
-   text 14.7, text-2 5.70, line 3.40, disabled 3.96, accent 6.20, ok 4.86, warn 5.39, err 5.94. */
+   text 14.7, text-2 5.70, line 3.40, disabled 3.96, accent 6.20, ok 4.86, warn 5.39, err 5.94,
+   purple 8.5. */
 .qpsc-root.qpsc-theme-light {
     -q-accent: #2D5AA0;
     -q-on-accent: white;
@@ -45,6 +46,7 @@
     -q-step-orange: #B34000;
     -q-step-teal: #00695C;
     -q-step-green: #2E7D32;
+    -q-purple: #6A1B9A;
     -q-mod-line: #2F3339;
     -q-mod-band: #2F3339;
     -q-on-mod: white;
@@ -55,7 +57,8 @@
 }
 
 /* Measured against QuPath dark window #282B2D and card #3A3E40 (the harder of the two):
-   text 9.04, text-2 5.57, line 3.47, disabled 3.94, accent 4.85, ok 5.48, warn 6.65, err 4.73. */
+   text 9.04, text-2 5.57, line 3.47, disabled 3.94, accent 4.85, ok 5.48, warn 6.65, err 4.73,
+   purple 4.52. */
 .qpsc-root.qpsc-theme-dark {
     -q-accent: #7FB0F5;
     -q-on-accent: #10151B;
@@ -75,6 +78,7 @@
     -q-step-orange: #FFB74D;
     -q-step-teal: #80CBC4;
     -q-step-green: #C5E1A5;
+    -q-purple: #CE93D8;
     -q-mod-line: #F5F9FF;
     -q-mod-band: #F5F9FF;
     -q-on-mod: #14171A;
@@ -99,7 +103,7 @@
 .qpsc-root .q-card-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -q-text; }
 .qpsc-root .q-summary { -fx-font-size: 11px; -fx-text-fill: -q-text-2; }
 .qpsc-root .q-err-text { -fx-text-fill: -q-err; -fx-font-size: 11px; }
-.qpsc-root .q-warn-text { -fx-text-fill: -q-text; -fx-font-size: 11px; }
+.qpsc-root .q-warn-text { -fx-text-fill: -q-warn; -fx-font-size: 11px; }
 /* Text nodes (TextFlow runs) take -fx-fill, not -fx-text-fill. -fx-text-base-color only resolves
    once Modena has loaded, i.e. once some Control is in the scene; these tokens do not need it. */
 .qpsc-root .q-text-run { -fx-fill: -q-text; }
@@ -149,9 +153,9 @@
 /* Section rail (large setup dialogs): one section at a time. */
 .qpsc-root .q-rail {
     -fx-background-color: -q-card; -fx-border-color: -q-line; -fx-border-width: 0 1 0 0;
-    -fx-padding: 12 8 12 8; -fx-spacing: 2; }
+    -fx-padding: 12 4 12 4; -fx-spacing: 2; }
 .qpsc-root .q-rail-item {
-    -fx-padding: 8 10 8 10; -fx-spacing: 10; -fx-alignment: center-left; -fx-background-radius: 6;
+    -fx-padding: 8 8 8 8; -fx-spacing: 6; -fx-alignment: center-left; -fx-background-radius: 6;
     -fx-cursor: hand; }
 .qpsc-root .q-rail-item:hover { -fx-background-color: -q-window; }
 .qpsc-root .q-rail-item .label { -fx-font-size: 13px; -fx-text-fill: -q-text; }
@@ -159,7 +163,7 @@
 .qpsc-root .q-rail-item:focused { -fx-border-color: -q-accent; -fx-border-radius: 6; -fx-border-width: 1; }
 .qpsc-root .q-rail-item.q-selected {
     -fx-background-color: -q-accent-tint; -fx-border-color: -q-accent;
-    -fx-border-width: 0 0 0 3; -fx-border-radius: 6; -fx-padding: 8 10 8 7; }
+    -fx-border-width: 0 0 0 3; -fx-border-radius: 6; -fx-padding: 8 8 8 5; }
 .qpsc-root .q-rail-item.q-selected .label { -fx-font-weight: bold; }
 .qpsc-root .q-rail-item.q-selected .ikonli-font-icon { -fx-icon-color: -q-accent; }
 .qpsc-root .q-rail-item .q-rail-state { -fx-font-size: 11px; -fx-text-fill: -q-text-2; }
@@ -240,10 +244,10 @@
 .qpsc-root .button:disabled, .qpsc-root .toggle-button:disabled, .qpsc-root .text-field:disabled,
 .qpsc-root .text-area:disabled, .qpsc-root .combo-box-base:disabled, .qpsc-root .spinner:disabled,
 .qpsc-root .check-box:disabled, .qpsc-root .radio-button:disabled, .qpsc-root .menu-button:disabled,
-.qpsc-root .label:disabled, .qpsc-root .toggle-switch:disabled { -fx-opacity: 1; }
+.qpsc-root .label:disabled, .qpsc-root .toggle-switch:disabled, .qpsc-root .choice-box:disabled { -fx-opacity: 1; }
 .qpsc-root .button:disabled, .qpsc-root .button:default:disabled, .qpsc-root .button.primary:disabled,
 .qpsc-root .toggle-button:disabled, .qpsc-root .text-field:disabled, .qpsc-root .combo-box-base:disabled,
-.qpsc-root .spinner:disabled, .qpsc-root .menu-button:disabled {
+.qpsc-root .spinner:disabled, .qpsc-root .menu-button:disabled, .qpsc-root .choice-box:disabled {
     -fx-background-color: -q-card; -fx-background-insets: 0; -fx-border-color: -q-disabled;
     -fx-border-style: segments(4, 3); -fx-border-radius: 6; }
 .qpsc-root .button:disabled, .qpsc-root .button:default:disabled, .qpsc-root .button.primary:disabled,
@@ -251,6 +255,9 @@
     -fx-text-fill: -q-disabled; -fx-font-weight: normal; }
 .qpsc-root .text-field:disabled, .qpsc-root .label:disabled { -fx-text-fill: -q-disabled; }
 .qpsc-root .combo-box-base:disabled > .list-cell { -fx-text-fill: -q-disabled; -fx-opacity: 1; }
+/* A ChoiceBox kept Modena's 0.4 opacity (2.43:1 on the light card) until it had a rule here. */
+.qpsc-root .choice-box:disabled > .label { -fx-text-fill: -q-disabled; -fx-opacity: 1; }
+.qpsc-root .choice-box:disabled > .open-button > .arrow { -fx-background-color: -q-disabled; }
 
 /* Text input. Placeholder text is information: same 4.5:1 floor as body text (dark.css sets it
    !important, so this must be too). */
@@ -468,14 +475,8 @@
    starts with q-wbg-; nothing outside these two windows and their background-profile and
    flat-field rows uses them. */
 
-/* Status words: the color says how it stands, the icon beside them says it again by shape. */
-.qpsc-root .q-wbg-ok-text { -fx-text-fill: -q-ok; }
-.qpsc-root .q-wbg-warn-text { -fx-text-fill: -q-warn; }
-.qpsc-root .q-wbg-err-text { -fx-text-fill: -q-err; }
-.qpsc-root .q-wbg-na-text { -fx-text-fill: -q-text-2; }
-.qpsc-root .q-wbg-info-text { -fx-text-fill: -q-accent; }
+/* Status words take the kit's q-tone-* classes; the icon beside them says it again by shape. */
 .qpsc-root .q-wbg-status { -fx-font-size: 11px; }
-.qpsc-root .q-wbg-strong { -fx-font-weight: bold; }
 .qpsc-root .q-wbg-mono { -fx-font-family: monospace; -fx-font-size: 11px; -fx-text-fill: -q-text; }
 
 /* The wizard's scene root stays see-through around its rounded frame and its pill (Modena's
@@ -551,22 +552,6 @@
     -fx-background-color: -q-card; -fx-background-radius: 11; -fx-padding: 4 7 4 7; -fx-spacing: 4;
     -fx-alignment: center; }
 .qpsc-root .q-wbg-pill-status .ikonli-font-icon { -fx-icon-size: 13px; }
-/* Multi-Tile Refinement: "Select tile" and "Solve & Save" are filled in the color of their step
-   line (q-step-blue / q-step-green), so the operator matches a step to its button. An inline
-   -fx-base no longer colors a button inside a QPSC window (the button rules above set the fill). */
-.qpsc-root .button.q-wbg-fill-blue, .qpsc-root .button.q-wbg-fill-blue:hover {
-    -fx-background-color: -q-step-blue; -fx-background-insets: 0; -fx-background-radius: 6;
-    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
-.qpsc-root .button.q-wbg-fill-green, .qpsc-root .button.q-wbg-fill-green:hover {
-    -fx-background-color: -q-step-green; -fx-background-insets: 0; -fx-background-radius: 6;
-    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
-.qpsc-root .button.q-wbg-fill-blue:focused {
-    -fx-background-color: -q-text, -q-step-blue; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
-.qpsc-root .button.q-wbg-fill-green:focused {
-    -fx-background-color: -q-text, -q-step-green; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
-.qpsc-root .button.q-wbg-fill-blue:disabled, .qpsc-root .button.q-wbg-fill-green:disabled {
-    -fx-background-color: -q-card; -fx-background-insets: 0; -fx-border-color: -q-disabled;
-    -fx-border-style: segments(4, 3); -fx-border-radius: 6; -fx-text-fill: -q-disabled; -fx-font-weight: normal; }
 /* === phase2:wizard-bg end === */
 
 /* === phase2:live-stage begin === */
@@ -580,35 +565,13 @@
     -fx-padding: 4 8 4 8; -fx-hgap: 10; -fx-vgap: 4; -fx-alignment: center-left;
     -fx-border-color: -q-line; -fx-border-width: 0 0 1 0; }
 .qpsc-root .q-ls-group { -fx-spacing: 6; -fx-alignment: center-left; }
-.qpsc-root .q-ls-strong { -fx-font-weight: bold; }
 /* The view toggles (XYZ, Hist, Stage Control) keep the 11 px they had, so the bar fits one row at 900 px. */
 .qpsc-root .q-ls-toolbar .q-ls-compact { -fx-font-size: 11px; }
 
-/* Filled button states: Live on (ok), Stop / Cancel (danger), microscope focusing (busy). The
-   state is also in the button's words; the fill is the second cue. */
-.qpsc-root .button.q-ls-on, .qpsc-root .button.q-ls-on:hover {
-    -fx-background-color: -q-ok; -fx-background-insets: 0; -fx-background-radius: 6;
-    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
-.qpsc-root .button.q-ls-danger, .qpsc-root .button.q-ls-danger:hover {
-    -fx-background-color: -q-err; -fx-background-insets: 0; -fx-background-radius: 6;
-    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
-.qpsc-root .button.q-ls-busy, .qpsc-root .button.q-ls-busy:hover, .qpsc-root .button.q-ls-busy:disabled {
-    -fx-background-color: -q-warn; -fx-background-insets: 0; -fx-background-radius: 6;
-    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
-.qpsc-root .button.q-ls-on:focused {
-    -fx-background-color: -q-text, -q-ok; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
-.qpsc-root .button.q-ls-danger:focused {
-    -fx-background-color: -q-text, -q-err; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
-
 /* Status lines. */
 .qpsc-root .q-ls-mono { -fx-font-family: monospace; -fx-font-size: 11px; -fx-text-fill: -q-text; }
-.qpsc-root .q-ls-bold { -fx-font-weight: bold; }
-.qpsc-root .q-ls-ok { -fx-text-fill: -q-ok; }
-.qpsc-root .q-ls-err { -fx-text-fill: -q-err; }
-.qpsc-root .q-ls-warn { -fx-text-fill: -q-warn; }
-.qpsc-root .q-ls-muted { -fx-text-fill: -q-text-2; }
-.qpsc-root .q-ls-info { -fx-text-fill: -q-step-blue; }
-/* Noise Stats channel names (the name says the channel too). */
+/* Noise Stats channel names: the color names the camera channel, not a state (the name says it
+   too), so these stay here rather than in the kit's tones. */
 .qpsc-root .q-ls-ch-red { -fx-text-fill: -q-err; }
 .qpsc-root .q-ls-ch-green { -fx-text-fill: -q-ok; }
 .qpsc-root .q-ls-ch-blue { -fx-text-fill: -q-step-blue; }
@@ -661,26 +624,10 @@
 .qpsc-root .acq-rail-pane .q-actions .button-bar > .container { -fx-padding: 0; }
 .qpsc-root .q-body.acq-pinned { -fx-padding: 0 16 12 16; -fx-spacing: 8; }
 .qpsc-root .q-body .acq-preview { -fx-padding: 10 12 10 12; }
-/* A destructive action (Abort All): the error color with the accent's text color on it
-   (white on #B3261E light, #10151B on #FF8A80 dark). Disabled, it looks like any disabled button. */
-.qpsc-root .button.acq-danger {
-    -fx-background-color: -q-err; -fx-background-insets: 0; -fx-background-radius: 6;
-    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
-.qpsc-root .button.acq-danger:hover { -fx-opacity: 0.88; }
-.qpsc-root .button.acq-danger:focused {
-    -fx-background-color: -q-text, -q-err; -fx-background-insets: 0, 2; }
-.qpsc-root .button.acq-danger:disabled {
-    -fx-background-color: -q-card; -fx-text-fill: -q-disabled; -fx-font-weight: normal; -fx-opacity: 1; }
 /* The primary button's play icon follows its text when the button is disabled. */
 .qpsc-root .button.primary:disabled .ikonli-font-icon { -fx-icon-color: -q-disabled; }
-.qpsc-root .acq-strong { -fx-font-weight: bold; }
 .qpsc-root .q-body .acq-small { -fx-font-size: 11px; }
 .qpsc-root .q-body .acq-mono { -fx-font-family: monospace; -fx-font-size: 11px; }
-.qpsc-root .acq-ok-text { -fx-text-fill: -q-ok; }
-.qpsc-root .acq-warn-text { -fx-text-fill: -q-warn; }
-.qpsc-root .acq-err-text { -fx-text-fill: -q-err; }
-.qpsc-root .acq-info-text { -fx-text-fill: -q-accent; }
-.qpsc-root .acq-muted-text { -fx-text-fill: -q-text-2; }
 /* Information banners: the window color with a colored left edge, text in the body color. */
 .qpsc-root .q-body .acq-banner {
     -fx-background-color: -q-window; -fx-background-radius: 6; -fx-border-radius: 6;
@@ -689,11 +636,118 @@
 .qpsc-root .acq-banner.acq-info { -fx-border-color: -q-accent; }
 .qpsc-root .acq-banner.acq-note { -fx-border-color: -q-warn; }
 .qpsc-root .acq-banner .label { -fx-text-fill: -q-text; }
-.qpsc-root .acq-banner .label.acq-ok-text { -fx-text-fill: -q-ok; }
-.qpsc-root .acq-banner .label.acq-warn-text { -fx-text-fill: -q-warn; }
-.qpsc-root .acq-banner .label.acq-info-text { -fx-text-fill: -q-accent; }
-.qpsc-root .acq-banner .label.acq-err-text { -fx-text-fill: -q-err; }
 /* A section card whose panel brings its own margins (the modality panels). */
 .qpsc-root .q-body .q-card.acq-flush { -fx-padding: 8 8 10 8; }
 .qpsc-root .acq-banner .label.q-note { -fx-text-fill: -q-text-2; }
 /* === phase2:acq-rail end === */
+
+/* ------------------------------------------------------------------ tones (kit, last)
+   Last in the file so they win over every rule of the same specificity above, including
+   ".q-card .label"-style rules in the blocks. Java: Tone (text) and Fill (filled buttons). */
+
+/* Text tones: color only, on Labeled controls (-fx-text-fill) and Text runs (-fx-fill). A tone
+   says how something stands; the words (and an icon where there is room) say it too. */
+.qpsc-root .q-tone-muted, .qpsc-root .label.q-tone-muted,
+.qpsc-root .q-tone-na, .qpsc-root .label.q-tone-na { -fx-text-fill: -q-text-2; -fx-fill: -q-text-2; }
+.qpsc-root .q-tone-ok, .qpsc-root .label.q-tone-ok { -fx-text-fill: -q-ok; -fx-fill: -q-ok; }
+.qpsc-root .q-tone-warn, .qpsc-root .label.q-tone-warn { -fx-text-fill: -q-warn; -fx-fill: -q-warn; }
+.qpsc-root .q-tone-err, .qpsc-root .label.q-tone-err { -fx-text-fill: -q-err; -fx-fill: -q-err; }
+.qpsc-root .q-tone-info, .qpsc-root .label.q-tone-info { -fx-text-fill: -q-accent; -fx-fill: -q-accent; }
+.qpsc-root .q-strong, .qpsc-root .label.q-strong { -fx-font-weight: bold; }
+/* A disabled label looks disabled whatever its tone. */
+.qpsc-root .label:disabled { -fx-text-fill: -q-disabled; }
+
+/* Fills. Each class names its color in -q-fill; the shared rules below draw it. Text on every
+   fill is -q-on-accent (white light, #10151B dark): worst pair 5.13:1 (white on -q-step-green, light). */
+.qpsc-root .q-fill-ok { -q-fill: -q-ok; }
+.qpsc-root .q-fill-warn, .qpsc-root .q-busy { -q-fill: -q-warn; }
+.qpsc-root .q-danger { -q-fill: -q-err; }
+.qpsc-root .q-fill-accent { -q-fill: -q-accent; }
+.qpsc-root .q-fill-step-blue { -q-fill: -q-step-blue; }
+.qpsc-root .q-fill-step-orange { -q-fill: -q-step-orange; }
+.qpsc-root .q-fill-step-teal { -q-fill: -q-step-teal; }
+.qpsc-root .q-fill-step-green { -q-fill: -q-step-green; }
+/* A filled bar or label (a banner): the fill, on-accent text. */
+.qpsc-root .q-fill-ok, .qpsc-root .q-fill-warn, .qpsc-root .q-busy, .qpsc-root .q-danger, .qpsc-root .q-fill-accent,
+.qpsc-root .q-fill-step-blue, .qpsc-root .q-fill-step-orange, .qpsc-root .q-fill-step-teal,
+.qpsc-root .q-fill-step-green {
+    -fx-background-color: -q-fill; -fx-text-fill: -q-on-accent; }
+.qpsc-root .q-fill-ok .label, .qpsc-root .q-fill-warn .label, .qpsc-root .q-busy .label, .qpsc-root .q-danger .label,
+.qpsc-root .q-fill-accent .label, .qpsc-root .q-fill-step-blue .label, .qpsc-root .q-fill-step-orange .label,
+.qpsc-root .q-fill-step-teal .label, .qpsc-root .q-fill-step-green .label { -fx-text-fill: -q-on-accent; }
+/* A filled button: also over :hover, :default and .primary (same or higher specificity above). */
+.qpsc-root .button.q-fill-ok, .qpsc-root .button.q-fill-warn, .qpsc-root .button.q-busy, .qpsc-root .button.q-danger,
+.qpsc-root .button.q-fill-accent, .qpsc-root .button.q-fill-step-blue, .qpsc-root .button.q-fill-step-orange,
+.qpsc-root .button.q-fill-step-teal, .qpsc-root .button.q-fill-step-green,
+.qpsc-root .button.q-fill-ok:hover, .qpsc-root .button.q-fill-warn:hover, .qpsc-root .button.q-busy:hover,
+.qpsc-root .button.q-danger:hover, .qpsc-root .button.q-fill-accent:hover, .qpsc-root .button.q-fill-step-blue:hover,
+.qpsc-root .button.q-fill-step-orange:hover, .qpsc-root .button.q-fill-step-teal:hover,
+.qpsc-root .button.q-fill-step-green:hover {
+    -fx-background-color: -q-fill; -fx-background-insets: 0; -fx-background-radius: 6;
+    -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
+.qpsc-root .button.q-fill-ok .ikonli-font-icon, .qpsc-root .button.q-fill-warn .ikonli-font-icon,
+.qpsc-root .button.q-busy .ikonli-font-icon, .qpsc-root .button.q-danger .ikonli-font-icon,
+.qpsc-root .button.q-fill-accent .ikonli-font-icon, .qpsc-root .button.q-fill-step-blue .ikonli-font-icon,
+.qpsc-root .button.q-fill-step-orange .ikonli-font-icon, .qpsc-root .button.q-fill-step-teal .ikonli-font-icon,
+.qpsc-root .button.q-fill-step-green .ikonli-font-icon { -fx-icon-color: -q-on-accent; }
+/* Hover darkens nothing (a lighter or darker fill would need its own measured pair); the hand
+   cursor and the focus ring carry it. Focused: a ring in the text color around the fill. */
+.qpsc-root .button.q-fill-ok:focused, .qpsc-root .button.q-fill-warn:focused, .qpsc-root .button.q-busy:focused,
+.qpsc-root .button.q-danger:focused, .qpsc-root .button.q-fill-accent:focused,
+.qpsc-root .button.q-fill-step-blue:focused, .qpsc-root .button.q-fill-step-orange:focused,
+.qpsc-root .button.q-fill-step-teal:focused, .qpsc-root .button.q-fill-step-green:focused {
+    -fx-background-color: -q-text, -q-fill; -fx-background-insets: 0, 2; -fx-background-radius: 6, 5; }
+/* Disabled: like any disabled button (dashed edge, 3:1 text), except busy, which stays filled
+   while the microscope works (its words say so). */
+.qpsc-root .button.q-fill-ok:disabled, .qpsc-root .button.q-fill-warn:disabled, .qpsc-root .button.q-danger:disabled,
+.qpsc-root .button.q-fill-accent:disabled, .qpsc-root .button.q-fill-step-blue:disabled,
+.qpsc-root .button.q-fill-step-orange:disabled, .qpsc-root .button.q-fill-step-teal:disabled,
+.qpsc-root .button.q-fill-step-green:disabled {
+    -fx-background-color: -q-card; -fx-background-insets: 0; -fx-border-color: -q-disabled;
+    -fx-border-style: segments(4, 3); -fx-border-radius: 6; -fx-text-fill: -q-disabled; -fx-font-weight: normal; }
+.qpsc-root .button.q-fill-ok:disabled .ikonli-font-icon, .qpsc-root .button.q-fill-warn:disabled .ikonli-font-icon,
+.qpsc-root .button.q-danger:disabled .ikonli-font-icon, .qpsc-root .button.q-fill-accent:disabled .ikonli-font-icon,
+.qpsc-root .button.q-fill-step-blue:disabled .ikonli-font-icon, .qpsc-root .button.q-fill-step-orange:disabled .ikonli-font-icon,
+.qpsc-root .button.q-fill-step-teal:disabled .ikonli-font-icon,
+.qpsc-root .button.q-fill-step-green:disabled .ikonli-font-icon { -fx-icon-color: -q-disabled; }
+.qpsc-root .button.q-busy:disabled {
+    -fx-background-color: -q-fill; -fx-border-color: transparent; -fx-text-fill: -q-on-accent; -fx-font-weight: bold; }
+
+/* Frames: a 2 px edge in a step color around a group the step text names by color. */
+.qpsc-root .q-frame-step-blue, .qpsc-root .q-frame-step-green {
+    -fx-border-width: 2; -fx-border-radius: 6; -fx-padding: 10; }
+.qpsc-root .q-frame-step-blue { -fx-border-color: -q-step-blue; }
+.qpsc-root .q-frame-step-green { -fx-border-color: -q-step-green; }
+
+/* Window furniture for windows not built from the kit: a side column on the card surface with an
+   edge on its right, and a rule above a button row. */
+.qpsc-root .q-sidebar { -fx-background-color: -q-card; -fx-border-color: -q-line; -fx-border-width: 0 1 0 0; }
+.qpsc-root .q-rule-top { -fx-border-color: -q-line; -fx-border-width: 1 0 0 0; }
+
+/* Glows. AttentionPulse (ui/AttentionPulse) points at the next action: the stylesheet makes the
+   shadow in the token color and the class animates its radius. StagePositionHalo marks a "use
+   the current stage position" button while the stage is elsewhere. */
+.qpsc-root .q-pulse { -fx-effect: dropshadow(gaussian, -q-pulse, 0, 0.7, 0, 0); }
+.qpsc-root .q-pulse.q-pulse-ok { -q-pulse: -q-ok; }
+.qpsc-root .q-pulse.q-pulse-warn, .qpsc-root .q-pulse.q-pulse-busy { -q-pulse: -q-warn; }
+.qpsc-root .q-pulse.q-pulse-danger { -q-pulse: -q-err; }
+.qpsc-root .q-pulse.q-pulse-accent { -q-pulse: -q-accent; }
+.qpsc-root .q-pulse.q-pulse-step-blue { -q-pulse: -q-step-blue; }
+.qpsc-root .q-pulse.q-pulse-step-orange { -q-pulse: -q-step-orange; }
+.qpsc-root .q-pulse.q-pulse-step-teal { -q-pulse: -q-step-teal; }
+.qpsc-root .q-pulse.q-pulse-step-green { -q-pulse: -q-step-green; }
+.qpsc-root .q-halo-err { -fx-effect: dropshadow(gaussian, -q-err, 12, 0.55, 0, 0); }
+
+/* White balance mode names (WbMode): bold, a color per mode that only tells them apart. The
+   ".list-cell" forms beat the ComboBox button cell's own text color. */
+.qpsc-root .q-wb-off, .qpsc-root .q-wb-camera-awb, .qpsc-root .q-wb-simple, .qpsc-root .q-wb-per-angle {
+    -fx-font-weight: bold; }
+.qpsc-root .q-wb-off, .qpsc-root .label.q-wb-off, .qpsc-root .list-cell.q-wb-off { -fx-text-fill: -q-text-2; }
+.qpsc-root .q-wb-camera-awb, .qpsc-root .label.q-wb-camera-awb, .qpsc-root .list-cell.q-wb-camera-awb {
+    -fx-text-fill: -q-step-teal; }
+.qpsc-root .q-wb-simple, .qpsc-root .label.q-wb-simple, .qpsc-root .list-cell.q-wb-simple { -fx-text-fill: -q-step-blue; }
+.qpsc-root .q-wb-per-angle, .qpsc-root .label.q-wb-per-angle, .qpsc-root .list-cell.q-wb-per-angle {
+    -fx-text-fill: -q-purple; }
+.qpsc-root .list-cell:filled:selected.q-wb-off, .qpsc-root .list-cell:filled:selected.q-wb-camera-awb,
+.qpsc-root .list-cell:filled:selected.q-wb-simple, .qpsc-root .list-cell:filled:selected.q-wb-per-angle {
+    -fx-text-fill: -q-on-accent; }

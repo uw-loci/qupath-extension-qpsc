@@ -192,9 +192,7 @@ public class BackgroundCollectionController {
                 "Background Collection",
                 "Configure background image acquisition for flat field correction",
                 headerTools));
-        if (pane.getScene() != null) {
-            QpscStyle.markOwnCue(pane.getScene().getWindow());
-        }
+        QpscStyle.markOwnCue(dialog);
 
         // Reload config to pick up any recent WB calibration changes
         // (WB writes directly to the YAML; the in-memory cache may be stale)
@@ -353,7 +351,7 @@ public class BackgroundCollectionController {
 
         // Add a status label at the bottom for acquisition progress
         Label acquiringLabel = new Label();
-        showRunState(acquiringLabel, "q-wbg-info-text");
+        showRunState(acquiringLabel, "q-tone-info");
         acquiringLabel.setVisible(false);
         acquiringLabel.managedProperty().bind(acquiringLabel.visibleProperty());
         acquiringLabel.setWrapText(true);
@@ -413,7 +411,7 @@ public class BackgroundCollectionController {
                     .thenRun(() -> {
                         Platform.runLater(() -> {
                             acquiringLabel.setText("Background collection complete!");
-                            showRunState(acquiringLabel, "q-wbg-ok-text");
+                            showRunState(acquiringLabel, "q-tone-ok");
                             // Complete with null -- acquisition already ran above.
                             // Completing with result would trigger run()'s thenAccept
                             // and execute the acquisition a second time.
@@ -431,7 +429,7 @@ public class BackgroundCollectionController {
                     .exceptionally(ex -> {
                         Platform.runLater(() -> {
                             acquiringLabel.setText("Acquisition failed: " + ex.getMessage());
-                            showRunState(acquiringLabel, "q-wbg-err-text");
+                            showRunState(acquiringLabel, "q-tone-err");
                             okButton.setDisable(false);
                             if (cancelBtn != null) cancelBtn.setDisable(false);
                         });
@@ -446,10 +444,10 @@ public class BackgroundCollectionController {
 
     /** Shows the run status line in one state's color (qpsc.css), bold. */
     private static void showRunState(Label label, String styleClass) {
-        label.getStyleClass().removeAll("q-wbg-info-text", "q-wbg-ok-text", "q-wbg-err-text");
+        label.getStyleClass().removeAll("q-tone-info", "q-tone-ok", "q-tone-err");
         label.getStyleClass().addAll(styleClass);
-        if (!label.getStyleClass().contains("q-wbg-strong")) {
-            label.getStyleClass().add("q-wbg-strong");
+        if (!label.getStyleClass().contains("q-strong")) {
+            label.getStyleClass().add("q-strong");
         }
     }
 
@@ -726,7 +724,7 @@ public class BackgroundCollectionController {
                 new Tooltip("Illumination intensity applied during collection, sourced from the acquisition "
                         + "profile. Read-only here; edit it on the profile."));
         lampIntensityLabel = new Label("--");
-        lampIntensityLabel.getStyleClass().add("q-wbg-strong");
+        lampIntensityLabel.getStyleClass().add("q-strong");
         lampIntensityLabel.setWrapText(true);
         lampIntensityLabel.setMinWidth(0);
         lampIntensityLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
@@ -1058,7 +1056,7 @@ public class BackgroundCollectionController {
                 + "for this background; you will be asked to confirm at Start."));
 
         Label header = new Label("Exposure mode:");
-        header.getStyleClass().add("q-wbg-strong");
+        header.getStyleClass().add("q-strong");
 
         VBox box = new VBox(4, header, modeProfileRadio, modeTargetRadio, modeOverrideRadio, bgExposureModeAdvisory);
         box.setPadding(new Insets(4, 0, 4, 0));
@@ -1388,7 +1386,7 @@ public class BackgroundCollectionController {
                                     "Per-angle WB enabled - using calibrated exposures from imageprocessing config");
                             showBackgroundValidationMessage(
                                     "Per-angle white balance: Using calibrated exposure values from config.",
-                                    "q-wbg-info-text");
+                                    "q-tone-info");
                         } else if (capturedSettings != null) {
                             // Existing backgrounds found but we still use config/calibrated values
                             // so that new collection uses latest WB calibration exposures
@@ -1398,11 +1396,11 @@ public class BackgroundCollectionController {
                             showBackgroundValidationMessage(
                                     "Using calibrated exposure values from config. "
                                             + "Previous background images exist and will be overwritten.",
-                                    "q-wbg-info-text");
+                                    "q-tone-info");
                         } else {
                             logger.info("No existing background settings - using defaults from config/preferences");
                             showBackgroundValidationMessage(
-                                    "No existing background images. Ready for new collection.", "q-wbg-ok-text");
+                                    "No existing background images. Ready for new collection.", "q-tone-ok");
                         }
 
                         // Clear and update current values
@@ -1453,9 +1451,9 @@ public class BackgroundCollectionController {
                         // Add headers for multi-angle modalities
                         if (isMultiAngle) {
                             Label angleHeader = new Label("Angle (deg):");
-                            angleHeader.getStyleClass().add("q-wbg-strong");
+                            angleHeader.getStyleClass().add("q-strong");
                             Label exposureHeader = new Label("Exposure:");
-                            exposureHeader.getStyleClass().add("q-wbg-strong");
+                            exposureHeader.getStyleClass().add("q-strong");
 
                             exposureGrid.add(angleHeader, 0, 0);
                             exposureGrid.add(exposureHeader, 1, 0);
@@ -1470,7 +1468,7 @@ public class BackgroundCollectionController {
 
                             if (isMultiAngle) {
                                 Label angleTypeLabel = new Label(getAngleTypeName(ae.ticks()));
-                                angleTypeLabel.getStyleClass().add("q-wbg-na-text");
+                                angleTypeLabel.getStyleClass().add("q-tone-na");
 
                                 if (perAngleWbEnabled) {
                                     // WB-calibrated: read-only labels -- editing would create
@@ -1568,7 +1566,7 @@ public class BackgroundCollectionController {
                     logger.error("Failed to get rotation angles for modality: {}", modality, ex);
                     Platform.runLater(() -> {
                         Label errorLabel = new Label("Failed to load exposure settings for " + modality);
-                        errorLabel.getStyleClass().add("q-wbg-err-text");
+                        errorLabel.getStyleClass().add("q-tone-err");
                         exposureControlsPane.getChildren().add(errorLabel);
                     });
                     return null;
@@ -1604,7 +1602,7 @@ public class BackgroundCollectionController {
             String[] headers = {"Channel", "Exposure (ms)", "Intensity", "Status"};
             for (int c = 0; c < headers.length; c++) {
                 Label h = new Label(headers[c]);
-                h.getStyleClass().add("q-wbg-strong");
+                h.getStyleClass().add("q-strong");
                 grid.add(h, c, 0);
             }
             int row = 1;
@@ -1615,13 +1613,13 @@ public class BackgroundCollectionController {
                 grid.add(new Label(String.format("%.1f", ch.defaultExposureMs())), 1, row);
                 grid.add(new Label(Double.isNaN(intensity) ? "--" : String.format("%.0f", intensity)), 2, row);
                 Label status = new Label(inUse ? "In use" : "Skipped (unused)");
-                status.getStyleClass().add(inUse ? "q-wbg-ok-text" : "q-wbg-na-text");
+                status.getStyleClass().add(inUse ? "q-tone-ok" : "q-tone-na");
                 grid.add(status, 3, row);
                 row++;
             }
             exposureControlsPane.getChildren().add(grid);
             showBackgroundValidationMessage(
-                    "Fluorescence profile: one background will be collected per in-use channel.", "q-wbg-info-text");
+                    "Fluorescence profile: one background will be collected per in-use channel.", "q-tone-info");
             return true;
         } catch (Exception e) {
             logger.debug("Could not render channel table: {}", e.getMessage());
@@ -1641,8 +1639,8 @@ public class BackgroundCollectionController {
         grid.setVgap(4);
         Label h0 = new Label("State");
         Label h1 = new Label("Exposure (ms)");
-        h0.getStyleClass().add("q-wbg-strong");
-        h1.getStyleClass().add("q-wbg-strong");
+        h0.getStyleClass().add("q-strong");
+        h1.getStyleClass().add("q-strong");
         grid.add(h0, 0, 0);
         grid.add(h1, 1, 0);
         int row = 1;
@@ -1666,20 +1664,20 @@ public class BackgroundCollectionController {
                     "The states have different exposures (" + String.join(", ", exposures) + " ms). LC-PolScope "
                             + "needs one exposure for all states; set it with Apply after calibrating, or in the "
                             + "Live Viewer Camera tab, before collecting. The server will refuse this.",
-                    "q-wbg-err-text");
+                    "q-tone-err");
             return;
         }
         showBackgroundValidationMessage(
                 "LC-PolScope: all five states at " + exposures.iterator().next() + " ms (the acquisition exposure), "
                         + frameText + " frames averaged per state. Use a clear, specimen-free area, defocused "
                         + "as needed. Collect again after every calibration or exposure change.",
-                "q-wbg-info-text");
+                "q-tone-info");
     }
 
     /**
      * Shows the background validation message, bold, in one state's color.
      *
-     * @param styleClass q-wbg-info-text, q-wbg-ok-text or q-wbg-err-text (qpsc.css)
+     * @param styleClass q-tone-info, q-tone-ok or q-tone-err (qpsc.css)
      */
     private void showBackgroundValidationMessage(String message, String styleClass) {
         backgroundValidationLabel.setText(message);
@@ -1725,7 +1723,7 @@ public class BackgroundCollectionController {
                     baseBackgroundFolder, modality, objective, detector, configManager);
 
             Label header = new Label("Background Status Per WB Mode:");
-            header.getStyleClass().addAll("q-wbg-strong", "q-wbg-status");
+            header.getStyleClass().addAll("q-strong", "q-wbg-status");
             wbValidityPanel.getChildren().add(header);
 
             for (var validity : validities) {
@@ -1738,10 +1736,10 @@ public class BackgroundCollectionController {
                 FontIcon icon = new FontIcon(ok ? "ion4-md-checkmark-circle" : "ion4-md-alert");
                 icon.getStyleClass().addAll("q-icon-sm", ok ? "q-ok-icon" : "q-warn-icon");
                 Label modeLabel = new Label(validity.mode().getDisplayName());
-                modeLabel.getStyleClass().addAll("q-wbg-status", "q-wbg-strong");
+                modeLabel.getStyleClass().addAll("q-wbg-status", "q-strong");
                 modeLabel.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
                 Label msgLabel = new Label("-- " + validity.message());
-                msgLabel.getStyleClass().addAll("q-wbg-status", ok ? "q-wbg-ok-text" : "q-wbg-warn-text");
+                msgLabel.getStyleClass().addAll("q-wbg-status", ok ? "q-tone-ok" : "q-tone-warn");
                 msgLabel.setWrapText(true);
                 msgLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
                 HBox lineBox = new HBox(6, icon, modeLabel, msgLabel);

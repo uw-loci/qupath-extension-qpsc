@@ -2420,7 +2420,7 @@ public class AcquisitionManager {
         javafx.scene.control.Button continueNode =
                 (javafx.scene.control.Button) alert.getDialogPane().lookupButton(continueButton);
         if (continueNode != null) {
-            continueNode.setStyle("-fx-base: #c0392b; -fx-text-fill: white; -fx-font-weight: bold;");
+            qupath.ext.qpsc.ui.style.Fill.DANGER.apply(continueNode);
             continueNode.setDefaultButton(false);
         }
         javafx.scene.control.Button cancelNode =

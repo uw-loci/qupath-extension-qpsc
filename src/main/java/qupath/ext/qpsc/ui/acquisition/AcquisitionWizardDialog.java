@@ -751,10 +751,10 @@ public class AcquisitionWizardDialog {
     /** Text color class for one status (qpsc.css). */
     private static String statusTextClass(Status status) {
         return switch (status) {
-            case READY -> "q-wbg-ok-text";
-            case WARNING -> "q-wbg-warn-text";
-            case NOT_READY -> "q-wbg-err-text";
-            case NOT_APPLICABLE -> "q-wbg-na-text";
+            case READY -> "q-tone-ok";
+            case WARNING -> "q-tone-warn";
+            case NOT_READY -> "q-tone-err";
+            case NOT_APPLICABLE -> "q-tone-na";
         };
     }
 
@@ -880,7 +880,7 @@ public class AcquisitionWizardDialog {
                 + "  Extensions > QP Scope > Autofocus Configuration Editor\n"
                 + "  Adjust search range, step count, or score metric there."));
         Label afWarningLabel = new Label();
-        afWarningLabel.getStyleClass().addAll("q-err-text", "q-wbg-strong");
+        afWarningLabel.getStyleClass().addAll("q-err-text", "q-strong");
         afWarningLabel.setVisible(false);
         afWarningLabel.setManaged(false);
 
@@ -1056,12 +1056,12 @@ public class AcquisitionWizardDialog {
         }
         if (QPPreferenceDialog.getDisableAllAutofocus()) {
             autofocusStatusLabel.setText("Autofocus: DISABLED (set in Preferences > QuPath SCope)");
-            if (!autofocusStatusLabel.getStyleClass().contains("q-wbg-warn-text")) {
-                autofocusStatusLabel.getStyleClass().addAll("q-wbg-warn-text", "q-wbg-strong");
+            if (!autofocusStatusLabel.getStyleClass().contains("q-tone-warn")) {
+                autofocusStatusLabel.getStyleClass().addAll("q-tone-warn", "q-strong");
             }
         } else {
             autofocusStatusLabel.setText("Autofocus: enabled (set in Preferences > QuPath SCope)");
-            autofocusStatusLabel.getStyleClass().removeAll("q-wbg-warn-text", "q-wbg-strong");
+            autofocusStatusLabel.getStyleClass().removeAll("q-tone-warn", "q-strong");
         }
     }
 

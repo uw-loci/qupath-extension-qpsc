@@ -1,0 +1,13 @@
+# Inline colors (-fx-base, hex) that InlineStyleColorTest still allows, per file, with the reason.
+# Format: path under src/main/java <TAB> count <TAB> reason. A file may not go above its count;
+# when a count drops, lower it here. New code: Tone / Fill / -q-* classes, never a line here.
+#
+# None of these is a button fill, so none is overridden by qpsc.css: each still shows its color.
+qupath/ext/qpsc/controller/AutofocusEditorWorkflow.java	1	Autofocus editor not converted yet: a group frame (#ddd).
+qupath/ext/qpsc/ui/acquisition/SampleSetupController.java	4	Sample setup not converted yet: two ladder() banner fills and edges that follow the theme.
+qupath/ext/qpsc/ui/acquisition/SaturationSummaryDialog.java	10	Saturation summary not converted yet: ladder() banner fills plus the bad / warn row colors.
+qupath/ext/qpsc/ui/alignment/AlignmentSelectionController.java	15	Alignment selection not converted yet: ladder() card fills and the selected-card blue edge.
+qupath/ext/qpsc/ui/alignment/RefinementSelectionController.java	8	Refinement selection not converted yet: ladder() card fills and the selected-card blue edge.
+qupath/ext/qpsc/ui/alignment/SiftAutoAlignHelper.java	3	SIFT result dialogs not converted yet: a ladder() warning fill, its red edge and a blue frame.
+qupath/ext/qpsc/ui/connection/BugReportDialog.java	4	Bug report not converted yet: ladder() note, error, prompt and link text colors (theme-aware).
+qupath/ext/qpsc/ui/connection/CameraControlController.java	6	Camera control not converted yet: ladder() group edges and the on/off source status colors.

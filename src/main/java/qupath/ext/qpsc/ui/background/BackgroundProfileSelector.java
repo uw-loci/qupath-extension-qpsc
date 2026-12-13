@@ -195,7 +195,7 @@ public class BackgroundProfileSelector extends VBox {
         }
         if (selectedProfile() == null) {
             statusLabel.setText("No background profile: acquisitions run without background correction.");
-            showStatusClass("q-wbg-warn-text");
+            showStatusClass("q-tone-warn");
             return;
         }
         CalibrationChecker.StepStatus status =
@@ -203,15 +203,15 @@ public class BackgroundProfileSelector extends VBox {
         statusLabel.setText(status.message());
         showStatusClass(
                 switch (status.status()) {
-                    case READY -> "q-wbg-ok-text";
-                    case WARNING -> "q-wbg-warn-text";
-                    default -> "q-wbg-err-text";
+                    case READY -> "q-tone-ok";
+                    case WARNING -> "q-tone-warn";
+                    default -> "q-tone-err";
                 });
     }
 
     /** Colors the status line through a qpsc.css class (follows the theme). */
     private void showStatusClass(String styleClass) {
-        statusLabel.getStyleClass().removeAll("q-wbg-ok-text", "q-wbg-warn-text", "q-wbg-err-text");
+        statusLabel.getStyleClass().removeAll("q-tone-ok", "q-tone-warn", "q-tone-err");
         statusLabel.getStyleClass().add(styleClass);
     }
 

@@ -390,7 +390,7 @@ public class UnifiedAcquisitionController {
                 rows.add(infoLabel, 0, row, 2, 1);
             } else {
                 Label projectLabel = new Label(existingProjectName);
-                projectLabel.getStyleClass().add("acq-strong");
+                projectLabel.getStyleClass().add("q-strong");
                 rows.add(new Label("Project:"), 0, row);
                 rows.add(projectLabel, 1, row);
                 row++;
@@ -413,7 +413,7 @@ public class UnifiedAcquisitionController {
             // Pixel size mismatch warning
             Label pixelSizeWarning = new Label();
             pixelSizeWarning.setWrapText(true);
-            pixelSizeWarning.getStyleClass().addAll("q-err-text", "acq-strong");
+            pixelSizeWarning.getStyleClass().addAll("q-err-text", "q-strong");
             pixelSizeWarning.setVisible(false);
             pixelSizeWarning.setManaged(false);
             grid.add(pixelSizeWarning, 0, row, 2, 1);
@@ -1187,7 +1187,7 @@ public class UnifiedAcquisitionController {
 
         private static Label tileCountLabel() {
             Label label = new Label("-- tiles");
-            label.getStyleClass().add("acq-strong");
+            label.getStyleClass().add("q-strong");
             label.setTooltip(new Tooltip("Tiles this region will acquire at the selected objective and detector, "
                     + "including the half-field margin on each side and the tile overlap."));
             return label;

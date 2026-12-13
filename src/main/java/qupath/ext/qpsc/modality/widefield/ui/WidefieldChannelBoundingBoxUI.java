@@ -194,7 +194,7 @@ public class WidefieldChannelBoundingBoxUI
         root = new VBox(5);
 
         Label title = new Label("Fluorescence Channels");
-        title.getStyleClass().add("acq-strong");
+        title.getStyleClass().add("q-strong");
         titleLabel = title;
 
         List<Channel> library;
@@ -667,7 +667,7 @@ public class WidefieldChannelBoundingBoxUI
 
     private static Label boldLabel(String text) {
         Label l = new Label(text);
-        l.getStyleClass().add("acq-strong");
+        l.getStyleClass().add("q-strong");
         return l;
     }
 
@@ -958,7 +958,7 @@ public class WidefieldChannelBoundingBoxUI
         deleteBtn.setOnAction(e -> onDeletePreset());
 
         Label label = new Label("Preset:");
-        label.getStyleClass().add("acq-strong");
+        label.getStyleClass().add("q-strong");
         HBox bar = new HBox(8, label, presetCombo, saveBtn, deleteBtn);
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
@@ -1176,8 +1176,8 @@ public class WidefieldChannelBoundingBoxUI
         if (statusLabel == null) return;
         Platform.runLater(() -> {
             statusLabel.setText(message);
-            statusLabel.getStyleClass().removeAll("acq-err-text", "acq-ok-text");
-            statusLabel.getStyleClass().add(isError ? "acq-err-text" : "acq-ok-text");
+            statusLabel.getStyleClass().removeAll("q-tone-err", "q-tone-ok");
+            statusLabel.getStyleClass().add(isError ? "q-tone-err" : "q-tone-ok");
         });
     }
 

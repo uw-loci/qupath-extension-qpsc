@@ -29,6 +29,7 @@ import qupath.ext.qpsc.ui.ThemeColors;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.UserErrors;
 import qupath.ext.qpsc.ui.focus.AutofocusBenchmarkDialog;
+import qupath.ext.qpsc.ui.style.Fill;
 
 /**
  * Workflow for running autofocus parameter benchmarks.
@@ -254,7 +255,7 @@ public class AutofocusBenchmarkWorkflow {
 
             // Cancel button
             Button cancelButton = new Button("Cancel Benchmark");
-            cancelButton.setStyle("-fx-background-color: #cc6600; -fx-text-fill: white;");
+            Fill.WARN.apply(cancelButton);
             cancelButton.setOnAction(e -> {
                 // Confirm cancellation
                 Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);

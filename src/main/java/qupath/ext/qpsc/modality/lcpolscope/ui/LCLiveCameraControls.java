@@ -22,7 +22,7 @@ import qupath.ext.qpsc.model.Channel;
 import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.ui.ThemeColors;
-import qupath.ext.qpsc.ui.liveviewer.LiveTone;
+import qupath.ext.qpsc.ui.style.Tone;
 
 /**
  * The LC-PolScope controls of the Live Viewer camera tab, built into the panel through
@@ -115,7 +115,7 @@ public final class LCLiveCameraControls {
                     "The configured states have different exposures; Save to Profile sets them all " + "to this one.");
             warn.setWrapText(true);
             warn.getStyleClass().add("q-tiny");
-            LiveTone.WARN.apply(warn);
+            Tone.WARN.apply(warn);
             host.content().getChildren().add(warn);
         }
 
@@ -259,12 +259,12 @@ public final class LCLiveCameraControls {
         String[] headers = {"State", "Mean", "Bright (p99.9)", "% of full"};
         for (int c = 0; c < headers.length; c++) {
             Label h = new Label(headers[c]);
-            h.getStyleClass().add("q-ls-bold");
+            h.getStyleClass().add("q-strong");
             grid.add(h, c, 0);
         }
         int row = 1;
         for (var r : LCStateSignal.rows(report)) {
-            LiveTone tone = r.clipped() ? LiveTone.ERR : (r.extinction() ? LiveTone.MUTED : LiveTone.NORMAL);
+            Tone tone = r.clipped() ? Tone.ERR : (r.extinction() ? Tone.MUTED : Tone.NORMAL);
             String[] cells = {
                 r.id() + (r.extinction() ? " (ext.)" : ""),
                 String.format("%.0f", r.mean()),
@@ -287,7 +287,7 @@ public final class LCLiveCameraControls {
             Label l = new Label(p);
             l.setWrapText(true);
             l.getStyleClass().add("q-tiny");
-            (p.startsWith("Must fix") ? LiveTone.ERR : LiveTone.WARN).apply(l);
+            (p.startsWith("Must fix") ? Tone.ERR : Tone.WARN).apply(l);
             box.getChildren().add(l);
         }
         return box;

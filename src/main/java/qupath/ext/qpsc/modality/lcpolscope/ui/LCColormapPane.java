@@ -78,7 +78,9 @@ public final class LCColormapPane extends VBox {
                 heading,
                 new Tooltip("Display only: changes how the color image looks, never the retardance or "
                         + "orientation values. Applies to tiles reconstructed from now on."));
-        HBox row = new HBox(8, heading, combo);
+        // Wraps the list under its heading in a narrow window rather than cutting its choice.
+        combo.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.layout.FlowPane row = new javafx.scene.layout.FlowPane(8, 4, heading, combo);
         row.setAlignment(Pos.CENTER_LEFT);
         getChildren().addAll(row, help, ceilingRow(mgr));
     }

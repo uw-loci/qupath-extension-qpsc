@@ -33,8 +33,13 @@ import qupath.ext.qpsc.ui.style.ModalityColors.Theme;
  *       current one is;
  *   <li>{@link #markOwnCue(Window)} - the window draws its own {@link ModalityBand} or
  *       {@link ModalityStripe}, so the styler adds the stylesheet but no cue of its own;
- *   <li>{@link #mark(Window)} - the window is QPSC's even though QPSC code did not show it.
+ *   <li>{@link #mark(Window)} - the window is QPSC's even though QPSC code did not show it;
+ *   <li>{@link #markWindowsShownBy(String, String)} - every window one class shows has a set
+ *       modality (for helpers that show their own windows).
  * </ul>
+ *
+ * <p>The {@code Dialog} forms store the mark on the dialog pane, so they work before the dialog
+ * has a window.
  *
  * <p>{@link #apply(Scene, ObservableValue)} is for scenes the styler never sees (snapshot renders,
  * tests). FX thread throughout.
@@ -195,6 +200,76 @@ public final class QpscStyle {
             window.getProperties().put(KEY_QPSC, Boolean.TRUE);
             window.getProperties().put(KEY_CUE, CUE_OWN);
         }
+    }
+
+    /**
+     * The dialog draws its own band or stripe (its pane's header). Stored on the dialog pane, so it
+     * works before the dialog has a window: call it right after building the dialog.
+     */
+    public static void markOwnCue(Dialog<?> dialog) {
+        if (dialog != null && dialog.getDialogPane() != null) {
+            dialog.getDialogPane().getProperties().put(KEY_QPSC, Boolean.TRUE);
+            dialog.getDialogPane().getProperties().put(KEY_CUE, CUE_OWN);
+        }
+    }
+
+    /**
+     * The dialog shows one modality whatever the current one is. Stored on the dialog pane, so it
+     * works before the dialog has a window.
+     *
+     * @param modalityName configured modality name; null or blank for no modality
+     */
+    public static void markModality(Dialog<?> dialog, String modalityName) {
+        if (dialog != null && dialog.getDialogPane() != null) {
+            ModalityIdentity id = ModalityIdentity.of(modalityName);
+            ensurePaletteEntry(id);
+            dialog.getDialogPane().getProperties().put(KEY_QPSC, Boolean.TRUE);
+            dialog.getDialogPane().getProperties().put(KEY_MODALITY, id);
+        }
+    }
+
+    /**
+     * Every window that code in {@code classPrefix} shows gets {@code modalityName}'s cue, unless
+     * the window or its dialog pane carries a modality mark of its own. For a class that builds and
+     * shows its windows itself, where the caller cannot reach the window to mark it: e.g. a copy of
+     * a helper shared between extensions, such as PPM's {@code ApposeEnvLocation}, whose Alerts are
+     * about the environment, not the microscope's current modality. "Shows" means the first stack
+     * frame at {@code show()} that is not framework code (see {@link QpscWindowStyler}), so a
+     * helper's windows are matched whichever thread or call path reached it. Call once, e.g. from
+     * {@code installExtension}.
+     *
+     * <p>Public API, kept stable for dependent extensions.
+     *
+     * @param classPrefix a fully qualified class name (or package prefix) under {@code qupath.ext.};
+     *     it also matches the class's nested and lambda classes
+     * @param modalityName configured modality name; null or blank for the neutral "No modality" cue
+     * @throws IllegalArgumentException for a prefix outside {@code qupath.ext.}
+     */
+    public static void markWindowsShownBy(String classPrefix, String modalityName) {
+        if (classPrefix == null
+                || !classPrefix.startsWith("qupath.ext.")
+                || classPrefix.length() <= "qupath.ext.".length()) {
+            throw new IllegalArgumentException(
+                    "Expected a class name such as \"qupath.ext.ppm.service.ApposeEnvLocation\", got: " + classPrefix);
+        }
+        ModalityIdentity id = ModalityIdentity.of(modalityName);
+        ensurePaletteEntry(id);
+        QpscWindowStyler.addCallerModality(classPrefix, id);
+    }
+
+    /** Whether the window (or its dialog pane) asked for no cue from the styler, or draws its own. */
+    static Object cueMark(Window window, DialogPane pane) {
+        Object c = window.getProperties().get(KEY_CUE);
+        if (c == null && pane != null) {
+            c = pane.getProperties().get(KEY_CUE);
+        }
+        return c;
+    }
+
+    /** Whether the window or its dialog pane carries a modality mark. */
+    static boolean hasModalityMark(Window window, DialogPane pane) {
+        return window.getProperties().containsKey(KEY_MODALITY)
+                || (pane != null && pane.getProperties().containsKey(KEY_MODALITY));
     }
 
     /** True if the window carries any QPSC mark. */

@@ -76,6 +76,7 @@ import qupath.ext.qpsc.service.microscope.MountedHardware;
 import qupath.ext.qpsc.ui.DialogOwner;
 import qupath.ext.qpsc.ui.UIFunctions;
 import qupath.ext.qpsc.ui.VirtualJoystick;
+import qupath.ext.qpsc.ui.style.Tone;
 import qupath.ext.qpsc.utilities.AffineTransformManager;
 import qupath.ext.qpsc.utilities.ImageMetadataManager;
 import qupath.ext.qpsc.utilities.MinorFunctions;
@@ -399,7 +400,7 @@ public class StageControlPanel extends VBox {
         fovStepCombo.setPrefWidth(90);
 
         fovInfoLabel = new Label(res.getString("stageMovement.fov.unavailable"));
-        LiveTone.MUTED.apply(fovInfoLabel);
+        Tone.MUTED.apply(fovInfoLabel);
 
         // Sample movement checkbox
         sampleMovementCheckbox = new CheckBox("Sample Movement");
@@ -484,7 +485,7 @@ public class StageControlPanel extends VBox {
         Label yLabel = new Label("Y:");
         yField.setPrefWidth(70);
         Button moveXYBtn = new Button("Move XY");
-        LiveTone.MUTED.apply(xyStatus);
+        Tone.MUTED.apply(xyStatus);
 
         Label zLabel = new Label("Go to Z (um):");
         zField.setPrefWidth(70);
@@ -511,7 +512,7 @@ public class StageControlPanel extends VBox {
         zHelpTooltip.setHideDelay(Duration.millis(200));
         Tooltip.install(zHelpBtn, zHelpTooltip);
 
-        LiveTone.MUTED.apply(zStatus);
+        Tone.MUTED.apply(zStatus);
 
         // Z scroll handler (streams the wheel to the stage like a focus knob)
         javafx.event.EventHandler<ScrollEvent> zScrollHandler = event -> handleZScroll(event, zStepField);
@@ -522,7 +523,7 @@ public class StageControlPanel extends VBox {
         Label rLabel = new Label("R:");
         rField.setPrefWidth(70);
         Button moveRBtn = new Button("Move R");
-        LiveTone.MUTED.apply(rStatus);
+        Tone.MUTED.apply(rStatus);
 
         // Wire up move button handlers
         moveXYBtn.setOnAction(e -> handleMoveXY());
@@ -691,7 +692,7 @@ public class StageControlPanel extends VBox {
 
         // XY status shown below navigation grid
         Label navXyStatus = new Label();
-        LiveTone.MUTED.apply(navXyStatus);
+        Tone.MUTED.apply(navXyStatus);
         navXyStatus.textProperty().bind(xyStatus.textProperty());
 
         // --- Move-to-position controls ---
@@ -868,7 +869,7 @@ public class StageControlPanel extends VBox {
 
         // Status label
         savedPointsStatus = new Label();
-        LiveTone.MUTED.apply(savedPointsStatus);
+        Tone.MUTED.apply(savedPointsStatus);
 
         savedPointsContent
                 .getChildren()
@@ -1269,11 +1270,11 @@ public class StageControlPanel extends VBox {
         Runnable actuatorUnsub = qupath.ext.qpsc.service.ModalityActuator.getInstance()
                 .addStatusListener(status -> {
                     cameraStatusLabel.setText(status.text());
-                    LiveTone tone =
+                    Tone tone =
                             switch (status.phase()) {
-                                case SWITCHING -> LiveTone.MUTED;
-                                case SUCCEEDED -> LiveTone.OK;
-                                case FAILED -> LiveTone.ERR;
+                                case SWITCHING -> Tone.MUTED;
+                                case SUCCEEDED -> Tone.OK;
+                                case FAILED -> Tone.ERR;
                             };
                     tone.apply(cameraStatusLabel);
                 });
@@ -1421,7 +1422,7 @@ public class StageControlPanel extends VBox {
         @Override
         public void setStatus(String text, String color) {
             cameraStatusLabel.setText(text);
-            LiveTone.fromColor(color).apply(cameraStatusLabel);
+            Tone.fromColor(color).apply(cameraStatusLabel);
         }
 
         @Override
@@ -1748,11 +1749,11 @@ public class StageControlPanel extends VBox {
             noneRadio.setToggleGroup(previewGroup);
             noneRadio.setSelected(true); // Start in deactivated state.
             Label noneLabel = new Label("(None -- deactivate all)");
-            LiveTone.MUTED.apply(noneLabel);
+            Tone.MUTED.apply(noneLabel);
             noneRadio.setOnAction(e -> {
                 if (resolvedProfile == null) {
                     cameraStatusLabel.setText("No matching profile for modality " + modality);
-                    LiveTone.ERR.apply(cameraStatusLabel);
+                    Tone.ERR.apply(cameraStatusLabel);
                     return;
                 }
                 applyChannelInBackground(resolvedProfile, "");
@@ -1822,11 +1823,11 @@ public class StageControlPanel extends VBox {
                     CAMERA_IO.execute(() -> {
                         try {
                             MicroscopeController.getInstance().getSocketClient().setExposures(new float[] {(float) v});
-                            Platform.runLater(() -> showCameraStatus(
-                                    "Channel " + chIdLocal + " exposure -> " + v + " ms", LiveTone.OK));
+                            Platform.runLater(() ->
+                                    showCameraStatus("Channel " + chIdLocal + " exposure -> " + v + " ms", Tone.OK));
                         } catch (Exception ex) {
                             Platform.runLater(
-                                    () -> showCameraStatus("Exposure update failed: " + ex.getMessage(), LiveTone.ERR));
+                                    () -> showCameraStatus("Exposure update failed: " + ex.getMessage(), Tone.ERR));
                         }
                     });
                 });
@@ -1869,7 +1870,7 @@ public class StageControlPanel extends VBox {
                                     mc.getSocketClient().setProperty(pr.device(), pr.property(), valueStr);
                                     Platform.runLater(() -> {
                                         cameraStatusLabel.setText("Channel " + ch.id() + " intensity -> " + v);
-                                        LiveTone.OK.apply(cameraStatusLabel);
+                                        Tone.OK.apply(cameraStatusLabel);
                                     });
                                 } catch (Exception ex) {
                                     logger.warn(
@@ -1880,7 +1881,7 @@ public class StageControlPanel extends VBox {
                                             ex.getMessage());
                                     Platform.runLater(() -> {
                                         cameraStatusLabel.setText("Intensity update failed: " + ex.getMessage());
-                                        LiveTone.ERR.apply(cameraStatusLabel);
+                                        Tone.ERR.apply(cameraStatusLabel);
                                     });
                                 }
                             },
@@ -1898,7 +1899,7 @@ public class StageControlPanel extends VBox {
                     qupath.ext.qpsc.preferences.PersistentPreferences.setLastFocusChannelId(ch.id());
                     if (resolvedProfile == null) {
                         cameraStatusLabel.setText("No matching profile for modality " + modality);
-                        LiveTone.ERR.apply(cameraStatusLabel);
+                        Tone.ERR.apply(cameraStatusLabel);
                         return;
                     }
                     // Drive the hardware to this channel: cube/shutter switch +
@@ -1931,7 +1932,7 @@ public class StageControlPanel extends VBox {
             qupath.ext.qpsc.modality.widefield.IntensityLimits.applyAsync(
                     cameraChannelDefs, cameraChannelIntSpinners, msg -> {
                         cameraStatusLabel.setText(msg);
-                        LiveTone.WARN.apply(cameraStatusLabel);
+                        Tone.WARN.apply(cameraStatusLabel);
                     });
 
             // Named channel-preset bar -- shares the WidefieldChannelPresetStore
@@ -2098,17 +2099,17 @@ public class StageControlPanel extends VBox {
         final String profileKey = cameraActiveProfile;
         if (profileKey == null) {
             cameraStatusLabel.setText("No profile selected -- cannot save");
-            LiveTone.ERR.apply(cameraStatusLabel);
+            Tone.ERR.apply(cameraStatusLabel);
             return;
         }
         final String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
         if (configPath == null || configPath.isBlank()) {
             cameraStatusLabel.setText("No config path configured");
-            LiveTone.ERR.apply(cameraStatusLabel);
+            Tone.ERR.apply(cameraStatusLabel);
             return;
         }
         cameraStatusLabel.setText("Reading current lamp level...");
-        LiveTone.MUTED.apply(cameraStatusLabel);
+        Tone.MUTED.apply(cameraStatusLabel);
 
         // Step 1: read the LIVE lamp power (GETILLM is a socket round-trip, so
         // off the FX thread). Step 2: confirm on the FX thread, showing the exact
@@ -2129,7 +2130,7 @@ public class StageControlPanel extends VBox {
                         logger.error("Read lamp level failed: {}", ex.getMessage(), ex);
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Save failed: " + ex.getMessage());
-                            LiveTone.ERR.apply(cameraStatusLabel);
+                            Tone.ERR.apply(cameraStatusLabel);
                         });
                         return;
                     }
@@ -2171,7 +2172,7 @@ public class StageControlPanel extends VBox {
                                 + "field).";
                         if (!confirmSaveToYaml("Save camera settings to acquisition profile?", details)) {
                             cameraStatusLabel.setText("Save canceled");
-                            LiveTone.MUTED.apply(cameraStatusLabel);
+                            Tone.MUTED.apply(cameraStatusLabel);
                             return;
                         }
                         // Persist the live exposure as the Camera default so the
@@ -2202,14 +2203,14 @@ public class StageControlPanel extends VBox {
                                         Platform.runLater(() -> {
                                             cameraStatusLabel.setText("Saved: " + result.message);
                                             backgroundRecollectModality = modality;
-                                            LiveTone.OK.apply(cameraStatusLabel);
+                                            Tone.OK.apply(cameraStatusLabel);
                                             rebuildCameraModContent(modality);
                                         });
                                     } catch (Exception ex) {
                                         logger.error("Save brightfield profile failed: {}", ex.getMessage(), ex);
                                         Platform.runLater(() -> {
                                             cameraStatusLabel.setText("Save failed: " + ex.getMessage());
-                                            LiveTone.ERR.apply(cameraStatusLabel);
+                                            Tone.ERR.apply(cameraStatusLabel);
                                         });
                                     }
                                 },
@@ -2282,12 +2283,12 @@ public class StageControlPanel extends VBox {
         final String configPath = QPPreferenceDialog.getMicroscopeConfigFileProperty();
         if (configPath == null || configPath.isBlank()) {
             cameraStatusLabel.setText("No config path configured");
-            LiveTone.ERR.apply(cameraStatusLabel);
+            Tone.ERR.apply(cameraStatusLabel);
             return;
         }
         if (cameraChannelDefs.isEmpty()) {
             cameraStatusLabel.setText("No channels to save");
-            LiveTone.ERR.apply(cameraStatusLabel);
+            Tone.ERR.apply(cameraStatusLabel);
             return;
         }
         // Snapshot spinner state on the FX thread so the worker reads
@@ -2326,12 +2327,12 @@ public class StageControlPanel extends VBox {
                 .append(".channels[*]\n(exposure_ms + the intensity device property).");
         if (!confirmSaveToYaml("Save channel settings to YAML?", confirmDetails.toString())) {
             cameraStatusLabel.setText("Save canceled");
-            LiveTone.MUTED.apply(cameraStatusLabel);
+            Tone.MUTED.apply(cameraStatusLabel);
             return;
         }
 
         cameraStatusLabel.setText("Saving " + defSnap.size() + " channels...");
-        LiveTone.MUTED.apply(cameraStatusLabel);
+        Tone.MUTED.apply(cameraStatusLabel);
 
         Thread t = new Thread(
                 () -> {
@@ -2394,14 +2395,14 @@ public class StageControlPanel extends VBox {
                             if (finalWrites > 0) {
                                 backgroundRecollectModality = modality;
                             }
-                            LiveTone.OK.apply(cameraStatusLabel);
+                            Tone.OK.apply(cameraStatusLabel);
                             rebuildCameraModContent(modality);
                         });
                     } catch (Exception ex) {
                         logger.error("Save fluorescence channels failed: {}", ex.getMessage(), ex);
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Save failed: " + ex.getMessage());
-                            LiveTone.ERR.apply(cameraStatusLabel);
+                            Tone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -2449,7 +2450,7 @@ public class StageControlPanel extends VBox {
     // --- Shared Camera Tab builders ---
 
     /** Shows a line in the Camera tab's status label in the given theme color. FX thread only. */
-    private void showCameraStatus(String text, LiveTone tone) {
+    private void showCameraStatus(String text, Tone tone) {
         cameraStatusLabel.setText(text);
         tone.apply(cameraStatusLabel);
     }
@@ -2514,7 +2515,7 @@ public class StageControlPanel extends VBox {
             try {
                 exp = Float.parseFloat(text);
             } catch (NumberFormatException ex) {
-                showCameraStatus("Not a number: " + text, LiveTone.ERR);
+                showCameraStatus("Not a number: " + text, Tone.ERR);
                 return;
             }
             CAMERA_IO.execute(() -> {
@@ -2526,7 +2527,7 @@ public class StageControlPanel extends VBox {
                         // Persist so the Bounded Acquisition workflow inherits this
                         // value when building the command for non-rotation modalities.
                         qupath.ext.qpsc.preferences.PersistentPreferences.setLastUnifiedExposureMs(exp);
-                        showCameraStatus("Exposure: " + exp + " ms", LiveTone.OK);
+                        showCameraStatus("Exposure: " + exp + " ms", Tone.OK);
                     });
                     try {
                         var verify = client.getExposures();
@@ -2542,7 +2543,7 @@ public class StageControlPanel extends VBox {
                     }
                 } catch (Exception ex) {
                     logger.warn("Failed to set exposure: {}", ex.getMessage());
-                    Platform.runLater(() -> showCameraStatus("Failed: " + ex.getMessage(), LiveTone.ERR));
+                    Platform.runLater(() -> showCameraStatus("Failed: " + ex.getMessage(), Tone.ERR));
                 }
             });
         };
@@ -2802,7 +2803,7 @@ public class StageControlPanel extends VBox {
     private void applyProfileInBackground(String selectedProfile, String modality) {
         if (selectedProfile == null) return;
         cameraStatusLabel.setText("Applying profile: " + selectedProfile + "...");
-        LiveTone.MUTED.apply(cameraStatusLabel);
+        Tone.MUTED.apply(cameraStatusLabel);
         Thread t = new Thread(
                 () -> {
                     try {
@@ -2811,7 +2812,7 @@ public class StageControlPanel extends VBox {
                         logger.error("Failed to apply profile '{}': {}", selectedProfile, ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Failed: " + ex.getMessage());
-                            LiveTone.ERR.apply(cameraStatusLabel);
+                            Tone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -2843,10 +2844,10 @@ public class StageControlPanel extends VBox {
             rebuildCameraModContent(modality);
             if (mismatch == null) {
                 cameraStatusLabel.setText("Profile applied: " + profile);
-                LiveTone.OK.apply(cameraStatusLabel);
+                Tone.OK.apply(cameraStatusLabel);
             } else {
                 cameraStatusLabel.setText("Applied, but: " + mismatch);
-                LiveTone.WARN.apply(cameraStatusLabel);
+                Tone.WARN.apply(cameraStatusLabel);
             }
         });
     }
@@ -3061,7 +3062,7 @@ public class StageControlPanel extends VBox {
             if (radio != null && !radio.isSelected()) {
                 radio.setSelected(true);
             }
-            setChannelStatus("Applied: " + state.channelId(), LiveTone.OK);
+            setChannelStatus("Applied: " + state.channelId(), Tone.OK);
             return;
         }
         // Either nothing is applied, or something changed the light path without saying
@@ -3073,7 +3074,7 @@ public class StageControlPanel extends VBox {
                 state.known()
                         ? "Illumination off -- pick a channel to resume preview."
                         : "Light path changed elsewhere -- pick a channel to resume preview.",
-                LiveTone.MUTED);
+                Tone.MUTED);
     }
 
     /**
@@ -3081,7 +3082,7 @@ public class StageControlPanel extends VBox {
      * doing, so it is rewritten on every state change: a leftover green "Applied: DAPI"
      * after an acquisition left the hardware on TRITC is the same lie as a stale radio.
      */
-    private void setChannelStatus(String text, LiveTone tone) {
+    private void setChannelStatus(String text, Tone tone) {
         if (cameraStatusLabel == null) return;
         Runnable set = () -> {
             cameraStatusLabel.setText(text);
@@ -3129,7 +3130,7 @@ public class StageControlPanel extends VBox {
         if (profileName == null) return;
         String label = (channelId == null || channelId.isEmpty()) ? "None" : channelId;
         cameraStatusLabel.setText("Applying " + label + "...");
-        LiveTone.MUTED.apply(cameraStatusLabel);
+        Tone.MUTED.apply(cameraStatusLabel);
         Thread t = new Thread(
                 () -> {
                     try {
@@ -3165,7 +3166,7 @@ public class StageControlPanel extends VBox {
                         logger.error("APPLYCH({}, {}) failed: {}", profileName, label, ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Channel apply failed: " + ex.getMessage());
-                            LiveTone.ERR.apply(cameraStatusLabel);
+                            Tone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3241,7 +3242,7 @@ public class StageControlPanel extends VBox {
                 String error = qupath.ext.qpsc.modality.widefield.WidefieldChannelPresetStore.validateName(name);
                 if (error != null) {
                     cameraStatusLabel.setText(error);
-                    LiveTone.ERR.apply(cameraStatusLabel);
+                    Tone.ERR.apply(cameraStatusLabel);
                     return;
                 }
                 boolean overwrite = qupath.ext.qpsc.modality.widefield.WidefieldChannelPresetStore.loadNames()
@@ -3250,7 +3251,7 @@ public class StageControlPanel extends VBox {
                         name, getActiveChannelId(), snapshotChannelState());
                 refresh.run();
                 cameraStatusLabel.setText((overwrite ? "Updated preset: " : "Saved preset: ") + name);
-                LiveTone.OK.apply(cameraStatusLabel);
+                Tone.OK.apply(cameraStatusLabel);
             });
         });
 
@@ -3263,7 +3264,7 @@ public class StageControlPanel extends VBox {
             qupath.ext.qpsc.modality.widefield.WidefieldChannelPresetStore.deletePreset(name);
             refresh.run();
             cameraStatusLabel.setText("Deleted preset: " + name);
-            LiveTone.OK.apply(cameraStatusLabel);
+            Tone.OK.apply(cameraStatusLabel);
         });
 
         Label label = new Label("Preset:");
@@ -3319,7 +3320,7 @@ public class StageControlPanel extends VBox {
         var preset = qupath.ext.qpsc.modality.widefield.WidefieldChannelPresetStore.loadPreset(name);
         if (preset == null) {
             cameraStatusLabel.setText("Preset '" + name + "' has no stored data.");
-            LiveTone.ERR.apply(cameraStatusLabel);
+            Tone.ERR.apply(cameraStatusLabel);
             return;
         }
         String singleSelectedId = null;
@@ -3362,7 +3363,7 @@ public class StageControlPanel extends VBox {
             }
         }
         cameraStatusLabel.setText("Applied preset: " + name);
-        LiveTone.OK.apply(cameraStatusLabel);
+        Tone.OK.apply(cameraStatusLabel);
     }
 
     // Matches an excitation wavelength like "385 nm" / "385nm" anywhere in a
@@ -3474,7 +3475,7 @@ public class StageControlPanel extends VBox {
 
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Preset saved");
-                            LiveTone.OK.apply(cameraStatusLabel);
+                            Tone.OK.apply(cameraStatusLabel);
                             // Re-enable load button
                             rebuildCameraModContent(modality);
                         });
@@ -3483,7 +3484,7 @@ public class StageControlPanel extends VBox {
                         logger.error("Failed to save preset: {}", ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Save failed: " + ex.getMessage());
-                            LiveTone.ERR.apply(cameraStatusLabel);
+                            Tone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3498,12 +3499,12 @@ public class StageControlPanel extends VBox {
         String presetStr = PersistentPreferences.getStringPreference(presetKey, null);
         if (presetStr == null || presetStr.isEmpty()) {
             cameraStatusLabel.setText("No saved preset");
-            LiveTone.MUTED.apply(cameraStatusLabel);
+            Tone.MUTED.apply(cameraStatusLabel);
             return;
         }
 
         cameraStatusLabel.setText("Applying preset...");
-        LiveTone.MUTED.apply(cameraStatusLabel);
+        Tone.MUTED.apply(cameraStatusLabel);
 
         Thread t = new Thread(
                 () -> {
@@ -3600,7 +3601,7 @@ public class StageControlPanel extends VBox {
 
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Preset applied");
-                            LiveTone.OK.apply(cameraStatusLabel);
+                            Tone.OK.apply(cameraStatusLabel);
                             rebuildCameraModContent(modality);
                         });
                         logger.info("Applied camera preset: {}", presetStr);
@@ -3608,7 +3609,7 @@ public class StageControlPanel extends VBox {
                         logger.error("Failed to apply preset: {}", ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Load failed: " + ex.getMessage());
-                            LiveTone.ERR.apply(cameraStatusLabel);
+                            Tone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3634,7 +3635,7 @@ public class StageControlPanel extends VBox {
 
     private void addNoPresetsLabel() {
         Label lbl = new Label("No WB presets available.\nRun White Balance calibration first.");
-        LiveTone.MUTED.apply(lbl);
+        Tone.MUTED.apply(lbl);
         lbl.setWrapText(true);
         cameraModContent.getChildren().add(lbl);
     }
@@ -3655,7 +3656,7 @@ public class StageControlPanel extends VBox {
      */
     private void applyPresetNoRotation(String name, float[] exposures, float[] gains) {
         cameraStatusLabel.setText("Applying " + name + "...");
-        LiveTone.MUTED.apply(cameraStatusLabel);
+        Tone.MUTED.apply(cameraStatusLabel);
 
         Thread thread = new Thread(
                 () -> {
@@ -3664,7 +3665,7 @@ public class StageControlPanel extends VBox {
                         if (controller == null) {
                             Platform.runLater(() -> {
                                 cameraStatusLabel.setText("Not connected");
-                                LiveTone.ERR.apply(cameraStatusLabel);
+                                Tone.ERR.apply(cameraStatusLabel);
                             });
                             return;
                         }
@@ -3674,13 +3675,13 @@ public class StageControlPanel extends VBox {
                                 () -> controller.getSocketClient().setCameraSettings(individual, exposures, gains));
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Applied: " + name);
-                            LiveTone.OK.apply(cameraStatusLabel);
+                            Tone.OK.apply(cameraStatusLabel);
                         });
                     } catch (Exception ex) {
                         logger.error("Failed to apply preset: {}", ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Failed: " + ex.getMessage());
-                            LiveTone.ERR.apply(cameraStatusLabel);
+                            Tone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },
@@ -3694,7 +3695,7 @@ public class StageControlPanel extends VBox {
      */
     private void applyWbPreset(String angleName, double angleDeg, float[] exposures, float[] gains) {
         cameraStatusLabel.setText("Applying " + angleName + "...");
-        LiveTone.MUTED.apply(cameraStatusLabel);
+        Tone.MUTED.apply(cameraStatusLabel);
 
         Thread thread = new Thread(
                 () -> {
@@ -3703,7 +3704,7 @@ public class StageControlPanel extends VBox {
                         if (controller == null) {
                             Platform.runLater(() -> {
                                 cameraStatusLabel.setText("Not connected");
-                                LiveTone.ERR.apply(cameraStatusLabel);
+                                Tone.ERR.apply(cameraStatusLabel);
                             });
                             return;
                         }
@@ -3712,13 +3713,13 @@ public class StageControlPanel extends VBox {
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText(
                                     "Applied: " + capitalize(angleName) + " (" + (int) angleDeg + " deg)");
-                            LiveTone.OK.apply(cameraStatusLabel);
+                            Tone.OK.apply(cameraStatusLabel);
                         });
                     } catch (Exception ex) {
                         logger.error("Failed to apply WB preset: {}", ex.getMessage());
                         Platform.runLater(() -> {
                             cameraStatusLabel.setText("Failed: " + ex.getMessage());
-                            LiveTone.ERR.apply(cameraStatusLabel);
+                            Tone.ERR.apply(cameraStatusLabel);
                         });
                     }
                 },

@@ -5,13 +5,14 @@ import javafx.beans.value.ObservableValue;
 import javafx.beans.value.WeakChangeListener;
 import javafx.scene.Node;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
  * Header band for a main window: the modality color across the top, the modality icon in a disc,
  * the window title with the modality chip beside it, and an optional subtitle. Extra nodes (a help
- * button) go at the far right.
+ * button) go at the far right and keep their full width; the title and subtitle wrap instead.
  *
  * <p>A window that uses a band should call {@link QpscStyle#markOwnCue} so the styler does not
  * add a second cue above it.
@@ -47,10 +48,34 @@ public class ModalityBand extends HBox {
         row.title.setText(title);
         row.subtitle.setText(subtitle == null ? "" : subtitle);
         getChildren().addAll(disc, row);
-        getChildren().addAll(trailing);
+        for (Node n : trailing) {
+            // The title and subtitle wrap before a trailing button is squeezed to "Ad...".
+            if (n instanceof Region r) {
+                r.setMinWidth(Region.USE_PREF_SIZE);
+            }
+            getChildren().add(n);
+        }
         row.bindWrap(this);
+        setMinHeight(Region.USE_PREF_SIZE);
+        // A parent that asks for the height without a width (a DialogPane header, a BorderPane
+        // top) gets the height at the band's real width, so a wrapped subtitle is not cut.
+        widthProperty().addListener((obs, o, n) -> {
+            if (Math.abs(n.doubleValue() - o.doubleValue()) > 0.5) {
+                requestLayout();
+            }
+        });
         showIcon(modality.getValue());
         modality.addListener(new WeakChangeListener<>(listener));
+    }
+
+    @Override
+    protected double computePrefHeight(double width) {
+        return super.computePrefHeight(width < 0 && getWidth() > 0 ? getWidth() : width);
+    }
+
+    @Override
+    protected double computeMinHeight(double width) {
+        return computePrefHeight(width);
     }
 
     private void showIcon(ModalityIdentity id) {

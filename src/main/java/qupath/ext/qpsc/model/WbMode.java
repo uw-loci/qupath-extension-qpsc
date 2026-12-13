@@ -3,14 +3,13 @@ package qupath.ext.qpsc.model;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
-import qupath.ext.qpsc.ui.ThemeColors;
 
 /**
  * White balance modes supported by the QPSC acquisition system.
  *
  * <p>Each mode has a display name (shown in UI combo boxes), a protocol name
  * (sent over the socket protocol and stored in YAML configuration files),
- * and a UI color used to visually distinguish single-angle vs per-angle modes.
+ * and a qpsc.css color class used to tell single-angle and per-angle modes apart.
  *
  * <p>This enum is the single source of truth for WB mode names, shared by
  * BackgroundCollectionController, UnifiedAcquisitionController, and
@@ -20,37 +19,24 @@ import qupath.ext.qpsc.ui.ThemeColors;
  * @since 4.1
  */
 public enum WbMode {
-    OFF("Off", "off", false, ThemeColors.MUTED),
-    CAMERA_AWB("Camera AWB", "camera_awb", true, Palette.TEAL),
-    SIMPLE("Simple (90deg)", "simple", true, ThemeColors.INFO),
-    PER_ANGLE("Per-angle (PPM)", "per_angle", true, Palette.PURPLE);
+    OFF("Off", "off", false, "q-wb-off"),
+    CAMERA_AWB("Camera AWB", "camera_awb", true, "q-wb-camera-awb"),
+    SIMPLE("Simple (90deg)", "simple", true, "q-wb-simple"),
+    PER_ANGLE("Per-angle (PPM)", "per_angle", true, "q-wb-per-angle");
 
-    /**
-     * Teal and purple exist only to tell these two modes apart at a glance -- they carry no
-     * good/bad meaning, so neither maps onto a {@link ThemeColors} role. They follow the same
-     * ladder pattern so they track the theme like everything else; see {@link ThemeColors} for
-     * why a fixed hex cannot.
-     *
-     * <p>In a holder class because an enum constant may not reference a static field of its own
-     * enum declared after it.
-     */
-    private static final class Palette {
-        private Palette() {}
-
-        static final String TEAL = "ladder(-fx-background, #4DB6AC 49%, #00695C 50%)";
-        static final String PURPLE = "ladder(-fx-background, #CE93D8 49%, #6A1B9A 50%)";
-    }
+    /** Every mode's color class, to clear one before setting another. */
+    private static final String[] STYLE_CLASSES = {"q-wb-off", "q-wb-camera-awb", "q-wb-simple", "q-wb-per-angle"};
 
     private final String displayName;
     private final String protocolName;
     private final boolean requiresBackgrounds;
-    private final String color;
+    private final String styleClass;
 
-    WbMode(String displayName, String protocolName, boolean requiresBackgrounds, String color) {
+    WbMode(String displayName, String protocolName, boolean requiresBackgrounds, String styleClass) {
         this.displayName = displayName;
         this.protocolName = protocolName;
         this.requiresBackgrounds = requiresBackgrounds;
-        this.color = color;
+        this.styleClass = styleClass;
     }
 
     /** Name shown in UI combo boxes (e.g., "Simple (90deg)"). */
@@ -68,20 +54,24 @@ public enum WbMode {
         return requiresBackgrounds;
     }
 
-    /** Theme-aware CSS color expression distinguishing this mode in the UI. */
-    public String getColor() {
-        return color;
+    /**
+     * The qpsc.css class that colors this mode's name (bold, in a token color: gray for Off,
+     * teal, blue and purple for the three modes). The colors only tell the modes apart; they carry
+     * no good or bad meaning.
+     */
+    public String getStyleClass() {
+        return styleClass;
     }
 
     /**
-     * Creates a Label with the mode's display name styled with its color.
+     * Creates a Label with the mode's display name in its color.
      *
      * @param mode the WB mode
      * @return a styled Label
      */
     public static Label createColoredLabel(WbMode mode) {
         Label label = new Label(mode.getDisplayName());
-        label.setStyle("-fx-text-fill: " + mode.getColor() + "; -fx-font-weight: bold;");
+        label.getStyleClass().add(mode.getStyleClass());
         return label;
     }
 
@@ -101,16 +91,15 @@ public enum WbMode {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
+                getStyleClass().removeAll(STYLE_CLASSES);
                 if (empty || item == null) {
                     setText(null);
-                    setStyle("");
                 } else {
                     setText(item);
                     try {
-                        WbMode mode = WbMode.fromDisplayName(item);
-                        setStyle("-fx-text-fill: " + mode.getColor() + "; -fx-font-weight: bold;");
+                        getStyleClass().add(WbMode.fromDisplayName(item).getStyleClass());
                     } catch (IllegalArgumentException e) {
-                        setStyle("");
+                        // An unknown name keeps the plain text color.
                     }
                 }
             }
