@@ -530,6 +530,18 @@ abstract class AcquisitionDialogBuilder<R> {
 
         detectorBox = new ComboBox<>();
         detectorBox.setPrefWidth(300);
+        // The closed combo shows the friendly name; the list and the tooltip keep the id. The
+        // full "name (id)" item was wider than the field and cut.
+        for (ComboBox<String> box : List.of(objectiveBox, detectorBox)) {
+            box.setButtonCell(new ListCell<>() {
+                @Override
+                protected void updateItem(String item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty || item == null ? null : shortName(item));
+                    setTooltip(empty || item == null ? null : new Tooltip(item));
+                }
+            });
+        }
 
         // Set up cascading selection listeners
         modalityBox.valueProperty().addListener((obs, oldVal, newVal) -> {
@@ -1550,8 +1562,8 @@ abstract class AcquisitionDialogBuilder<R> {
         });
         loopOrderLabel = new Label("Loop order:");
         loopOrderLabel.getStyleClass().add("acq-strong");
-        HBox loopOrderRadios = new HBox(15, loopOrderInnerZRadio, loopOrderInnerAltRadio);
-        loopOrderRadios.setAlignment(Pos.CENTER_LEFT);
+        // One under the other: side by side, the PPM labels were wider than the window at 80 %.
+        VBox loopOrderRadios = new VBox(6, loopOrderInnerZRadio, loopOrderInnerAltRadio);
         loopOrderRow = new VBox(4, loopOrderLabel, loopOrderRadios);
         loopOrderRow.setPadding(new Insets(8, 0, 0, 0));
 

@@ -167,6 +167,22 @@ class AcquisitionDialogRenderTest {
     }
 
     /**
+     * Real objective and detector items ("name (id)") instead of the demo's short ids: the
+     * friendly name and LOCI id of a real scope were wider than the combo.
+     */
+    @SuppressWarnings("unchecked")
+    static void longHardwareNames(Object builder) throws Exception {
+        for (String[] v : new String[][] {
+            {"objectiveBox", "10x Olympus (LOCI_OBJECTIVE_OLYMPUS_10X_001)"},
+            {"detectorBox", "MicroPublisher 6 (LOCI_DETECTOR_TELEDYNE_001)"}
+        }) {
+            var box = (javafx.scene.control.ComboBox<String>) field(builder, v[0]);
+            box.getItems().add(v[1]);
+            box.setValue(v[1]);
+        }
+    }
+
+    /**
      * Shown texts whose boxes cover each other: wrapped values in a flow of tiles overlapped on
      * the Summary page in a real QuPath, which the label rules cannot see.
      */
@@ -259,7 +275,9 @@ class AcquisitionDialogRenderTest {
             for (String m : modalities.subList(1, modalities.size())) {
                 shots.add(new String[] {m, "Hardware Configuration"});
                 shots.add(new String[] {m, "Modality-Specific Options"});
+                shots.add(new String[] {m, "Z-Stack Options"});
             }
+            longHardwareNames(builder);
             for (String[] shot : shots) {
                 modalityBox.setValue(shot[0]);
                 SectionRail.Section s = rail.getSections().stream()
