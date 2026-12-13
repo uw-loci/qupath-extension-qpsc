@@ -336,6 +336,9 @@ public final class QpscWindowStyler {
             wrapRoot(stage, scene, modality);
         }
         QpscStyle.apply(scene, modality);
+        if (pane != null) {
+            remeasureButtons(pane);
+        }
         if (!scene.getProperties().containsKey("qpsc.style.rootListener")) {
             javafx.beans.value.ChangeListener<Parent> onRoot = (obs, o, n) -> {
                 if (!(n instanceof CueRoot)
@@ -346,6 +349,26 @@ public final class QpscWindowStyler {
             };
             scene.getProperties().put("qpsc.style.rootListener", onRoot);
             scene.rootProperty().addListener(onRoot);
+        }
+    }
+
+    /**
+     * Lets a dialog's button bar measure its buttons again. A ButtonBar fixes each button's
+     * width (one shared width) the first time it is laid out; a dialog measured before it is
+     * shown is laid out without qpsc.css, whose bold default and fill buttons are then wider than
+     * that width and show as "Set up and...".
+     */
+    static void remeasureButtons(DialogPane pane) {
+        Node bar = pane.lookup(".button-bar");
+        if (bar instanceof javafx.scene.control.ButtonBar bb) {
+            for (Node b : bb.getButtons()) {
+                // Only the widths the bar set itself (uniform size); a button sized by its caller keeps it.
+                if (b instanceof Region r && javafx.scene.control.ButtonBar.isButtonUniformSize(b)) {
+                    r.setMinWidth(Region.USE_COMPUTED_SIZE);
+                    r.setPrefWidth(Region.USE_COMPUTED_SIZE);
+                }
+            }
+            bb.requestLayout();
         }
     }
 

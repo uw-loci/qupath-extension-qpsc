@@ -2421,14 +2421,11 @@ public class AcquisitionManager {
                 (javafx.scene.control.Button) alert.getDialogPane().lookupButton(continueButton);
         if (continueNode != null) {
             qupath.ext.qpsc.ui.style.Fill.DANGER.apply(continueNode);
-            // Each button its own width; the bar's shared width cut both bold names to "...".
-            javafx.scene.control.ButtonBar.setButtonUniformSize(continueNode, false);
             continueNode.setDefaultButton(false);
         }
         javafx.scene.control.Button cancelNode =
                 (javafx.scene.control.Button) alert.getDialogPane().lookupButton(cancelButton);
         if (cancelNode != null) {
-            javafx.scene.control.ButtonBar.setButtonUniformSize(cancelNode, false);
             cancelNode.setDefaultButton(true);
         }
 

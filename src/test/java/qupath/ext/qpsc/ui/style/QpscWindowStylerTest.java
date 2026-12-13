@@ -322,6 +322,48 @@ class QpscWindowStylerTest {
         });
     }
 
+    /**
+     * A ButtonBar fixes its buttons' width the first time it is laid out, before the stylesheet the
+     * styler adds makes the default button bold: "Set up and run" showed as "Set up and..." in a
+     * real QuPath (PPM's environment dialog). The styler lets the bar measure again.
+     */
+    @Test
+    void dialogButtonsAreMeasuredWithTheStylesheet() throws Exception {
+        fx(() -> {
+            ButtonType run = new ButtonType("Set up and run", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+            Alert a = new Alert(
+                    Alert.AlertType.CONFIRMATION, "PPM needs its Python environment.", run, ButtonType.CANCEL);
+            a.setTitle("QPSC Style Test - Button Width");
+            a.initModality(Modality.NONE);
+            // Laid out once before it is shown, without the stylesheet (in QuPath something
+            // measures dialogs before show(): the bar then fixes its widths).
+            a.getDialogPane().applyCss();
+            a.getDialogPane().layout();
+            a.show();
+            opened.add(a.getDialogPane().getScene().getWindow());
+            return null;
+        });
+        flush();
+        String shown = fx(() -> {
+            Alert a = null;
+            for (Window w : opened) {
+                if (w instanceof Stage st && "QPSC Style Test - Button Width".equals(st.getTitle())) {
+                    javafx.scene.Parent root = st.getScene().getRoot();
+                    root.applyCss();
+                    root.layout();
+                    javafx.scene.control.Button b = (javafx.scene.control.Button) root.lookupAll(".button").stream()
+                            .filter(n -> n instanceof javafx.scene.control.Button bb
+                                    && "Set up and run".equals(bb.getText()))
+                            .findFirst()
+                            .orElseThrow();
+                    return ((javafx.scene.text.Text) b.lookup(".text")).getText();
+                }
+            }
+            return "not found";
+        });
+        assertEquals("Set up and run", shown);
+    }
+
     // ------------------------------------------------------------------ live changes
 
     @Test
