@@ -792,19 +792,19 @@ public class UnifiedAcquisitionController {
         }
 
         /** Every preview figure, for the Summary page. */
-        private Node[] summaryEstimateTiles() {
-            VBox angles = AcquisitionRailLayout.statTile("Angles", previewAnglesLabel);
+        private AcquisitionRailLayout.Figure[] summaryEstimateTiles() {
+            AcquisitionRailLayout.Figure angles = AcquisitionRailLayout.figure("Angles", previewAnglesLabel);
             // The caption says Angles or Channels, as the value does.
-            previewAnglesCaption = (Label) angles.getChildren().get(0);
-            return new Node[] {
-                AcquisitionRailLayout.statTile("Region", previewRegionLabel),
-                AcquisitionRailLayout.statTile("Field of View", previewFOVLabel),
-                AcquisitionRailLayout.statTile("Tile Grid", previewTileGridLabel),
+            previewAnglesCaption = angles.caption();
+            return new AcquisitionRailLayout.Figure[] {
+                AcquisitionRailLayout.figure("Region", previewRegionLabel),
+                AcquisitionRailLayout.figure("Field of View", previewFOVLabel),
+                AcquisitionRailLayout.figure("Tile Grid", previewTileGridLabel),
                 angles,
-                AcquisitionRailLayout.statTile("Total Images", previewTotalImagesLabel),
-                AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
-                AcquisitionRailLayout.statTile("Est. Completion", previewCompletionLabel),
-                AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel)
+                AcquisitionRailLayout.figure("Total Images", previewTotalImagesLabel),
+                AcquisitionRailLayout.figure("Est. Time", previewTimeLabel),
+                AcquisitionRailLayout.figure("Est. Completion", previewCompletionLabel),
+                AcquisitionRailLayout.figure("Est. Storage", previewStorageLabel)
             };
         }
 

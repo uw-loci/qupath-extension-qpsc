@@ -625,10 +625,10 @@ public class ExistingImageAcquisitionController {
             addModalityRailSection();
             addZStackAndTimeLapseRailSections();
             layout.addSummarySection(
-                    AcquisitionRailLayout.statTile("Annotations", previewAnnotationsLabel),
-                    AcquisitionRailLayout.statTile("Tiles and Images", previewTilesLabel),
-                    AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
-                    AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel));
+                    AcquisitionRailLayout.figure("Annotations", previewAnnotationsLabel),
+                    AcquisitionRailLayout.figure("Tiles and Images", previewTilesLabel),
+                    AcquisitionRailLayout.figure("Est. Time", previewTimeLabel),
+                    AcquisitionRailLayout.figure("Est. Storage", previewStorageLabel));
 
             nextStepsLabel = new Label();
             nextStepsLabel.setWrapText(true);

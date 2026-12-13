@@ -168,15 +168,26 @@ final class AcquisitionRailLayout {
      * Adds the Summary page: the key value of every other section, then the full acquisition
      * estimate.
      *
-     * @param estimateTiles tiles showing every preview figure (see {@link #statTile})
+     * @param figures every preview figure, as rows of caption and value under the sections'
+     *     rows (tiles of wrapped values overlapped in a flow, measured in a real QuPath)
      */
-    void addSummarySection(Node... estimateTiles) {
+    void addSummarySection(Figure... figures) {
         Label caption = new Label("Acquisition estimate");
         caption.getStyleClass().add("q-card-title");
-        FlowPane flow = new FlowPane(8, 8, estimateTiles);
-        flow.setMinWidth(0);
-        summaryGrid.widthProperty().addListener((obs, o, n) -> flow.setPrefWrapLength(Math.max(180, n.doubleValue())));
-        VBox page = new VBox(14, summaryGrid, caption, flow);
+        GridPane estimate = new GridPane();
+        estimate.setHgap(12);
+        estimate.setVgap(6);
+        int row = 0;
+        for (Figure f : figures) {
+            f.value().setWrapText(true);
+            f.value().setMnemonicParsing(false);
+            f.value().getStyleClass().add("q-label");
+            GridPane.setHgrow(f.value(), Priority.ALWAYS);
+            estimate.add(f.caption(), 0, row);
+            estimate.add(f.value(), 1, row);
+            row++;
+        }
+        VBox page = new VBox(14, summaryGrid, caption, estimate);
         summaryEntry = addSection("Summary", "ion4-md-list", page, Kind.SUMMARY);
     }
 
@@ -255,9 +266,6 @@ final class AcquisitionRailLayout {
 
     /** Width of a preview tile: four fit in a row of the pinned preview at the default width. */
     static final double STAT_TILE_WIDTH = 124;
-
-    /** Width of a tile on the Summary page, where three fit in a row. */
-    static final double SUMMARY_TILE_WIDTH = 170;
 
     /** Label, check box and radio button texts longer than this wrap. */
     static final int LONG_CHOICE_CHARS = 45;
@@ -362,22 +370,15 @@ final class AcquisitionRailLayout {
         b.setGraphic(play);
     }
 
-    /**
-     * A preview figure for the Summary page: a small caption over its value, which wraps. The
-     * value label is the caller's, so it can be updated.
-     */
-    static VBox statTile(String caption, Label value) {
+    /** One figure of the Summary page's estimate: its caption and the label showing its value. */
+    record Figure(Label caption, Label value) {}
+
+    /** A Summary figure; the value label is the caller's, so it can be updated. */
+    static Figure figure(String caption, Label value) {
         Label c = new Label(caption);
-        c.getStyleClass().add("q-tiny");
+        c.getStyleClass().add("q-note");
         c.setMinWidth(Region.USE_PREF_SIZE);
-        value.getStyleClass().add("q-stat-value");
-        value.setWrapText(true);
-        value.setMnemonicParsing(false);
-        VBox tile = new VBox(1, c, value);
-        tile.getStyleClass().add("q-stat");
-        tile.setPrefWidth(SUMMARY_TILE_WIDTH);
-        tile.setMinHeight(Region.USE_PREF_SIZE);
-        return tile;
+        return new Figure(c, value);
     }
 
     /**
