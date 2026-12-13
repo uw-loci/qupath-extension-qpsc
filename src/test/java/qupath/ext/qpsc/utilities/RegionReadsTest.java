@@ -72,4 +72,27 @@ class RegionReadsTest {
         assertEquals(6, img.getHeight());
         assertEquals(0, img.getRaster().getSample(7, 5, 0));
     }
+
+    @Test
+    void aDownsampledReadOverTheEdgeKeepsTheInsidePixelsAtScale() throws Exception {
+        var img = new BufferedImage(41, 10, BufferedImage.TYPE_BYTE_GRAY);
+        for (int y = 0; y < 10; y++) {
+            for (int x = 0; x < 41; x++) {
+                img.getRaster().setSample(x, y, 0, 5 * x);
+            }
+        }
+        var server = new WrappedBufferedImageServer("ramp", img);
+        BufferedImage inside = server.readRegion(RegionRequest.createInstance(server.getPath(), 2.0, 0, 0, 40, 10));
+
+        BufferedImage padded =
+                RegionReads.readRegionPadded(server, RegionRequest.createInstance(server.getPath(), 2.0, 0, 0, 42, 10));
+
+        assertEquals(21, padded.getWidth());
+        for (int x = 0; x < inside.getWidth(); x++) {
+            assertEquals(
+                    inside.getRaster().getSample(x, 2, 0),
+                    padded.getRaster().getSample(x, 2, 0),
+                    "column " + x + " is sampled at the requested scale");
+        }
+    }
 }
