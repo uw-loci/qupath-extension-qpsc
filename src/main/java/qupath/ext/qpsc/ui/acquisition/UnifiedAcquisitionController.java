@@ -782,10 +782,11 @@ public class UnifiedAcquisitionController {
         @Override
         protected Node[] previewContentNodes() {
             return new Node[] {
-                AcquisitionRailLayout.statTile("Tile Grid", previewTileGridLabel),
-                AcquisitionRailLayout.statTile("Total Images", previewTotalImagesLabel),
-                AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
-                AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel),
+                AcquisitionRailLayout.pinnedTile(
+                        "Tile Grid", previewTileGridLabel, AcquisitionRailLayout::beforeParenthesis),
+                AcquisitionRailLayout.pinnedTile("Total Images", previewTotalImagesLabel, t -> t),
+                AcquisitionRailLayout.pinnedTile("Est. Time", previewTimeLabel, AcquisitionDialogBuilder::withoutBasis),
+                AcquisitionRailLayout.pinnedTile("Est. Storage", previewStorageLabel, t -> t),
                 previewErrorLabel
             };
         }
@@ -798,12 +799,12 @@ public class UnifiedAcquisitionController {
             return new Node[] {
                 AcquisitionRailLayout.statTile("Region", previewRegionLabel),
                 AcquisitionRailLayout.statTile("Field of View", previewFOVLabel),
-                AcquisitionRailLayout.mirrorTile("Tile Grid", previewTileGridLabel),
+                AcquisitionRailLayout.statTile("Tile Grid", previewTileGridLabel),
                 angles,
-                AcquisitionRailLayout.mirrorTile("Total Images", previewTotalImagesLabel),
-                AcquisitionRailLayout.mirrorTile("Est. Time", previewTimeLabel),
+                AcquisitionRailLayout.statTile("Total Images", previewTotalImagesLabel),
+                AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
                 AcquisitionRailLayout.statTile("Est. Completion", previewCompletionLabel),
-                AcquisitionRailLayout.mirrorTile("Est. Storage", previewStorageLabel)
+                AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel)
             };
         }
 

@@ -467,13 +467,12 @@ public class ExistingImageAcquisitionController {
 
         @Override
         protected Node[] previewContentNodes() {
-            VBox tiles = AcquisitionRailLayout.statTile("Tiles and Images", previewTilesLabel);
-            tiles.setPrefWidth(2 * AcquisitionRailLayout.STAT_TILE_WIDTH + 8);
             return new Node[] {
-                AcquisitionRailLayout.statTile("Annotations", previewAnnotationsLabel),
-                tiles,
-                AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
-                AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel)
+                AcquisitionRailLayout.pinnedTile(
+                        "Annotations", previewAnnotationsLabel, AcquisitionRailLayout::beforeParenthesis),
+                AcquisitionRailLayout.pinnedTile("Images", previewTilesLabel, AcquisitionRailLayout::afterEquals),
+                AcquisitionRailLayout.pinnedTile("Est. Time", previewTimeLabel, AcquisitionDialogBuilder::withoutBasis),
+                AcquisitionRailLayout.pinnedTile("Est. Storage", previewStorageLabel, t -> t)
             };
         }
 
@@ -626,10 +625,10 @@ public class ExistingImageAcquisitionController {
             addModalityRailSection();
             addZStackAndTimeLapseRailSections();
             layout.addSummarySection(
-                    AcquisitionRailLayout.mirrorTile("Annotations", previewAnnotationsLabel),
-                    AcquisitionRailLayout.mirrorTile("Tiles and Images", previewTilesLabel),
-                    AcquisitionRailLayout.mirrorTile("Est. Time", previewTimeLabel),
-                    AcquisitionRailLayout.mirrorTile("Est. Storage", previewStorageLabel));
+                    AcquisitionRailLayout.statTile("Annotations", previewAnnotationsLabel),
+                    AcquisitionRailLayout.statTile("Tiles and Images", previewTilesLabel),
+                    AcquisitionRailLayout.statTile("Est. Time", previewTimeLabel),
+                    AcquisitionRailLayout.statTile("Est. Storage", previewStorageLabel));
 
             nextStepsLabel = new Label();
             nextStepsLabel.setWrapText(true);

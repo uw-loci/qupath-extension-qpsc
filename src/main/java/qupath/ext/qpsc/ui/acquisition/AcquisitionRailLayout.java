@@ -168,7 +168,7 @@ final class AcquisitionRailLayout {
      * Adds the Summary page: the key value of every other section, then the full acquisition
      * estimate.
      *
-     * @param estimateTiles tiles showing every preview figure (see {@link #mirrorTile})
+     * @param estimateTiles tiles showing every preview figure (see {@link #statTile})
      */
     void addSummarySection(Node... estimateTiles) {
         Label caption = new Label("Acquisition estimate");
@@ -255,6 +255,9 @@ final class AcquisitionRailLayout {
 
     /** Width of a preview tile: four fit in a row of the pinned preview at the default width. */
     static final double STAT_TILE_WIDTH = 124;
+
+    /** Width of a tile on the Summary page, where three fit in a row. */
+    static final double SUMMARY_TILE_WIDTH = 170;
 
     /** Label, check box and radio button texts longer than this wrap. */
     static final int LONG_CHOICE_CHARS = 45;
@@ -360,8 +363,8 @@ final class AcquisitionRailLayout {
     }
 
     /**
-     * A preview figure: a small caption over its value. The value label is the caller's, so it
-     * can be updated.
+     * A preview figure for the Summary page: a small caption over its value, which wraps. The
+     * value label is the caller's, so it can be updated.
      */
     static VBox statTile(String caption, Label value) {
         Label c = new Label(caption);
@@ -372,16 +375,46 @@ final class AcquisitionRailLayout {
         value.setMnemonicParsing(false);
         VBox tile = new VBox(1, c, value);
         tile.getStyleClass().add("q-stat");
-        tile.setPrefWidth(STAT_TILE_WIDTH);
+        tile.setPrefWidth(SUMMARY_TILE_WIDTH);
         tile.setMinHeight(Region.USE_PREF_SIZE);
         return tile;
     }
 
-    /** A tile for the Summary page that shows what {@code source} shows. */
-    static VBox mirrorTile(String caption, Label source) {
-        Label copy = new Label();
-        copy.textProperty().bind(source.textProperty());
-        return statTile(caption, copy);
+    /**
+     * A figure for the pinned preview: the short form of what {@code source} shows, on one line.
+     * The tile is as wide as its value, at least {@link #STAT_TILE_WIDTH}, so tiles of one row
+     * keep one height and a long value moves to the next row instead of wrapping.
+     *
+     * @param shorten turns the source's text into the pinned form
+     */
+    static VBox pinnedTile(String caption, Label source, java.util.function.UnaryOperator<String> shorten) {
+        Label c = new Label(caption);
+        c.getStyleClass().add("q-tiny");
+        c.setMinWidth(Region.USE_PREF_SIZE);
+        Label value = new Label();
+        value.textProperty()
+                .bind(javafx.beans.binding.Bindings.createStringBinding(
+                        () -> shorten.apply(source.getText()), source.textProperty()));
+        value.getStyleClass().add("q-stat-value");
+        value.setMinWidth(Region.USE_PREF_SIZE);
+        value.setMnemonicParsing(false);
+        VBox tile = new VBox(1, c, value);
+        tile.getStyleClass().add("q-stat");
+        tile.setMinWidth(STAT_TILE_WIDTH);
+        tile.setMinHeight(Region.USE_PREF_SIZE);
+        return tile;
+    }
+
+    /** The text before " (", for a pinned tile: "7 x 7 = 49 tiles (10% overlap)" -> "7 x 7 = 49 tiles". */
+    static String beforeParenthesis(String s) {
+        int i = s == null ? -1 : s.indexOf(" (");
+        return i > 0 ? s.substring(0, i) : s;
+    }
+
+    /** The text after the last "= ", for a pinned tile: "4 tiles x 4 angles = 16 images" -> "16 images". */
+    static String afterEquals(String s) {
+        int i = s == null ? -1 : s.lastIndexOf("= ");
+        return i >= 0 ? s.substring(i + 2) : s;
     }
 
     /**

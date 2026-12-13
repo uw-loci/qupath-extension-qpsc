@@ -138,6 +138,32 @@ class AcquisitionDialogRenderTest {
         return pane;
     }
 
+    /**
+     * The longest real preview values (a PPM time-lapse Z-stack; the demo microscope has no field
+     * of view to compute them from), so the pinned tiles and the Summary page are measured full.
+     */
+    static void fillPreview(Object builder) throws Exception {
+        String[][] values = {
+            {"previewRegionLabel", "12.40 x 9.30 mm"},
+            {"previewFOVLabel", "666 x 499 um (LOCI_OBJECTIVE_OLYMPUS_10X_001)"},
+            {"previewTileGridLabel", "21 x 21 = 441 tiles (10% overlap)"},
+            {"previewAnglesLabel", "4 (ppm modality), Z-planes: 11, Timepoints: 10"},
+            {"previewTotalImagesLabel", "194,040"},
+            {"previewTimeLabel", "~14.5 hours (based on previous acquisitions)"},
+            {"previewCompletionLabel", "Wed Dec 16, 04:30"},
+            {"previewStorageLabel", "~758.0 GB"},
+            {"previewTilesLabel", "441 tiles x 4 angles x 11 Z-planes x 10 timepoints = 194,040 images"},
+            {"previewAnnotationsLabel", "12 regions selected"}
+        };
+        for (String[] v : values) {
+            try {
+                ((javafx.scene.control.Label) field(builder, v[0])).setText(v[1]);
+            } catch (NoSuchFieldException absent) {
+                // a field only the other dialog has
+            }
+        }
+    }
+
     /** Renders every rail section of one dialog at one width and returns what the audit found. */
     static List<String> audit(String name, boolean bounded, Theme theme, double w, double h) throws Exception {
         Object builder = fx(() -> newBuilder(bounded));
@@ -145,6 +171,10 @@ class AcquisitionDialogRenderTest {
         // The builder queues its first validation and the preview on the FX thread.
         Thread.sleep(400);
         FxSupport.flush();
+        fx(() -> {
+            fillPreview(builder);
+            return null;
+        });
         return fx(() -> {
             List<String> out = new ArrayList<>();
             // As AcquisitionRailLayout.size() sets it on a screen this tall. A detached DialogPane
