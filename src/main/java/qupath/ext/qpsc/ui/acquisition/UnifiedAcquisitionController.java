@@ -330,7 +330,7 @@ public class UnifiedAcquisitionController {
             addModalityRailSection();
             addZStackAndTimeLapseRailSections();
             layout.addSummarySection(summaryEstimateTiles());
-            layout.pin(errorSummaryPanel, createPreviewSection());
+            layout.pin(errorSummaryPanel, createPreviewSection(), backgroundDriftStatus);
             layout.footer()
                     .objectiveProperty()
                     .bind(javafx.beans.binding.Bindings.createStringBinding(
@@ -357,7 +357,11 @@ public class UnifiedAcquisitionController {
                     return null;
                 }
                 qupath.ext.qpsc.controller.chain.SaveWorkflowRequest.set(button == saveWorkflowType);
-                return createResult();
+                UnifiedAcquisitionResult result = createResult();
+                if (result != null) {
+                    commitBackgroundDriftChoice("Bounded Acquisition");
+                }
+                return result;
             });
 
             return dialog;

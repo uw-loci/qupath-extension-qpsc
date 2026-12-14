@@ -148,11 +148,16 @@ abstract class AcquisitionDialogBuilder<R> {
     private boolean modalityHasOptions = true;
 
     // Background drift correction (AUTOFOCUS section); shown for LC-PolScope and fluorescence.
+    // The operator's choice stays in the dialog until a run is started (commitBackgroundDriftChoice).
     private VBox backgroundDriftBox;
     private CheckBox backgroundDriftCheck;
+    private Spinner<Double> backgroundDriftInterval;
     private Label backgroundDriftNote;
-    // True while the dialog itself sets the checkbox, so a modality switch is not saved as a choice.
+    private boolean backgroundDriftChoice = PersistentPreferences.isBackgroundDriftCorrection();
+    // True while the dialog itself sets the checkbox, so a modality switch is not taken as a choice.
     private boolean settingBackgroundDriftCheck;
+    /** "Background drift correction: ON ..." under every section, for LC-PolScope. */
+    protected final Label backgroundDriftStatus = new Label();
 
     // Debounce timer for preview updates
     private final PauseTransition previewDebounce = new PauseTransition(Duration.millis(PREVIEW_DEBOUNCE_MS));
@@ -865,26 +870,26 @@ abstract class AcquisitionDialogBuilder<R> {
      */
     protected void addBackgroundDriftRow(GridPane afGrid, int row) {
         backgroundDriftCheck = new CheckBox("Background drift correction");
-        backgroundDriftCheck.setSelected(PersistentPreferences.isBackgroundDriftCorrection());
+        backgroundDriftCheck.setSelected(backgroundDriftChoice);
         backgroundDriftCheck.setTooltip(new Tooltip(BACKGROUND_DRIFT_LCPS_NOTE));
         backgroundDriftCheck.selectedProperty().addListener((obs, was, now) -> {
             if (!settingBackgroundDriftCheck) {
-                PersistentPreferences.setBackgroundDriftCorrection(now);
+                backgroundDriftChoice = now;
+                logger.info(
+                        "Background drift correction box {} in the acquisition dialog (saved when a run starts)",
+                        now ? "ticked" : "unticked");
             }
+            refreshBackgroundDriftStatus();
         });
 
-        Spinner<Double> interval =
-                new Spinner<>(0.0, 240.0, PersistentPreferences.getBackgroundDriftIntervalMin(), 5.0);
-        interval.setEditable(true);
-        interval.setPrefWidth(80);
-        interval.setTooltip(new Tooltip("Minutes between visits to the background spot during the run."
-                + " 0 measures only the glass inside the tiles."));
-        interval.valueProperty().addListener((obs, was, now) -> {
-            if (now != null) {
-                PersistentPreferences.setBackgroundDriftIntervalMin(now);
-            }
-        });
-        HBox intervalRow = new HBox(6, new Label("Revisit the background spot every"), interval, new Label("min"));
+        backgroundDriftInterval = new Spinner<>(0.0, 240.0, PersistentPreferences.getBackgroundDriftIntervalMin(), 5.0);
+        backgroundDriftInterval.setEditable(true);
+        backgroundDriftInterval.setPrefWidth(80);
+        backgroundDriftInterval.setTooltip(new Tooltip("Minutes between visits to the background spot during the"
+                + " run. 0 measures only the glass inside the tiles."));
+        backgroundDriftInterval.valueProperty().addListener((obs, was, now) -> refreshBackgroundDriftStatus());
+        HBox intervalRow =
+                new HBox(6, new Label("Revisit the background spot every"), backgroundDriftInterval, new Label("min"));
         intervalRow.setAlignment(Pos.CENTER_LEFT);
         intervalRow.setPadding(new Insets(0, 0, 0, 22));
         intervalRow
@@ -900,7 +905,52 @@ abstract class AcquisitionDialogBuilder<R> {
         backgroundDriftBox = new VBox(4, backgroundDriftCheck, intervalRow, backgroundDriftNote);
         backgroundDriftBox.setPadding(new Insets(6, 0, 0, 0));
         afGrid.add(backgroundDriftBox, 0, row, 2, 1);
+
+        backgroundDriftStatus.getStyleClass().add("q-strong");
+        backgroundDriftStatus.setWrapText(true);
+        backgroundDriftStatus.managedProperty().bind(backgroundDriftStatus.visibleProperty());
         updateBackgroundDriftForModality(modalityBox != null ? modalityBox.getValue() : null);
+    }
+
+    /** The run's drift setting as the dialog holds it: what a run started now would use. */
+    String backgroundDriftSummary() {
+        double interval = backgroundDriftInterval != null && backgroundDriftInterval.getValue() != null
+                ? backgroundDriftInterval.getValue()
+                : PersistentPreferences.getBackgroundDriftIntervalMin();
+        return "Background drift correction: "
+                + PersistentPreferences.describeBackgroundDrift(backgroundDriftChoice, interval);
+    }
+
+    private void refreshBackgroundDriftStatus() {
+        backgroundDriftStatus.setText(backgroundDriftSummary());
+        refreshRail();
+    }
+
+    /** True when the selected modality is one whose runs the drift setting changes (LC-PolScope). */
+    private boolean backgroundDriftApplies() {
+        String modality = modalityBox != null ? modalityBox.getValue() : null;
+        return backgroundDriftBox != null
+                && modality != null
+                && BackgroundDriftDisplay.forHandler(ModalityRegistry.getHandler(modality))
+                        == BackgroundDriftDisplay.ENABLED;
+    }
+
+    /**
+     * Saves the dialog's drift choice; call when the operator starts a run (or saves one to run
+     * later). Nothing is saved for a modality the setting does not apply to, and nothing at all
+     * when the dialog is canceled.
+     *
+     * @param dialogName the dialog, for the log line that records a change
+     */
+    protected void commitBackgroundDriftChoice(String dialogName) {
+        if (!backgroundDriftApplies()) {
+            return;
+        }
+        double interval = backgroundDriftInterval.getValue() != null
+                ? backgroundDriftInterval.getValue()
+                : PersistentPreferences.getBackgroundDriftIntervalMin();
+        PersistentPreferences.setBackgroundDriftCorrection(
+                backgroundDriftChoice, interval, "the " + dialogName + " dialog's Background drift correction box");
     }
 
     /** Which modalities show the background drift correction: LC-PolScope, or fluorescence (disabled). */
@@ -920,7 +970,7 @@ abstract class AcquisitionDialogBuilder<R> {
         }
     }
 
-    private void updateBackgroundDriftForModality(String modality) {
+    void updateBackgroundDriftForModality(String modality) {
         if (backgroundDriftBox == null) {
             return;
         }
@@ -931,15 +981,17 @@ abstract class AcquisitionDialogBuilder<R> {
         backgroundDriftBox.setVisible(shown);
         backgroundDriftBox.setManaged(shown);
         boolean available = display == BackgroundDriftDisplay.ENABLED;
-        // Unticked where it does nothing; the saved LC-PolScope choice comes back with LC-PolScope.
+        // Unticked where it does nothing; this dialog's LC-PolScope choice comes back with LC-PolScope.
         settingBackgroundDriftCheck = true;
         try {
-            backgroundDriftCheck.setSelected(available && PersistentPreferences.isBackgroundDriftCorrection());
+            backgroundDriftCheck.setSelected(available && backgroundDriftChoice);
         } finally {
             settingBackgroundDriftCheck = false;
         }
         backgroundDriftCheck.setDisable(!available);
         backgroundDriftNote.setText(available ? BACKGROUND_DRIFT_LCPS_NOTE : BACKGROUND_DRIFT_FL_NOTE);
+        backgroundDriftStatus.setVisible(available);
+        refreshBackgroundDriftStatus();
     }
 
     /**
@@ -2125,7 +2177,10 @@ abstract class AcquisitionDialogBuilder<R> {
     /** Adds the Autofocus section. */
     protected AcquisitionRailLayout.Entry addAutofocusRailSection() {
         var e = layout.addSection("Autofocus", "ion4-md-locate", autofocusContent, AcquisitionRailLayout.Kind.REQUIRED);
-        e.summary = () -> afStrategyCombo != null ? afStrategyCombo.getValue() : null;
+        e.summary = () -> {
+            String strategy = afStrategyCombo != null ? afStrategyCombo.getValue() : null;
+            return backgroundDriftApplies() ? strategy + "; " + backgroundDriftSummary() : strategy;
+        };
         return e;
     }
 

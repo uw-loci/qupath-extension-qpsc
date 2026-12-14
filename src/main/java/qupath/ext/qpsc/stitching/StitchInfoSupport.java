@@ -126,6 +126,7 @@ public final class StitchInfoSupport {
 
             String flatfield = flatfieldProfile(tileFolder);
             put(entries, "BaSiC profile", flatfield != null ? flatfield : "none");
+            put(entries, "background drift correction", backgroundDriftCorrection(tileFolder));
 
             File acquisitionDir = acquisitionFolder(tileFolder);
             List<String> lines = new ArrayList<>();
@@ -195,6 +196,31 @@ public final class StitchInfoSupport {
         ImageMetadataManager.setWhiteBalance(entry, whiteBalanceMode(tileFolder));
         ImageMetadataManager.setBackgroundProfile(entry, backgroundProfile(tileFolder));
         ImageMetadataManager.setFlatfieldProfile(entry, flatfieldProfile(tileFolder));
+        ImageMetadataManager.setBackgroundDriftCorrection(entry, backgroundDriftCorrection(tileFolder));
+    }
+
+    /**
+     * The LC-PolScope background drift correction an acquisition ran with, from {@code --bg-drift}
+     * and {@code --bg-drift-interval-min} in the newest acquisition command beside its tiles: "ON,
+     * background spot every N min", "ON, tile glass only" or "OFF". Null when the command has no
+     * {@code --bg-drift} (not LC-PolScope, or a QPSC from before the flag). Never throws.
+     */
+    public static String backgroundDriftCorrection(File tileFolder) {
+        String flag = commandFlagHereOrParent(tileFolder, BG_DRIFT_FLAG);
+        if (flag == null) {
+            return null;
+        }
+        boolean on = "on".equals(flag);
+        double interval = 0.0;
+        String minutes = on ? commandFlagHereOrParent(tileFolder, BG_DRIFT_INTERVAL_FLAG) : null;
+        if (minutes != null) {
+            try {
+                interval = Double.parseDouble(minutes);
+            } catch (NumberFormatException e) {
+                return "ON, interval not read (" + minutes + ")";
+            }
+        }
+        return qupath.ext.qpsc.preferences.PersistentPreferences.describeBackgroundDrift(on, interval);
     }
 
     /**
@@ -256,6 +282,10 @@ public final class StitchInfoSupport {
         }
     }
 
+    private static final java.util.regex.Pattern BG_DRIFT_FLAG =
+            java.util.regex.Pattern.compile("--bg-drift\\s+(on|off)\\b");
+    private static final java.util.regex.Pattern BG_DRIFT_INTERVAL_FLAG =
+            java.util.regex.Pattern.compile("--bg-drift-interval-min\\s+([0-9.]+)");
     private static final java.util.regex.Pattern WB_MODE_FLAG = java.util.regex.Pattern.compile("--wb-mode\\s+(\\S+)");
     private static final java.util.regex.Pattern BG_PROFILE_FLAG =
             java.util.regex.Pattern.compile("--bg-profile\\s+(\\S+)");

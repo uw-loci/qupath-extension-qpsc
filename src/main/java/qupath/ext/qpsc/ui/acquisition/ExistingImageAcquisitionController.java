@@ -634,7 +634,7 @@ public class ExistingImageAcquisitionController {
             nextStepsLabel.setWrapText(true);
             nextStepsLabel.getStyleClass().add("q-note");
             refreshNextSteps();
-            layout.pin(errorSummaryPanel, createPreviewSection(), nextStepsLabel);
+            layout.pin(errorSummaryPanel, createPreviewSection(), backgroundDriftStatus, nextStepsLabel);
             layout.footer()
                     .objectiveProperty()
                     .bind(javafx.beans.binding.Bindings.createStringBinding(
@@ -664,7 +664,11 @@ public class ExistingImageAcquisitionController {
                     return null;
                 }
                 SaveWorkflowRequest.set(button == saveWorkflowType);
-                return createResult();
+                ExistingImageAcquisitionConfig result = createResult();
+                if (result != null) {
+                    commitBackgroundDriftChoice("Acquire from Existing Image");
+                }
+                return result;
             });
 
             // Multi-slide auto-advance: no-op unless a batch armed an automatic mode.

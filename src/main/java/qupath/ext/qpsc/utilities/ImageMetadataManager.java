@@ -87,6 +87,9 @@ public class ImageMetadataManager {
     /** Folder of the BaSiC flat-field profiles an image was corrected with. */
     public static final String FLATFIELD_PROFILE = "flatfield_profile";
 
+    /** LC-PolScope background drift correction the image was acquired with, e.g. "OFF". */
+    public static final String BACKGROUND_DRIFT_CORRECTION = "background_drift_correction";
+
     // Camera field of view at acquisition time (microns). Needed for
     // coordinate propagation when the microscope is not connected.
     public static final String FOV_X_UM = "fov_x_um";
@@ -1191,6 +1194,16 @@ public class ImageMetadataManager {
             return;
         }
         entry.getMetadata().put(FLATFIELD_PROFILE, folder);
+    }
+
+    /** Records the background drift correction an image was acquired with; null or empty removes it. */
+    public static void setBackgroundDriftCorrection(ProjectImageEntry<?> entry, String setting) {
+        if (entry == null) return;
+        if (setting == null || setting.isEmpty()) {
+            entry.getMetadata().remove(BACKGROUND_DRIFT_CORRECTION);
+            return;
+        }
+        entry.getMetadata().put(BACKGROUND_DRIFT_CORRECTION, setting);
     }
 
     /** The background profile recorded at import, or null. */

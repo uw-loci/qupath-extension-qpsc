@@ -505,11 +505,7 @@ public class AcquisitionConfigurationBuilder {
             acquisitionBuilder.backgroundDrift(driftOn, driftIntervalMin);
             logger.info(
                     "Background drift correction: {}",
-                    driftOn
-                            ? (driftIntervalMin > 0
-                                    ? "on, background spot every " + driftIntervalMin + " min"
-                                    : "on, tile glass only")
-                            : "off");
+                    PersistentPreferences.describeBackgroundDrift(driftOn, driftIntervalMin));
         }
 
         // Time-lapse configuration from persistent preferences

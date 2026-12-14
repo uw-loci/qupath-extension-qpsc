@@ -1195,6 +1195,8 @@ Every stitched image in `SlideImages/` has a plain-text `<image name>.stitch-inf
 
 **Was a BaSiC profile used?** The `BaSiC profile:` line in `[acquisition]`, read from `--flatfield-folder` in the acquisition command. `none` means no BaSiC profile was applied (background images, or no correction). The folder is also saved on the image's project entry as `flatfield_profile`. A BaSiC profile and background images are never both applied to one acquisition.
 
+**Was LC-PolScope background drift correction on?** The `background drift correction:` line in `[acquisition]`, read from `--bg-drift` and `--bg-drift-interval-min` in the acquisition command: `ON, background spot every 10 min`, `ON, tile glass only` or `OFF`. The line is absent for other modalities and for acquisitions from before the setting existed. The same text is saved on the image's project entry as `background_drift_correction`. To find when the setting changed, search the QPSC log for `Background drift correction changed by`: each change names the dialog that made it.
+
 A merged multichannel image's record lists the per-channel images it was built from and includes each one's record. The record follows the image when QPSC renames it, but not if you rename or move the image yourself. Rename the `.stitch-info.txt` to match, or it will no longer be next to its image. Needs tiles-to-pyramid 0.7.1 or later. With an older version, images have no record.
 
 **Alternative method - standalone stitching (file only, no project import):**

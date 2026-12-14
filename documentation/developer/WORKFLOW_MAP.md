@@ -1883,6 +1883,7 @@ fields_acquisition_params:
   WHITE_BALANCE = "white_balance": string (WB mode of the acquisition, 14b8946e)
   BACKGROUND_PROFILE = "background_profile": string (active background profile id at acquisition)
   FLATFIELD_PROFILE = "flatfield_profile": string (BaSiC profile folder when one was used)
+  BACKGROUND_DRIFT_CORRECTION = "background_drift_correction": string (LC-PolScope drift correction of the run, from --bg-drift; e.g. "OFF")
 fields_stitch_reservation:
   "qpsc_stitch_status" (ProjectEntryReservation.STATUS_KEY): "pending" while a reserved entry waits for its stitch; see DS48
 fields_source:

@@ -1909,13 +1909,25 @@ public class PersistentPreferences {
     private static final DoubleProperty backgroundDriftIntervalMinProperty =
             PathPrefs.createPersistentPreference("qpscBackgroundDriftIntervalMin", 10.0);
 
+    /** Who is writing the drift setting through {@link #setBackgroundDriftCorrection}; null otherwise. */
+    private static String backgroundDriftWriter;
+
+    static {
+        // Any other writer (a preference reset, an import) is logged too.
+        backgroundDriftCorrectionProperty.addListener((obs, was, now) -> {
+            if (backgroundDriftWriter == null) {
+                org.slf4j.LoggerFactory.getLogger(PersistentPreferences.class)
+                        .info(
+                                "Background drift correction changed outside the acquisition dialogs: {} -> {}",
+                                describeBackgroundDrift(was, getBackgroundDriftIntervalMin()),
+                                describeBackgroundDrift(now, getBackgroundDriftIntervalMin()));
+            }
+        });
+    }
+
     /** True when LC-PolScope acquisitions measure and remove the drift after the background. */
     public static boolean isBackgroundDriftCorrection() {
         return backgroundDriftCorrectionProperty.get();
-    }
-
-    public static void setBackgroundDriftCorrection(boolean v) {
-        backgroundDriftCorrectionProperty.set(v);
     }
 
     /** Minutes between visits to the background spot during a run; 0 = tile glass only. */
@@ -1923,8 +1935,52 @@ public class PersistentPreferences {
         return Math.max(0.0, backgroundDriftIntervalMinProperty.get());
     }
 
-    public static void setBackgroundDriftIntervalMin(double v) {
-        backgroundDriftIntervalMinProperty.set(Math.max(0.0, v));
+    /**
+     * Saves the background drift correction setting and logs a change at INFO, naming who made it.
+     *
+     * @param on whether LC-PolScope runs correct the drift
+     * @param intervalMin minutes between visits to the background spot; 0 = tile glass only
+     * @param source the dialog and action that made the change, for the log
+     */
+    public static void setBackgroundDriftCorrection(boolean on, double intervalMin, String source) {
+        boolean wasOn = isBackgroundDriftCorrection();
+        double wasInterval = getBackgroundDriftIntervalMin();
+        double interval = Math.max(0.0, intervalMin);
+        if (wasOn == on && wasInterval == interval) {
+            return;
+        }
+        backgroundDriftWriter = source;
+        try {
+            backgroundDriftCorrectionProperty.set(on);
+            backgroundDriftIntervalMinProperty.set(interval);
+        } finally {
+            backgroundDriftWriter = null;
+        }
+        String before = describeBackgroundDrift(wasOn, wasInterval);
+        String after = describeBackgroundDrift(on, interval);
+        org.slf4j.LoggerFactory.getLogger(PersistentPreferences.class)
+                .info(
+                        "Background drift correction changed by {}: {} -> {}",
+                        source,
+                        before.equals(after) ? before + " (revisit every " + minutes(wasInterval) + " min)" : before,
+                        before.equals(after) ? after + " (revisit every " + minutes(interval) + " min)" : after);
+    }
+
+    /**
+     * The drift setting in words, as the dialog, the log and the stitch record show it.
+     *
+     * @return "ON, background spot every N min", "ON, tile glass only" or "OFF"
+     */
+    public static String describeBackgroundDrift(boolean on, double intervalMin) {
+        if (!on) {
+            return "OFF";
+        }
+        return intervalMin > 0 ? "ON, background spot every " + minutes(intervalMin) + " min" : "ON, tile glass only";
+    }
+
+    /** Minutes without a trailing ".0", independent of the locale. */
+    private static String minutes(double v) {
+        return java.math.BigDecimal.valueOf(v).stripTrailingZeros().toPlainString();
     }
 
     // --- Per-tile loop-order toggle (channel/z or angle/z nesting) ---

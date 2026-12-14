@@ -142,6 +142,44 @@ class StitchInfoSupportTest {
     }
 
     @Test
+    void acquisitionSectionStatesTheBackgroundDriftCorrection() throws IOException {
+        Path out = Files.createDirectories(tempDir.resolve("SlideImages"));
+
+        Path on = Files.createDirectories(tempDir.resolve("on/lcpolscope_20x_25/bounds"));
+        Files.writeString(
+                on.resolve("acquisition_command_20261213_002924.txt"),
+                "--focus-channel State4 \\\n    --bg-drift on \\\n    --bg-drift-interval-min 10.00 \\\n"
+                        + "    --bg-correction true\n");
+        Path onImage = out.resolve("on.ome.tif");
+        Files.writeString(onImage, "image");
+        StitchInfoSupport.appendAcquisition(
+                onImage.toString(), null, new File(on.toFile(), "_temp_State0_ab"), Map.of());
+        String text = Files.readString(StitchInfoFile.pathFor(onImage), StandardCharsets.US_ASCII);
+        assertTrue(text.contains("background drift correction: ON, background spot every 10 min"), text);
+
+        Path glass = Files.createDirectories(tempDir.resolve("glass/lcpolscope_20x_1/bounds"));
+        Files.writeString(
+                glass.resolve("acquisition_command_20261213_002924.txt"),
+                "--bg-drift on \\\n    --bg-drift-interval-min 0.00\n");
+        assertEquals("ON, tile glass only", StitchInfoSupport.backgroundDriftCorrection(glass.toFile()));
+
+        Path off = Files.createDirectories(tempDir.resolve("off/lcpolscope_20x_24/bounds"));
+        Files.writeString(
+                off.resolve("acquisition_command_20261211_134124.txt"),
+                "--bg-drift off \\\n    --bg-correction true\n");
+        assertEquals("OFF", StitchInfoSupport.backgroundDriftCorrection(off.toFile()));
+
+        Path ppm = Files.createDirectories(tempDir.resolve("ppm/ppm_20x_1/Tissue"));
+        Files.writeString(ppm.resolve("acquisition_command_20261021_090000.txt"), "--wb-mode off\n");
+        Path ppmImage = out.resolve("ppm.ome.tif");
+        Files.writeString(ppmImage, "image");
+        StitchInfoSupport.appendAcquisition(ppmImage.toString(), null, ppm.toFile(), Map.of());
+        text = Files.readString(StitchInfoFile.pathFor(ppmImage), StandardCharsets.US_ASCII);
+        assertFalse(text.contains("background drift correction"), text);
+        assertNull(StitchInfoSupport.backgroundDriftCorrection(ppm.toFile()));
+    }
+
+    @Test
     void isolationFoldersAreSkippedButOthersAreNot() {
         File acquisition = tempDir.resolve("bounds").toFile();
         assertEquals(acquisition, StitchInfoSupport.acquisitionFolder(new File(acquisition, "_temp_7_0_ab")));
