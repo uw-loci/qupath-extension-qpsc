@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A stitch that fails no longer lets the tiles be deleted or zipped.** A failed stitch was reported to the code that started it as finished, so the Tile Handling setting was applied anyway: with Delete, the only copy of the acquired tiles was removed. A workflow chain also counted the step as stitched ("All N stitched and added to the project"). This held for a workflow chain step, for a Bounded Acquisition, and for Acquire from Existing Image. Now a stitch that throws, or that leaves any angle, channel or derived output (for example PPM birefringence) unstitched, is a failed job: its row in the stitching queue shows the reason (for example "1 of 4 angle(s) did not stitch (90.0)"), the tiles are kept whatever the Tile Handling setting, and a chain reports "N of M did not stitch; use Re-stitch on their folders". In Acquire from Existing Image one failed stitch keeps the tiles of every region of that run, and the run ends with the error message instead of the completion notice. Tests: `StitchFailureReachesCallerTest`, `ChainStitchFailureKeepsTilesTest`.
 - **Works on QuPath 0.7.1** (and still on 0.7.0). QuPath 0.7.1 refuses to read pixels outside the image, where 0.7.0 returned black. When the automatic batch picks a reference tile, a tile that reaches past the image edge is still scored, with the part outside counted as empty; on 0.7.1 it was ranked last.
 
 ## [0.15.0] - 2026-12-12

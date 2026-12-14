@@ -794,6 +794,36 @@ public class StitchingHelper {
         return out;
     }
 
+    /**
+     * What a job left unstitched.
+     *
+     * @param targetKind "angle" or "channel"
+     * @param targets the job's targets
+     * @param outputs each target's output path, null where it did not stitch
+     * @param derivedExpected how many derived outputs the job had
+     * @param derivedStitched how many of them stitched
+     * @return null when everything stitched, else a sentence naming what did not
+     */
+    static String unstitchedText(
+            String targetKind, List<String> targets, List<String> outputs, int derivedExpected, int derivedStitched) {
+        List<String> missing = new ArrayList<>();
+        for (int i = 0; i < targets.size(); i++) {
+            if (i >= outputs.size() || outputs.get(i) == null) {
+                missing.add(targets.get(i));
+            }
+        }
+        List<String> parts = new ArrayList<>();
+        if (!missing.isEmpty()) {
+            parts.add(missing.size() + " of " + targets.size() + " " + targetKind + "(s) did not stitch ("
+                    + String.join(", ", missing) + ")");
+        }
+        if (derivedStitched < derivedExpected) {
+            parts.add((derivedExpected - derivedStitched) + " of " + derivedExpected
+                    + " derived output(s) did not stitch");
+        }
+        return parts.isEmpty() ? null : String.join("; ", parts);
+    }
+
     /** A status line that goes to the job's row in the queue window and in the progress dialog. */
     private static java.util.function.Consumer<String> statusSink(
             StitchingQueueWindow queueWindow, DualProgressDialog progressDialog, String operationId) {
@@ -1132,6 +1162,11 @@ public class StitchingHelper {
 
                             logger.info("Batch stitching completed for {}, output: {}", annotationName, outPath);
 
+                            String unstitched = unstitchedText(
+                                    "angle", angleSubdirs, batch.siblings(), derivedDirs.size(), derivedImages.size());
+                            if (unstitched != null) {
+                                throw new IOException(unstitched);
+                            }
                             if (reservation != null) {
                                 reservation.dropUnfilled("multi-angle job finished");
                             }
@@ -1165,6 +1200,8 @@ public class StitchingHelper {
                                         String.format("Stitching failed for %s: %s", targetName, e.getMessage()),
                                         "Stitching Error"));
                             }
+                            throw new IllegalStateException(
+                                    "Stitching failed for " + targetName + ": " + e.getMessage(), e);
                         }
                     },
                     executor);
@@ -1283,6 +1320,8 @@ public class StitchingHelper {
                                         String.format("Stitching failed for %s: %s", targetName, e.getMessage()),
                                         "Stitching Error"));
                             }
+                            throw new IllegalStateException(
+                                    "Stitching failed for " + targetName + ": " + e.getMessage(), e);
                         }
                     },
                     executor);
@@ -1991,6 +2030,15 @@ public class StitchingHelper {
                                     derivedImages);
                         }
 
+                        String unstitched = unstitchedText(
+                                "channel",
+                                acquiredChannelIds,
+                                channelResults,
+                                derivedDirs.size(),
+                                derivedImages.size());
+                        if (unstitched != null) {
+                            throw new IOException(unstitched);
+                        }
                         if (reservation != null) {
                             reservation.dropUnfilled("channel job finished");
                         }
@@ -2018,6 +2066,8 @@ public class StitchingHelper {
                                             "Channel stitching failed for %s: %s", annotationName, e.getMessage()),
                                     "Stitching Error"));
                         }
+                        throw new IllegalStateException(
+                                "Channel stitching failed for " + annotationName + ": " + e.getMessage(), e);
                     }
                 },
                 executor);

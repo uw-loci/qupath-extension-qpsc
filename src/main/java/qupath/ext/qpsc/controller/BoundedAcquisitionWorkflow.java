@@ -755,6 +755,7 @@ public class BoundedAcquisitionWorkflow {
                                                                                         + actualProjectsFolder,
                                                                                 NotificationPriority.DEFAULT,
                                                                                 NotificationEvent.STITCHING_COMPLETE);
+                                                                TileCleanupHelper.performCleanup(tempTileDir);
                                                             })
                                                             .exceptionally(ex -> {
                                                                 logger.error("Stitching failed", ex);
@@ -772,12 +773,6 @@ public class BoundedAcquisitionWorkflow {
                                                                                 NotificationEvent.STITCHING_ERROR);
                                                                 return null;
                                                             });
-
-                                            // Handle cleanup after stitching (success path only).
-                                            // Shared with ExistingImageWorkflowV2 via TileCleanupHelper so
-                                            // both workflows honor the same Delete/Zip/Keep semantics --
-                                            // notably, Zip only deletes originals if zipping succeeded.
-                                            stitchFuture.thenRun(() -> TileCleanupHelper.performCleanup(tempTileDir));
 
                                             return stitchFuture;
                                         })

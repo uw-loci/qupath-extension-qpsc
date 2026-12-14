@@ -4,6 +4,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -65,34 +66,55 @@ final class ChainStitcher {
                 scanType,
                 step.region(),
                 angles.size());
+        return await(
+                StitchingHelper.performRegionStitching(
+                        step.region(),
+                        new SampleSetupResult(
+                                step.sample(),
+                                new File(step.projectsFolder()),
+                                step.modality(),
+                                step.objective(),
+                                step.detector()),
+                        scanType,
+                        angles,
+                        step.pixelSizeUm(),
+                        gui,
+                        project,
+                        EXECUTOR,
+                        handler,
+                        step.sample(),
+                        step.projectsFolder()),
+                step.name());
+    }
+
+    /**
+     * Waits for a stitch and reports how it ended.
+     *
+     * @param stitch the stitch's future
+     * @param stepName the step, for the log
+     * @return null when it stitched, else why it did not
+     */
+    static String await(CompletableFuture<Void> stitch, String stepName) {
         try {
-            StitchingHelper.performRegionStitching(
-                            step.region(),
-                            new SampleSetupResult(
-                                    step.sample(),
-                                    new File(step.projectsFolder()),
-                                    step.modality(),
-                                    step.objective(),
-                                    step.detector()),
-                            scanType,
-                            angles,
-                            step.pixelSizeUm(),
-                            gui,
-                            project,
-                            EXECUTOR,
-                            handler,
-                            step.sample(),
-                            step.projectsFolder())
-                    .join();
+            stitch.join();
             return null;
         } catch (CompletionException e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
-            logger.error("Workflow step {}: stitching failed", step.name(), cause);
-            return cause.getMessage();
+            logger.error("Workflow step {}: stitching failed", stepName, cause);
+            return failureText(cause);
         } catch (RuntimeException e) {
-            logger.error("Workflow step {}: stitching failed", step.name(), e);
-            return e.getMessage();
+            logger.error("Workflow step {}: stitching failed", stepName, e);
+            return failureText(e);
         }
+    }
+
+    /**
+     * @param failure what stopped a stitch
+     * @return its message, or its class name when it has none; never null, which means "stitched"
+     */
+    static String failureText(Throwable failure) {
+        String message = failure.getMessage();
+        return message != null && !message.isBlank() ? message : failure.toString();
     }
 
     /**

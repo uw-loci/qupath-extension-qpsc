@@ -171,19 +171,10 @@ public final class WorkflowChainRunner {
                 String scanType = Path.of(scanTypeDir).getFileName().toString();
                 stitches.add(stitcher.submit(() -> {
                     listener.stitchStarted(index);
-                    String error;
-                    try {
-                        error = ChainStitcher.stitch(step, scanType);
-                    } catch (RuntimeException e) {
-                        logger.error("Workflow step {}: stitching failed", index + 1, e);
-                        error = e.getMessage();
-                    }
-                    // The tiles go as the operator's tile handling setting says (delete, zip or
-                    // keep), as after a normal acquisition; a step that did not stitch keeps them
-                    // for Re-stitch.
-                    if (error == null) {
-                        qupath.ext.qpsc.controller.workflow.TileCleanupHelper.performCleanup(scanTypeDir);
-                    }
+                    String error = stitchThenCleanUp(
+                            () -> ChainStitcher.stitch(step, scanType),
+                            () -> qupath.ext.qpsc.controller.workflow.TileCleanupHelper.performCleanup(scanTypeDir),
+                            index + 1);
                     listener.stitchFinished(index, error);
                     return error;
                 }));
@@ -311,6 +302,29 @@ public final class WorkflowChainRunner {
                     StandardCharsets.UTF_8);
         }
         return scanType;
+    }
+
+    /**
+     * Stitches a finished step and, only when it stitched, applies the tile handling setting
+     * (delete, zip or keep) to its tiles; a step that did not stitch keeps them for Re-stitch.
+     *
+     * @param stitch returns null when the step stitched, else why it did not
+     * @param cleanUp applies the tile handling setting to the step's tiles
+     * @param stepNumber the step, counted from 1, for the log
+     * @return null when the step stitched, else why it did not
+     */
+    static String stitchThenCleanUp(java.util.function.Supplier<String> stitch, Runnable cleanUp, int stepNumber) {
+        String error;
+        try {
+            error = stitch.get();
+        } catch (RuntimeException e) {
+            logger.error("Workflow step {}: stitching failed", stepNumber, e);
+            error = ChainStitcher.failureText(e);
+        }
+        if (error == null) {
+            cleanUp.run();
+        }
+        return error;
     }
 
     /** A dialog answer the server is waiting for: asked on the FX thread, sent from this one. */
