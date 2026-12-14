@@ -1508,7 +1508,8 @@ are skipped as unused.
 - QuPath automatically deletes temp tiles after successful stitching (or zips them if you selected that preference)
 - **Exception:** if the microscope server could not compute an LC-PolScope run's retardance and orientation images, QuPath asks whether to keep or delete the tiles before cleanup, because they are the only data those images can be computed from (see PREFERENCES > Tile Handling Method)
 - **Exception:** a run that includes a Points annotation keeps all its tiles, whatever the tile-handling preference says, because Points regions are not stitched (see PREFERENCES > Tile Handling Method)
-- **On acquisition/stitching failure, the tiles of unfinished regions are always deleted** regardless of your tile-handling preference (see PREFERENCES > Tile Handling Method). This prevents incomplete/corrupt tile sets from accumulating. Regions that finished earlier in the same run keep their tiles. Tile recovery is only possible if you selected "Zip" in preferences -- the zip archive will be created even on error
+- **On acquisition failure, the tiles of unfinished regions are always deleted** regardless of your tile-handling preference (see PREFERENCES > Tile Handling Method). This prevents incomplete/corrupt tile sets from accumulating. Regions that finished earlier in the same run keep their tiles. Tile recovery is only possible if you selected "Zip" in preferences -- the zip archive will be created even on error
+- **A stitch that fails keeps its tiles** whatever your tile-handling preference says, so you can run **Re-stitch Tiles** on them (see PREFERENCES > Tile Handling Method)
 - You can manually delete TempTiles folder after confirming stitched images are correct
 - To keep tiles for re-stitching on a successful run, set your preference to "None" (keep tiles) or "Zip" (compress them)
 

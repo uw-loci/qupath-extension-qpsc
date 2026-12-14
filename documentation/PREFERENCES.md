@@ -761,6 +761,8 @@ Controls what happens to intermediate tile images after stitching completes.
 
 **Important:** On acquisition or refinement failure, the temporary tiles of regions that did not finish are always deleted regardless of this preference. The preference applies only to successful runs. This prevents incomplete or corrupt tile sets from accumulating on disk. Regions that finished earlier in the same run keep their tiles, because they may still be stitching when a later region is canceled.
 
+**Failed stitches:** a stitch that fails, or leaves any angle, channel or derived output unstitched, keeps its tiles whatever this preference says, so **Re-stitch Tiles** can try again. Its row in the stitching queue gives the reason.
+
 **Points regions:** a run that includes a Points annotation keeps all its tiles whatever this preference says. Points regions are not stitched, so their tiles are the only images they produce. See [Acquire from Existing Image](tools/existing-image-acquisition.md).
 
 **Protected files:** Cleanup never deletes anything in a `_protected` folder inside an acquisition folder, such as the backgrounds a run used. Only the raw tile images outside that folder are removed.
