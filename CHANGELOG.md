@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The LC-PolScope background drift correction box is saved when a run starts, not when you tick it.** A tick in an acquisition dialog that you then cancel is no longer kept. Under every section of the dialog a line shows what the run will use (for example **Background drift correction: ON, background spot every 10 min**). Each change is logged with the dialog that made it, and each stitched image's `.stitch-info.txt` records the setting.
+
 ### Fixed
 
 - **Works on QuPath 0.7.1** (and still on 0.7.0). QuPath 0.7.1 refuses to read pixels outside the image, where 0.7.0 returned black. When the automatic batch picks a reference tile, a tile that reaches past the image edge is still scored, with the part outside counted as empty; on 0.7.1 it was ranked last.
