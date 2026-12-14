@@ -220,6 +220,8 @@ and returns the unfinished folders that hold images; each goes to `HeldTilesWind
 on the folder and applies the tile-handling preference once every angle is stitched and
 imported, and whose **Delete tiles...** deletes after confirmation.
 
+**A failed stitch keeps its tiles.** `TileCleanupHelper.performCleanup` runs only when the stitch future completes normally (Bounded Acquisition, Existing Image, and each workflow chain step). A stitch that throws, or that leaves any angle, channel or derived output unstitched (`StitchingHelper.unstitchedText`), fails its future, so the tiles are kept whatever the tile-handling preference says and the failure reason is shown in the stitching queue.
+
 **Successful run with Delete and a reconstruction note.** `TileCleanupHelper.performCleanup`
 (success path only; the error and cancel paths above never ask) looks for
 `RECONSTRUCTION_NOT_RUN.txt` in the run's tile folder and its region folders. When one is
