@@ -545,15 +545,8 @@ public class ForwardPropagationWorkflow {
      *
      * @param subPixelSize sub-image pixel size in um/pixel
      * @param xyOffset XY offset from metadata [x, y] in stage microns
+     * @param subEntry the sub-image's project entry, whose metadata and config give the field of view
      * @return AffineTransform mapping sub-image pixels to stage microns
-     */
-    public static AffineTransform buildSubToStageTransform(double subPixelSize, double[] xyOffset) {
-        return buildSubToStageTransform(subPixelSize, xyOffset, (ProjectImageEntry<BufferedImage>) null);
-    }
-
-    /**
-     * Overload that resolves FOV from the sub-image entry metadata/config,
-     * enabling offline use without a microscope connection.
      */
     public static AffineTransform buildSubToStageTransform(
             double subPixelSize, double[] xyOffset, ProjectImageEntry<BufferedImage> subEntry) {
