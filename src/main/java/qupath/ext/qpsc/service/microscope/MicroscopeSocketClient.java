@@ -7283,6 +7283,10 @@ public class MicroscopeSocketClient implements AutoCloseable {
         if (backgroundFolder == null || backgroundFolder.isBlank()) {
             throw new IOException("CORRECTFRAME needs the background folder to correct with");
         }
+        String unsupported = qupath.ext.qpsc.service.AcquisitionCommandBuilder.unsupportedBackgroundMethod(method);
+        if (unsupported != null) {
+            throw new IOException(unsupported);
+        }
         synchronized (auxSocketLock) {
             ensureAuxConnected();
 
@@ -7651,8 +7655,8 @@ public class MicroscopeSocketClient implements AutoCloseable {
      * @param bgFolder Path to the background folder (typically resolved via
      *     {@code BackgroundSettingsReader.resolveBackgroundFolder}). Ignored
      *     when {@code bgCorrectionEnabled} is false.
-     * @param bgMethod "divide" (flat-field) or "subtract"; null means
-     *     server default (divide).
+     * @param bgMethod "divide" (flat-field), the only method; null means
+     *     server default (divide). Anything else is refused with an IOException.
      * @param flatfieldFolder BaSiC flat-field profile folder, or null.
      * @param wbFolder the background profile's white balance folder for {@code wbMode}
      *     ({@code --wb-folder}), or null for the scope-wide calibration. Not sent when
@@ -7701,6 +7705,11 @@ public class MicroscopeSocketClient implements AutoCloseable {
         if (projection != null && !"none".equals(projection))
             msg.append(" --projection ").append(projection);
         if (bgCorrectionEnabled) {
+            String unsupported =
+                    qupath.ext.qpsc.service.AcquisitionCommandBuilder.unsupportedBackgroundMethod(bgMethod);
+            if (unsupported != null) {
+                throw new IOException(unsupported);
+            }
             msg.append(" --bg-correction true");
             if (bgFolder != null) appendQuotedPath(msg, "--bg-folder", bgFolder);
             if (bgMethod != null) msg.append(" --bg-method ").append(bgMethod);
@@ -7796,6 +7805,11 @@ public class MicroscopeSocketClient implements AutoCloseable {
         if (objective != null) msg.append(" --objective ").append(objective);
         if (detector != null) msg.append(" --detector ").append(detector);
         if (bgCorrectionEnabled) {
+            String unsupported =
+                    qupath.ext.qpsc.service.AcquisitionCommandBuilder.unsupportedBackgroundMethod(bgMethod);
+            if (unsupported != null) {
+                throw new IOException(unsupported);
+            }
             msg.append(" --bg-correction true");
             if (bgFolder != null) appendQuotedPath(msg, "--bg-folder", bgFolder);
             if (bgMethod != null) msg.append(" --bg-method ").append(bgMethod);

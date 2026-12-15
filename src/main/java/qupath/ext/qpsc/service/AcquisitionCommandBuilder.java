@@ -397,9 +397,23 @@ public class AcquisitionCommandBuilder {
     }
 
     /**
+     * Checks a background correction method before it is sent to the server.
+     *
+     * @param method the method; null or blank leaves the server's default, "divide"
+     * @return null when it can be sent, else a sentence saying why not
+     */
+    public static String unsupportedBackgroundMethod(String method) {
+        if (method == null || method.isBlank() || "divide".equals(method)) {
+            return null;
+        }
+        return "Background correction method '" + method + "' is not supported; the only method is 'divide'."
+                + " Change background_correction.<modality>.method in the imageprocessing config.";
+    }
+
+    /**
      * Configure background correction
      * @param enabled Whether background correction is enabled
-     * @param method Correction method ("divide" or "subtract")
+     * @param method Correction method: "divide", the only one; anything else is refused when the message is built
      * @param folder Path to background images folder
      */
     public AcquisitionCommandBuilder backgroundCorrection(boolean enabled, String method, String folder) {
@@ -415,7 +429,7 @@ public class AcquisitionCommandBuilder {
     /**
      * Configure background correction with specific angles to disable
      * @param enabled Whether background correction is enabled
-     * @param method Correction method ("divide" or "subtract")
+     * @param method Correction method: "divide", the only one; anything else is refused when the message is built
      * @param folder Path to background images folder
      * @param disabledAngles List of angles where background correction should be disabled
      */
@@ -1104,6 +1118,10 @@ public class AcquisitionCommandBuilder {
         // Add background correction parameters
         if (backgroundCorrectionEnabled) {
             args.addAll(Arrays.asList("--bg-correction", "true"));
+            String unsupported = unsupportedBackgroundMethod(backgroundCorrectionMethod);
+            if (unsupported != null) {
+                throw new IllegalArgumentException(unsupported);
+            }
             if (backgroundCorrectionMethod != null) {
                 args.addAll(Arrays.asList("--bg-method", backgroundCorrectionMethod));
             }

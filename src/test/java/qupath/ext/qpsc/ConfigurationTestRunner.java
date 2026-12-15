@@ -170,7 +170,7 @@ public class ConfigurationTestRunner {
     public void testBackgroundCorrection() {
         // Test brightfield background correction
         assertTrue(configManager.isBackgroundCorrectionEnabled("test_brightfield"));
-        assertEquals("subtract", configManager.getBackgroundCorrectionMethod("test_brightfield"));
+        assertEquals("divide", configManager.getBackgroundCorrectionMethod("test_brightfield"));
         assertEquals("/test/backgrounds", configManager.getBackgroundBaseFolder());
 
         // Test PPM background correction
@@ -255,7 +255,7 @@ modalities:
     type: 'brightfield'
     background_correction:
       enabled: true
-      method: 'subtract'
+      method: 'divide'
       base_folder: "/test/backgrounds"
 
   test_ppm:

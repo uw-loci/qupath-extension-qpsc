@@ -14,7 +14,7 @@ modalities:
     type: 'brightfield'
     background_correction:
       enabled: true
-      method: 'subtract'
+      method: 'divide'
       base_folder: "/test/backgrounds"
       
   test_ppm:
