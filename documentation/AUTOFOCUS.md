@@ -631,8 +631,8 @@ During multi-slide batch acquisitions, QPSC continuously monitors the focus posi
 
 The clearance check is a warning at the end of a run. The hard stop on the sample side is the
 insert's **Z limit** (`stage.inserts.configurations.<insert>.z_limit_um`, captured from
-**Stage Map > Calibrate...**): no streaming autofocus scan and no Z move from QPSC goes past it
-while that insert is selected. See [Stage Map](tools/stage-map.md) for how to capture it.
+**Stage Map > Calibrate...**): no streaming autofocus scan, no acquisition and no Z move from QPSC
+goes past it while that insert is selected. See [Stage Map](tools/stage-map.md) for how to capture it.
 
 The check watches whatever focus positions a run produces, from both slot-jump autofocus and
 manual Live Viewer autofocus. It covers **multi-slide batches and single Existing Image runs**;

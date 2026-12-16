@@ -390,7 +390,7 @@ graph LR
     -->|"predict Z for tile XY"| HZ["--hint-z parameter<br/>(sent to Python server)"]
 ```
 
-The `--hint-z` flag tells the server to start its autofocus search near the predicted Z, reducing search time.
+The `--hint-z` flag tells the server to start its autofocus search near the predicted Z, reducing search time. Acquisitions also send `--z-reference` (the slide's setup focus points, stage um) so the server keeps each tile's autofocus in a band around the Z those points predict; see [SOCKET_PROTOCOL.md](SOCKET_PROTOCOL.md).
 
 ## Rotated stage inserts: camera-vs-stage tiling geometry
 
