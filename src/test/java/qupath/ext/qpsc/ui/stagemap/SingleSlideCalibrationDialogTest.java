@@ -13,10 +13,22 @@ class SingleSlideCalibrationDialogTest {
     private static final Limits OLD = new Limits(-37200, 37800, -9000, 17000);
 
     @Test
-    void lowMustBeBelowHigh() {
-        var c = SingleSlideCalibrationDialog.check(OLD, new Limits(10, 5, 0, 100), null, 0, 0);
+    void lowAndHighMustDiffer() {
+        var c = SingleSlideCalibrationDialog.check(OLD, new Limits(10, 10, 0, 100), null, 0, 0);
         assertEquals(1, c.errors().size());
         assertTrue(c.errors().get(0).startsWith("X low"));
+    }
+
+    @Test
+    void aDescendingPairFromTheEdgesIsSavedWithoutWarnings() {
+        // LC-PolScope, 2026-12-16: the left edge reads 22200 and the right edge -53324.5.
+        var c = SingleSlideCalibrationDialog.check(
+                new Limits(22200, -52800, -9000, 17000),
+                new Limits(22200, -53324.5, -9000, 17000),
+                new double[] {10573.2, -700.8},
+                75000,
+                25000);
+        assertTrue(c.errors().isEmpty() && c.warnings().isEmpty(), c.toString());
     }
 
     @Test

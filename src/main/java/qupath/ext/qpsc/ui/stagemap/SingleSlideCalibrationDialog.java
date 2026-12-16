@@ -86,19 +86,24 @@ public final class SingleSlideCalibrationDialog {
     static Check check(Limits old, Limits nw, double[] stage, double slideW, double slideH) {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
-        if (nw.xLow() >= nw.xHigh()) {
-            errors.add(
-                    String.format(Locale.ROOT, "X low (%.0f) must be less than X high (%.0f).", nw.xLow(), nw.xHigh()));
+        // Low and high name the two ends of travel, in either order: on a stage whose numbers fall
+        // toward the right edge the low (left) end is the larger number. Every reader uses the range.
+        if (nw.xLow() == nw.xHigh()) {
+            errors.add(String.format(
+                    Locale.ROOT, "X low and X high are both %.0f: they must be the two ends of travel.", nw.xLow()));
         }
-        if (nw.yLow() >= nw.yHigh()) {
-            errors.add(
-                    String.format(Locale.ROOT, "Y low (%.0f) must be less than Y high (%.0f).", nw.yLow(), nw.yHigh()));
+        if (nw.yLow() == nw.yHigh()) {
+            errors.add(String.format(
+                    Locale.ROOT, "Y low and Y high are both %.0f: they must be the two ends of travel.", nw.yLow()));
         }
         if (!errors.isEmpty()) {
             return new Check(errors, warnings);
         }
-        if (stage != null
-                && (stage[0] < nw.xLow() || stage[0] > nw.xHigh() || stage[1] < nw.yLow() || stage[1] > nw.yHigh())) {
+        double xMin = Math.min(nw.xLow(), nw.xHigh());
+        double xMax = Math.max(nw.xLow(), nw.xHigh());
+        double yMin = Math.min(nw.yLow(), nw.yHigh());
+        double yMax = Math.max(nw.yLow(), nw.yHigh());
+        if (stage != null && (stage[0] < xMin || stage[0] > xMax || stage[1] < yMin || stage[1] > yMax)) {
             warnings.add(String.format(
                     Locale.ROOT,
                     "The stage is at (%.0f, %.0f) um, outside the new limits: the server would refuse to move"
@@ -106,13 +111,13 @@ public final class SingleSlideCalibrationDialog {
                     stage[0],
                     stage[1]));
         }
-        if (slideW > 0 && slideH > 0 && (nw.xHigh() - nw.xLow() < slideW || nw.yHigh() - nw.yLow() < slideH)) {
+        if (slideW > 0 && slideH > 0 && (xMax - xMin < slideW || yMax - yMin < slideH)) {
             warnings.add(String.format(
                     Locale.ROOT,
                     "The new travel (%.1f x %.1f mm) is smaller than a slide (%.1f x %.1f mm), so not all of a"
                             + " slide can be reached.",
-                    (nw.xHigh() - nw.xLow()) / 1000.0,
-                    (nw.yHigh() - nw.yLow()) / 1000.0,
+                    (xMax - xMin) / 1000.0,
+                    (yMax - yMin) / 1000.0,
                     slideW / 1000.0,
                     slideH / 1000.0));
         }

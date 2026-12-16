@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stage Travel Limits and the setup wizard no longer refuse an X or Y low that is larger than its high.** On a stage whose numbers fall toward the right edge (the LC-PolScope: X 22200 at the left, -53324 at the right) the low end is the larger number; every move check already used the range, so only the save check refused it. Its warnings (stage outside the limits, travel smaller than a slide) now use the range too. Equal values are still refused.
+
 - **The alignment check picks its points where the slide image shows tissue.** It started at the region's centroid, which on a curved strip of tissue is blank glass, so every run focused on nothing there first. It now measures the tissue in camera-field patches across the region from the slide image and checks the three with the most tissue, at least two fields apart. When the image cannot be read it uses the region's shape as before.
 
 - **A false focus at an empty alignment point no longer becomes the slide's saved focus.** The alignment check kept the autofocus result from any point, including one over blank glass where nothing matched. That Z became the next point's starting Z and the slide's saved focus, so each later check started lower (150.7, then about 90, then 63 um on one slide). It now keeps a focus only where the camera matched the slide. A slide whose saved focus is already wrong needs setting up again.

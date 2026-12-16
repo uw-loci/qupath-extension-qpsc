@@ -240,11 +240,12 @@ public class StageStep implements WizardStep {
         commitSpinnerValue(zLowSpinner);
         commitSpinnerValue(zHighSpinner);
 
-        if (xLowSpinner.getValue() >= xHighSpinner.getValue()) {
-            return "X low limit must be less than X high limit.";
+        // X and Y low/high are the two ends of travel in either order (see SingleSlideCalibrationDialog.check).
+        if (xLowSpinner.getValue().equals(xHighSpinner.getValue())) {
+            return "X low and X high must be the two ends of travel, not the same value.";
         }
-        if (yLowSpinner.getValue() >= yHighSpinner.getValue()) {
-            return "Y low limit must be less than Y high limit.";
+        if (yLowSpinner.getValue().equals(yHighSpinner.getValue())) {
+            return "Y low and Y high must be the two ends of travel, not the same value.";
         }
         if (zLowSpinner.getValue() >= zHighSpinner.getValue()) {
             return "Z low limit must be less than Z high limit.";
