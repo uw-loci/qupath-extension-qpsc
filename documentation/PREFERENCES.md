@@ -1638,7 +1638,7 @@ scarce.
 
 Every QuPath SCope window shows which modality it belongs to: a thin colored line at the top
 and a chip with the modality's name and icon (for example **PPM**) beside the title. Windows
-that belong to no modality (connection, Stage Map, setup wizard, bug report) show a gray line and
+that belong to no modality (connection, setup wizard, bug report) show a gray line and
 a **No modality** chip. The name and icon are always there, so the color is a second cue, never
 the only one. QuPath's own windows are not changed.
 

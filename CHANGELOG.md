@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The Stage Map shows the active modality** (for example **PPM**) instead of **No modality**: it is where the run's stage moves are watched, so it follows the modality in use, like the Live Viewer.
+
 - **`subtract` is no longer a background correction method; only `divide` is.** The server no longer applies it, so QuPath refuses to send it: an acquisition, a Z-stack, a time-lapse or a corrected Live Viewer snap whose `background_correction.<modality>.method` in the imageprocessing config is anything other than `divide` stops with a message naming the value and the setting to change, instead of being sent. An empty method still means `divide`. Needs the matching microscope server. Test: `BackgroundMethodRefusedTest`.
 - **`ForwardPropagationWorkflow.buildSubToStageTransform(double, double[])` is removed** (unused); callers pass the sub-image entry to the three-argument form.
 - **The LC-PolScope background drift correction box is saved when a run starts, not when you tick it.** A tick in an acquisition dialog that you then cancel is no longer kept. Under every section of the dialog a line shows what the run will use (for example **Background drift correction: ON, background spot every 10 min**). Each change is logged with the dialog that made it, and each stitched image's `.stitch-info.txt` records the setting.

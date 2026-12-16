@@ -27,7 +27,7 @@ import qupath.ext.qpsc.ui.style.ModalityColors.Theme;
  * to change what the styler does for one window, before the window is shown:
  *
  * <ul>
- *   <li>{@link #markNeutral(Window)} - the window belongs to no modality (connection, stage map,
+ *   <li>{@link #markNeutral(Window)} - the window belongs to no modality (connection,
  *       setup wizard, bug report, calibration, workflow chain, re-stitch);
  *   <li>{@link #markModality(Window, String)} - the window is about one modality whatever the
  *       current one is;
