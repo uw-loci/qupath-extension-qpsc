@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Tiles held after a failed run are re-stitched under the sample's name.** **Stitch as a normal acquisition...** in the Held tiles window named the images and the stitching jobs after the project folder (for example `JOVE_PPM_Glass - 7.0`). They now use the sample name the acquisition names its images with, and the jobs read `<sample> / <region> - <angle>`. New acquisitions also record that name in `acquisition_info.txt`, so **Re-stitch Tiles** on their folders names them correctly too.
 
+- **Acquisitions keep their autofocus near the slide's set-up focus and inside the insert's Z limit.** Each acquisition now sends the slide's setup focus points and the mounted insert's Z limit. Before, only one hint Z was sent, and a first autofocus on a sparse tile could take a false peak about 60 um below the tissue, so the region was imaged out of focus. Needs the matching microscope server. Test: `AcquisitionCommandZReferenceTest`.
+
 - **The progress window no longer throws "Invalid color specification" when the microscope is parked** and files are still being written; the "finishing" line shows in green.
 
 - **The White Balance Mode box showed blank in Background Collection and Acquire from Existing Image.** The chosen mode was set, but drawn in white on a white box. It now shows in its color (Per-angle (PPM) in purple).
