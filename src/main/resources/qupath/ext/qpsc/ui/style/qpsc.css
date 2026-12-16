@@ -743,7 +743,9 @@
 .qpsc-root .q-halo-err { -fx-effect: dropshadow(gaussian, -q-err, 12, 0.55, 0, 0); }
 
 /* White balance mode names (WbMode): bold, a color per mode that only tells them apart. The
-   ".list-cell" forms beat the ComboBox button cell's own text color. */
+   ".list-cell" forms beat the ComboBox button cell's own text color. The selected-row rule is
+   limited to the open list: the box's own display cell also counts as selected, and white text
+   there is invisible. */
 .qpsc-root .q-wb-off, .qpsc-root .q-wb-camera-awb, .qpsc-root .q-wb-simple, .qpsc-root .q-wb-per-angle {
     -fx-font-weight: bold; }
 .qpsc-root .q-wb-off, .qpsc-root .label.q-wb-off, .qpsc-root .list-cell.q-wb-off { -fx-text-fill: -q-text-2; }
@@ -752,6 +754,6 @@
 .qpsc-root .q-wb-simple, .qpsc-root .label.q-wb-simple, .qpsc-root .list-cell.q-wb-simple { -fx-text-fill: -q-step-blue; }
 .qpsc-root .q-wb-per-angle, .qpsc-root .label.q-wb-per-angle, .qpsc-root .list-cell.q-wb-per-angle {
     -fx-text-fill: -q-purple; }
-.qpsc-root .list-cell:filled:selected.q-wb-off, .qpsc-root .list-cell:filled:selected.q-wb-camera-awb,
-.qpsc-root .list-cell:filled:selected.q-wb-simple, .qpsc-root .list-cell:filled:selected.q-wb-per-angle {
+.qpsc-root .list-view .list-cell:filled:selected.q-wb-off, .qpsc-root .list-view .list-cell:filled:selected.q-wb-camera-awb,
+.qpsc-root .list-view .list-cell:filled:selected.q-wb-simple, .qpsc-root .list-view .list-cell:filled:selected.q-wb-per-angle {
     -fx-text-fill: -q-on-accent; }
