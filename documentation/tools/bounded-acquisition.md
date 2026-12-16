@@ -189,7 +189,7 @@ The **Time-Lapse Options** section repeats the entire acquisition over multiple 
 
 Every timepoint is written to its own `t000/`, `t001/`, ... folder inside the angle or channel folder. Before 2026-11-11 each timepoint overwrote the same tile file, so only the last timepoint was kept.
 
-The Acquisition Preview folds the timepoint count into **Total Images** and the **Est. Time** estimate (an interval-bound run is timed as the time to start the last timepoint plus that timepoint's acquisition).
+The acquisition preview in the band at the top of the window folds the timepoint count into **Total Images** and the **Est. Time** estimate (an interval-bound run is timed as the time to start the last timepoint plus that timepoint's acquisition).
 
 If one timepoint takes longer than the interval, **Start Acquisition** first shows a warning with both times and the run's total, and offers **Change settings** or **Start anyway**. See [Z-Stack / Time-Lapse](z-stack-timelapse.md) for details.
 
