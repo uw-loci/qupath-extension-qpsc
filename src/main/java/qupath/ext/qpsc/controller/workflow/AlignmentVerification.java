@@ -321,16 +321,11 @@ public final class AlignmentVerification {
                 FocusPoint focusHere = focused != null && Double.isFinite(focused)
                         ? new FocusPoint(predicted[0], predicted[1], focused)
                         : null;
-                if (focused != null) {
-                    // The acquisition must start from the focus we just MEASURED, not the one
-                    // stored during setup hours ago. Carrying the stale value forward would
-                    // hand the tile loop a seed we have just proved wrong.
-                    focusedZUm = focused;
-                }
-
                 double[] measurement = SiftAutoAlignHelper.measureOffsetWithoutMoving(gui, patch);
                 measured++;
                 Status status = judge(measurement, maxOffsetUm);
+                // Only a focus where the camera matched the slide is known to be on tissue.
+                focusedZUm = focusToKeep(status, focused, focusedZUm);
                 if (status == Status.INCONCLUSIVE) {
                     logger.warn(
                             "Alignment check {}/{}: no usable match at this point{}",
@@ -409,6 +404,25 @@ public final class AlignmentVerification {
                                 + "field looks the same, so this is unconfirmed rather than proven wrong.",
                         attempt),
                 focusedZUm);
+    }
+
+    /**
+     * The focus the check keeps after a point: the one just measured when SIFT matched the slide
+     * there (so it was on tissue), else the one kept so far. A focus at an unmatched point may be
+     * a false peak on blank glass; kept, it became the next point's start and the slide's saved
+     * seed, and each later run started lower (2026-12-16: 150.7, then about 90, then 63 um).
+     *
+     * @param status what this point's match showed
+     * @param focusedHere the focus measured at this point, or null
+     * @param keptSoFar the focus kept from earlier points, or null
+     * @return the focus to keep
+     */
+    static Double focusToKeep(Status status, Double focusedHere, Double keptSoFar) {
+        boolean matched = status == Status.CONFIRMED || status == Status.MISALIGNED;
+        if (matched && focusedHere != null && Double.isFinite(focusedHere)) {
+            return focusedHere;
+        }
+        return keptSoFar;
     }
 
     private static Verdict canceled(int attempts, Double focusedZUm) {

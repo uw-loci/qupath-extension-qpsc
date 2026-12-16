@@ -402,4 +402,30 @@ class AlignmentVerificationTest {
                 Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/AlignmentVerification.java"));
         assertThat(av).contains("refocusBeforeMatching(modalityForServer, objectiveId, startZ)");
     }
+
+    /**
+     * 2026-12-16: a false peak at an empty alignment point (SIFT found no match) became the next
+     * point's start Z and the slide's saved focus seed, and each later check started lower:
+     * 150.7, then about 90, then 63 um, with the tissue at 150.
+     */
+    @Test
+    void onlyAFocusWhereTheSlideMatchedIsKept() throws Exception {
+        assertThat(AlignmentVerification.focusToKeep(AlignmentVerification.Status.INCONCLUSIVE, 63.1, 150.7))
+                .isEqualTo(150.7);
+        assertThat(AlignmentVerification.focusToKeep(AlignmentVerification.Status.INCONCLUSIVE, 63.1, null))
+                .isNull();
+        assertThat(AlignmentVerification.focusToKeep(AlignmentVerification.Status.CONFIRMED, 150.6, 140.8))
+                .isEqualTo(150.6);
+        assertThat(AlignmentVerification.focusToKeep(AlignmentVerification.Status.MISALIGNED, 150.6, null))
+                .isEqualTo(150.6);
+
+        String av = Files.readString(
+                Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/AlignmentVerification.java"));
+        int loop = av.indexOf("for (double[] centre : points)");
+        String loopBody = av.substring(loop, av.indexOf("if (measured == 0 && lastError != null)", loop));
+        assertThat(loopBody).doesNotContain("focusedZUm = focused;");
+        assertThat(loopBody.indexOf("focusedZUm = focusToKeep(status, focused, focusedZUm)"))
+                .as("kept only after the match is judged")
+                .isGreaterThan(loopBody.indexOf("Status status = judge("));
+    }
 }

@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A false focus at an empty alignment point no longer becomes the slide's saved focus.** The alignment check kept the autofocus result from any point, including one over blank glass where nothing matched. That Z became the next point's starting Z and the slide's saved focus, so each later check started lower (150.7, then about 90, then 63 um on one slide). It now keeps a focus only where the camera matched the slide. A slide whose saved focus is already wrong needs setting up again.
+
 - **The alignment check skips an empty point instead of searching the whole Z range over it.** When the short focus search around the slide's set-up focus finds nothing (blank glass), the check now matches at that focus and moves on. It used to run the retract-and-approach scan from safe Z toward the insert's Z limit, about a minute of driving over glass per empty point. The approach scan still runs when a slide's focus is not known.
 
 - **Abort All stops the pre-acquisition alignment check, and its autofocus can be canceled.** The check's autofocus showed only **Autofocusing...** with no Cancel; it now has **Cancel autofocus** on the Live Viewer and in its own small window, as the slot-jump autofocus has. A canceled focus no longer starts the longer retract-and-approach scan, and Abort All ends the check before its next point instead of finishing all three points.
