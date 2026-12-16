@@ -109,7 +109,7 @@ The Autofocus button changes appearance to communicate status:
 | Ready | Default styling, label "Autofocus" | Normal idle state |
 | Streaming Running | Label "Cancel Autofocus", enabled | Streaming AF is running; click to cancel |
 | Sweep Running | Label "Sweeping...", disabled | Sweep Autofocus is running on the server (no client-side cancel) |
-| External AF Running | Label "Cancel Autofocus", red background, enabled | External autofocus started outside this window (e.g. multi-slide slot-jump AF) is running; click to cancel (ABORTAF is sent; Z restored to start position) |
+| External AF Running | Label "Cancel Autofocus", red background, enabled | External autofocus started outside this window (e.g. multi-slide slot-jump AF, or the focus for the pre-slide alignment check) is running; click to cancel (ABORTAF is sent; Z restored to start position) |
 | Canceled | Returns to "Autofocus" | Streaming AF or external AF canceled by the user; Z restored to the pre-scan position |
 | Success | Returns to "Autofocus" | Focus found and committed |
 | Failed | Dialog appears | The selected autofocus method could not find focus |
