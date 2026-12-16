@@ -1435,6 +1435,10 @@ public class AcquisitionManager {
                     }
                 }
 
+                // The slide's setup focus points and the insert's sample-side limit: the server
+                // keeps every tile's autofocus in a band around the Z the points predict.
+                sendZReference(config.commandBuilder());
+
                 // Score tiles from WSI to find best first AF position.
                 // The WSI already shows tissue content at each tile location --
                 // use this to avoid focusing on blank/white regions.
@@ -3200,6 +3204,29 @@ public class AcquisitionManager {
         } catch (Exception e) {
             logger.warn("Could not keep the focus surface of {}: {}", annotation.getName(), e.getMessage());
         }
+    }
+
+    /**
+     * Adds the slide's reference focus points (measured during setup, for the objective in use)
+     * and the mounted insert's Z limit to an acquisition command.
+     *
+     * @param builder the command being built
+     */
+    private void sendZReference(qupath.ext.qpsc.service.AcquisitionCommandBuilder builder) {
+        try {
+            var project = gui.getProject();
+            String key = surfaceLookupKey();
+            if (project != null && key != null) {
+                List<double[]> points =
+                        AffineTransformManager.loadSlideFocusPoints(project, key, state.sample.objective());
+                builder.zReference(points);
+                logger.info("Z reference for '{}': {} setup focus point(s)", key, points.size());
+            }
+        } catch (RuntimeException e) {
+            logger.warn("Could not read the slide's reference focus points: {}", e.getMessage());
+        }
+        builder.zLimit(
+                MicroscopeSocketClient.insertZLimitForScan(QPPreferenceDialog.getMicroscopeConfigFileProperty()));
     }
 
     /** The macro lookup key the slide's alignment (and focus surface) is stored under. */

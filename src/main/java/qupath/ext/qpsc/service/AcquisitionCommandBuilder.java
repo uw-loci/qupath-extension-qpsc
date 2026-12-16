@@ -163,6 +163,8 @@ public class AcquisitionCommandBuilder {
 
     // Z-focus hint from prediction model (tilt correction)
     private Double hintZ;
+    private java.util.List<double[]> zReference;
+    private Double zLimit;
 
     // Birefringence minimum intensity threshold (dark region noise suppression)
     private Integer birefMinIntensity;
@@ -733,6 +735,48 @@ public class AcquisitionCommandBuilder {
     }
 
     /**
+     * The reference points as the server reads them: "x,y,z;x,y,z" in um.
+     *
+     * @param points stage {x, y, z} in um
+     * @return the argument, or null when there is no usable point
+     */
+    static String zReferenceArgument(java.util.List<double[]> points) {
+        if (points == null) {
+            return null;
+        }
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        for (double[] p : points) {
+            if (p != null && p.length >= 3 && Double.isFinite(p[0]) && Double.isFinite(p[1]) && Double.isFinite(p[2])) {
+                parts.add(String.format(Locale.ROOT, "%.1f,%.1f,%.2f", p[0], p[1], p[2]));
+            }
+        }
+        return parts.isEmpty() ? null : String.join(";", parts);
+    }
+
+    /**
+     * The slide's reference focus points, measured during setup: the server keeps each tile's
+     * autofocus within a band around the Z they predict there.
+     *
+     * @param points stage {x, y, z} in um; null or empty sends nothing
+     * @return this builder
+     */
+    public AcquisitionCommandBuilder zReference(java.util.List<double[]> points) {
+        this.zReference = points;
+        return this;
+    }
+
+    /**
+     * The mounted insert's sample-side Z limit, which no autofocus in the run may pass.
+     *
+     * @param zUm the limit in um, or null when the insert declares none
+     * @return this builder
+     */
+    public AcquisitionCommandBuilder zLimit(Double zUm) {
+        this.zLimit = zUm;
+        return this;
+    }
+
+    /**
      * Sets the minimum intensity threshold for birefringence dark-region noise suppression.
      *
      * <p>Pixels whose combined intensity (I+ + I-) falls below this threshold
@@ -1254,6 +1298,13 @@ public class AcquisitionCommandBuilder {
         // Add Z-focus hint from tilt prediction model
         if (hintZ != null) {
             args.addAll(Arrays.asList("--hint-z", String.format(Locale.ROOT, "%.2f", hintZ)));
+        }
+        String reference = zReferenceArgument(zReference);
+        if (reference != null) {
+            args.addAll(Arrays.asList("--z-reference", reference));
+        }
+        if (zLimit != null && Double.isFinite(zLimit)) {
+            args.addAll(Arrays.asList("--z-limit", String.format(Locale.ROOT, "%.2f", zLimit)));
         }
 
         // The server retracts to the safe Z at the end of each acquisition, but its YAML

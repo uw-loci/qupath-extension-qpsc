@@ -2281,7 +2281,7 @@ public class MicroscopeSocketClient implements AutoCloseable {
      * config that cannot be read must not turn a focus request into a crash -- the server still
      * has {@code stage.limits.z_um}.
      */
-    private static Double insertZLimitForScan(String yamlPath) {
+    public static Double insertZLimitForScan(String yamlPath) {
         try {
             String insertId = PersistentPreferences.getStageMapInsert();
             if (insertId == null || insertId.isBlank()) {
