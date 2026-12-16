@@ -1719,7 +1719,7 @@ fields:
   pixel_frame: "string -- 'macro' here"
   objective: "string -- objective ID the alignment was built against (H8 advisory)"
   detector: "string -- detector ID at alignment time; on a 2+ detector microscope a JSON from another camera is ignored by the loaders (otherCameraOf, 6f3444e4)"
-  focusZ: "double um -- focus seed; replaced by the multi-slide alignment check's refocused Z (updateSlideFocusZ)"
+  focusZ: "double um -- focus seed; replaced by the multi-slide alignment check's refocused Z (updateSlideFocusZ) only at a point where SIFT matched the slide (AlignmentVerification.focusToKeep)"
   focusZCheckedAt: "ISO-8601 instant of that replacement; loadSlideFocusZCheckedSince(project, key, setupAt) returns focusZ only when newer than the set-up pass (89138ea3)"
   created: "ISO timestamp"
   flipFrameVerified: "bool -- true post-2026-05-19 fix"
