@@ -8,7 +8,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
@@ -35,6 +37,8 @@ class AutoAdvanceCountdownLayoutTest {
         } catch (UnsupportedOperationException | InterruptedException noDisplay) {
             Assumptions.abort("No JavaFX toolkit available: " + noDisplay);
         }
+        // Closing a test's last window would otherwise end the FX thread for the tests after it.
+        Platform.setImplicitExit(false);
     }
 
     @AfterEach
@@ -94,5 +98,50 @@ class AutoAdvanceCountdownLayoutTest {
         assertTrue(((String) during[4]).contains("-fx-border-color"), "the button is outlined");
         assertEquals(style, r[3], "closing the window restores the button's own style");
         assertEquals("Multi-Tile Alignment Refinement", r[4], "and the title");
+    }
+
+    /**
+     * The countdown presses the button when its timeline finishes. Pressed from the timeline's own
+     * finish handler, a button whose action opens a confirm window with showAndWait threw
+     * "showAndWait is not allowed during animation or layout processing" (time-lapse keep-up check
+     * on Set Up This Slide..., 2026-12-16).
+     */
+    @Test
+    void theCountdownPressesTheButtonOutsideTheAnimation() throws Exception {
+        CountDownLatch pressed = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        onFx(() -> {
+            AutoAdvanceController.armSession(MultiSlideAcquisitionMode.FULLY_AUTOMATIC, 1);
+            Button go = new Button("Set Up This Slide...");
+            go.setOnAction(e -> {
+                Stage confirm = new Stage();
+                confirm.setScene(new Scene(new StackPane(new Label("Keep up?")), 120, 40));
+                Platform.runLater(confirm::close);
+                try {
+                    confirm.showAndWait();
+                    outcome.set("shown");
+                } catch (IllegalStateException ex) {
+                    outcome.set(ex.getMessage());
+                }
+                pressed.countDown();
+            });
+            Stage stage = new Stage();
+            stage.setTitle("QPSC Countdown Test");
+            stage.setScene(new Scene(new StackPane(go), 300, 100));
+            AutoAdvanceController.attach(stage, go);
+            stage.show();
+            return null;
+        });
+        assertTrue(pressed.await(20, TimeUnit.SECONDS), "the countdown never pressed the button");
+        onFx(() -> {
+            for (javafx.stage.Window w : new java.util.ArrayList<>(javafx.stage.Window.getWindows())) {
+                if (w instanceof Stage st
+                        && "QPSC Countdown Test".equals(st.getTitle().replaceAll(" -- .*", ""))) {
+                    st.close();
+                }
+            }
+            return null;
+        });
+        assertEquals("shown", outcome.get());
     }
 }

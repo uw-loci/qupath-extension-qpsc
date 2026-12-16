@@ -367,7 +367,9 @@ public final class AutoAdvanceController {
             }
             timeline.getKeyFrames().add(new KeyFrame(Duration.seconds(1), e -> tick()));
             timeline.setCycleCount(totalSec);
-            timeline.setOnFinished(e -> fire());
+            // Pressed on the next FX event, not inside the timeline: a button whose action opens a
+            // window with showAndWait throws when run during an animation pulse.
+            timeline.setOnFinished(e -> Platform.runLater(this::fire));
             timeline.play();
         }
 
