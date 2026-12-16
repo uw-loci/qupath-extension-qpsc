@@ -580,8 +580,15 @@ matching against the sample can.
 | **Unconfirmed** | Could not match at any of three points | Stop the batch; nothing recognizable is under the objective (consistent with a large displacement, but also with a blank or badly defocused field) |
 | **Not checked** | The check failed with an error at every point before it measured anything (for example, the microscope stopped answering) | Stop the batch; this says nothing about the alignment. Get the microscope answering again and run **Acquire All Set-Up** again. The slides do not need setting up again |
 
-**Canceling the check.** The check refocuses at each point it measures. While
-that focus runs, the Live Viewer's Autofocus button reads **Cancel Autofocus**,
+**Empty points.** The check refocuses at each point it measures, with a short
+search around the slide's focus from set-up. If that search finds nothing to
+focus on, the point is usually blank glass: the check matches there at the
+slide's focus Z and moves on to the next point. It does not run the long
+retract-and-approach scan, which is kept for a slide whose focus is not known
+yet.
+
+**Canceling the check.** While each point's focus runs,
+the Live Viewer's Autofocus button reads **Cancel Autofocus**,
 and a small **Autofocus** window with a **Cancel autofocus** button is open. Canceling the
 focus stops the search and the check matches at the Z the stage is at; it does
 not start the longer retract-and-approach scan. **Abort All** during the check

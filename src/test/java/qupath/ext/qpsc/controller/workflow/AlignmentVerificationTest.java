@@ -378,4 +378,28 @@ class AlignmentVerificationTest {
         assertThat(canceled).isPositive();
         assertThat(canceled).as("before any focus is adopted or saved").isLessThan(after.indexOf("state.seedZ ="));
     }
+
+    /**
+     * 2026-12-16: at alignment points over empty glass the narrow search found nothing around the
+     * slide's known focus (about 141-150 um), and the check then ran the retract-and-approach
+     * scan from safe Z 200 um toward the -200 um limit over blank glass, about a minute a point.
+     */
+    @Test
+    void aKnownFocusMeansAnEmptyPointIsSkippedNotApproached() throws Exception {
+        assertThat(SlotJumpAutofocus.approachAfterNarrowFailure(150.4)).isFalse();
+        assertThat(SlotJumpAutofocus.approachAfterNarrowFailure(null)).isTrue();
+        assertThat(SlotJumpAutofocus.approachAfterNarrowFailure(Double.NaN)).isTrue();
+
+        String src =
+                Files.readString(Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/SlotJumpAutofocus.java"));
+        int inner = src.indexOf("private static Double focusForAlignmentCheck(");
+        String body = src.substring(inner, inner + 4000);
+        assertThat(body.indexOf("approachAfterNarrowFailure(knownFocusZUm)"))
+                .isPositive()
+                .isLessThan(body.indexOf("resolveApproachPlan("));
+
+        String av = Files.readString(
+                Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/AlignmentVerification.java"));
+        assertThat(av).contains("refocusBeforeMatching(modalityForServer, objectiveId, startZ)");
+    }
 }

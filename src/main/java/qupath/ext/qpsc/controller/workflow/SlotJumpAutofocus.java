@@ -217,9 +217,10 @@ public final class SlotJumpAutofocus {
      * @param configPath server-side microscope config path
      * @param modality   modality the server resolves autofocus settings by
      * @param objective  objective id, for the approach licence
+     * @param knownFocusZUm the slide's focus from setup or an earlier point, or null when unknown
      * @return the focused Z (um) if either attempt succeeded, else null
      */
-    static Double focusForAlignmentCheck(String configPath, String modality, String objective) {
+    static Double focusForAlignmentCheck(String configPath, String modality, String objective, Double knownFocusZUm) {
         if (configPath == null || configPath.isBlank() || modality == null || modality.isBlank()) {
             return null;
         }
@@ -243,7 +244,7 @@ public final class SlotJumpAutofocus {
         AutofocusCancelWindow cancelWindow =
                 AutofocusCancelWindow.show("Focusing for the alignment check.", cancelSearch);
         try {
-            return focusForAlignmentCheck(client, configPath, modality, objective);
+            return focusForAlignmentCheck(client, configPath, modality, objective, knownFocusZUm);
         } finally {
             LiveViewerWindow.endExternalAutofocus();
             cancelWindow.close();
@@ -251,7 +252,7 @@ public final class SlotJumpAutofocus {
     }
 
     private static Double focusForAlignmentCheck(
-            MicroscopeSocketClient client, String configPath, String modality, String objective) {
+            MicroscopeSocketClient client, String configPath, String modality, String objective, Double knownFocusZUm) {
         try {
             MicroscopeSocketClient.StreamingFocusResult narrow =
                     // Double.NaN = no override, so the server uses sweep_range_um from the
@@ -277,6 +278,13 @@ public final class SlotJumpAutofocus {
             logger.warn("Alignment-check focus: narrow search failed ({}); trying the approach scan", e.getMessage());
         }
 
+        if (!approachAfterNarrowFailure(knownFocusZUm)) {
+            logger.info(
+                    "Alignment-check focus: nothing to focus on near the slide's known focus Z {}; this point is"
+                            + " probably empty glass, so no approach scan. Matching at that Z",
+                    String.format("%.2f", knownFocusZUm));
+            return null;
+        }
         ApproachPlan plan = resolveApproachPlan(configPath, modality, objective);
         if (!plan.enabled()) {
             logger.warn(
@@ -308,6 +316,18 @@ public final class SlotJumpAutofocus {
             logger.warn("Alignment-check focus: approach scan failed ({})", e.getMessage());
         }
         return null;
+    }
+
+    /**
+     * Whether a failed narrow search should escalate to the retract-and-approach scan. Only when
+     * the slide's focus is unknown: a narrow search around a known focus that finds nothing means
+     * the field is empty, and an approach scan there drives hundreds of micrometres over glass.
+     *
+     * @param knownFocusZUm the slide's focus from setup or an earlier point, or null
+     * @return true when the approach may run
+     */
+    static boolean approachAfterNarrowFailure(Double knownFocusZUm) {
+        return knownFocusZUm == null || !Double.isFinite(knownFocusZUm);
     }
 
     /**

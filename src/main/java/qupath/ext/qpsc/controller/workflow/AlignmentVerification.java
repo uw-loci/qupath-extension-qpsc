@@ -314,7 +314,7 @@ public final class AlignmentVerification {
                 if (startZ != null) {
                     mc.moveStageZ(startZ);
                 }
-                Double focused = refocusBeforeMatching(modalityForServer, objectiveId);
+                Double focused = refocusBeforeMatching(modalityForServer, objectiveId, startZ);
                 if (cancelled != null && cancelled.getAsBoolean()) {
                     return canceled(attempt, focusedZUm);
                 }
@@ -441,9 +441,10 @@ public final class AlignmentVerification {
      *
      * @param modalityForServer modality the server resolves autofocus settings by; null skips
      * @param objectiveId objective id, for the approach licence
+     * @param knownFocusZUm the slide's focus from setup or an earlier point, or null
      * @return the focused Z (um) if focusing succeeded, else null
      */
-    private static Double refocusBeforeMatching(String modalityForServer, String objectiveId) {
+    private static Double refocusBeforeMatching(String modalityForServer, String objectiveId, Double knownFocusZUm) {
         if (modalityForServer == null || modalityForServer.isBlank()) {
             logger.debug("Alignment check: no modality given, matching at the stored Z without refocusing");
             return null;
@@ -453,7 +454,7 @@ public final class AlignmentVerification {
             logger.debug("Alignment check: no microscope config path, matching at the stored Z");
             return null;
         }
-        return SlotJumpAutofocus.focusForAlignmentCheck(configPath, modalityForServer, objectiveId);
+        return SlotJumpAutofocus.focusForAlignmentCheck(configPath, modalityForServer, objectiveId, knownFocusZUm);
     }
 
     /**
