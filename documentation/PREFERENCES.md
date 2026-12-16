@@ -1463,9 +1463,12 @@ this check would read as "nothing could be matched" and stop the run on. So it f
 first: a narrow search at the `sweep_range_um` already declared in
 `autofocus_<scope>.yml` (30 um on PPM -- the same value every other narrow drift check on
 the rig uses, and the one you tune when the stage changes), escalating to the
-retract-and-approach scan only if that fails and only where a Focus Approach Validation
-licenses it on that objective. A focus failure never decides the verdict on its own; the
-match is attempted anyway, because a failed autofocus is not evidence about the alignment.
+retract-and-approach scan only if that fails, only where a Focus Approach Validation
+licenses it on that objective, and only when the slide's focus from setup is not known. When
+the slide's focus is known and the narrow search finds nothing, the point is taken as empty
+glass: the check matches at that focus Z and does not scan over the glass. A focus failure
+never decides the verdict on its own; the match is attempted anyway, because a failed
+autofocus is not evidence about the alignment.
 
 Whatever Z it ends up focusing at becomes the seed for the acquisition's first tile,
 replacing the setup-pass value. Having just measured focus at a point inside the region,
