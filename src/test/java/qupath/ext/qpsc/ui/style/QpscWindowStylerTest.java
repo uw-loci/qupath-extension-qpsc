@@ -364,6 +364,51 @@ class QpscWindowStylerTest {
         assertEquals("Set up and run", shown);
     }
 
+    /**
+     * The PPM white balance result: a narrow monospace table, then Close, "Collect background
+     * now..." and Open Folder. The bar measured again after the stylesheet needs more width than
+     * the window was given, and the default button showed as "Collect back...".
+     */
+    @Test
+    void aDialogGrowsToFitItsRemeasuredButtons() throws Exception {
+        String collectLabel = "Collect background now...";
+        fx(() -> {
+            Alert a = new Alert(Alert.AlertType.INFORMATION);
+            a.setTitle("QPSC Style Test - Button Room");
+            a.setHeaderText("All Angles Converged");
+            a.setContentText(
+                    "Per-Channel Exposures (ms):\n" + "-".repeat(45) + "\nPositive      3.71    6.21   17.58  Yes");
+            a.getDialogPane().lookup(".content.label").setStyle("-fx-font-family: monospace;");
+            a.initModality(Modality.NONE);
+            a.getButtonTypes().setAll(ButtonType.CLOSE);
+            a.getButtonTypes().add(new ButtonType(collectLabel, javafx.scene.control.ButtonBar.ButtonData.OK_DONE));
+            a.getButtonTypes().add(new ButtonType("Open Folder", javafx.scene.control.ButtonBar.ButtonData.LEFT));
+            a.getDialogPane().applyCss();
+            a.getDialogPane().layout();
+            a.show();
+            opened.add(a.getDialogPane().getScene().getWindow());
+            return null;
+        });
+        flush();
+        String shown = fx(() -> {
+            for (Window w : opened) {
+                if (w instanceof Stage st && "QPSC Style Test - Button Room".equals(st.getTitle())) {
+                    javafx.scene.Parent root = st.getScene().getRoot();
+                    root.applyCss();
+                    root.layout();
+                    javafx.scene.control.Button b = (javafx.scene.control.Button) root.lookupAll(".button").stream()
+                            .filter(n ->
+                                    n instanceof javafx.scene.control.Button bb && collectLabel.equals(bb.getText()))
+                            .findFirst()
+                            .orElseThrow();
+                    return ((javafx.scene.text.Text) b.lookup(".text")).getText();
+                }
+            }
+            return "not found";
+        });
+        assertEquals(collectLabel, shown);
+    }
+
     // ------------------------------------------------------------------ live changes
 
     @Test

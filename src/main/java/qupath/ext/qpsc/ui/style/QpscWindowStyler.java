@@ -369,7 +369,58 @@ public final class QpscWindowStyler {
                 }
             }
             bb.requestLayout();
+            Platform.runLater(() -> growToFit(pane, 3));
         }
+    }
+
+    /**
+     * Widens a shown dialog whose buttons, measured again, are laid out narrower than their
+     * labels need. Never shrinks it. Uses each button's laid-out width: the bar's own preferred
+     * width lags behind the width it gives its uniform-size buttons, so the check repeats after
+     * each growth.
+     *
+     * @param pane the dialog
+     * @param rounds how many more times to check after a growth
+     */
+    static void growToFit(DialogPane pane, int rounds) {
+        Window w = pane.getScene() == null ? null : pane.getScene().getWindow();
+        Node barNode = pane.lookup(".button-bar");
+        if (w == null || !w.isShowing() || !(barNode instanceof javafx.scene.control.ButtonBar bar)) {
+            return;
+        }
+        pane.applyCss();
+        pane.layout();
+        double widest = bar.getButtonMinWidth();
+        for (Node b : bar.getButtons()) {
+            if (javafx.scene.control.ButtonBar.isButtonUniformSize(b)) {
+                widest = Math.max(widest, computedPrefWidth(b));
+            }
+        }
+        double missing = 0;
+        for (Node b : bar.getButtons()) {
+            if (b instanceof Region r && r.isManaged() && r.getWidth() > 0) {
+                double want = javafx.scene.control.ButtonBar.isButtonUniformSize(b) ? widest : computedPrefWidth(b);
+                missing += Math.max(0, want - r.getWidth());
+            }
+        }
+        if (missing > 0.5) {
+            w.setWidth(w.getWidth() + Math.ceil(missing));
+            if (rounds > 1) {
+                Platform.runLater(() -> growToFit(pane, rounds - 1));
+            }
+        }
+    }
+
+    /** A button's preferred width from its label and padding, ignoring a width set on it. */
+    private static double computedPrefWidth(Node b) {
+        if (b instanceof Region r) {
+            double set = r.getPrefWidth();
+            r.setPrefWidth(Region.USE_COMPUTED_SIZE);
+            double pref = r.prefWidth(-1);
+            r.setPrefWidth(set);
+            return pref;
+        }
+        return b.prefWidth(-1);
     }
 
     private static void stylePopup(PopupWindow popup, Window owner) {
