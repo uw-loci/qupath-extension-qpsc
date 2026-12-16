@@ -40,6 +40,8 @@ The hint comes from (in order of preference):
 
    Either way this is only the *starting* hint: the first annotation's AF still runs, and the focus surface / tilt model / last-acquisition Z take over for subsequent annotations. A stale hint is bounded by the max-focus-step clamp, so it degrades to a normal search rather than driving the stage to a wrong Z.
 
+Every acquisition also sends the slide's **setup focus points** (the Z values measured during slide setup, for the objective in use). The server keeps each tile's autofocus in a band around the Z those points predict, so a sparse first tile cannot lock onto a false peak far from the tissue. Each is sent only when it exists: the points when the slide has usable ones, and the insert's Z limit when the mounted insert declares one (see [Stage Map](tools/stage-map.md)).
+
 ### 3. Per-Tile Focus During Acquisition
 
 Within each annotation's tile grid, autofocus runs at selected tile positions:
