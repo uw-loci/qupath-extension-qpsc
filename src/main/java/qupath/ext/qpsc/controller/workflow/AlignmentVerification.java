@@ -104,7 +104,9 @@ public final class AlignmentVerification {
          */
         NOT_MEASURED,
         /** Not attempted (disabled, or nothing to check against). */
-        SKIPPED
+        SKIPPED,
+        /** Stopped part way because the run was canceled (Abort All). */
+        CANCELED
     }
 
     /**
@@ -250,7 +252,8 @@ public final class AlignmentVerification {
             double fovXUm,
             double fovYUm,
             String modalityForServer,
-            String objectiveId) {
+            String objectiveId,
+            java.util.function.BooleanSupplier cancelled) {
 
         if (gui == null || annotation == null || annotation.getROI() == null || transform == null) {
             return Verdict.of(Status.SKIPPED, Double.NaN, 0, 0, 0, "Nothing to verify the alignment against.");
@@ -281,6 +284,9 @@ public final class AlignmentVerification {
             if (attempt >= MAX_ATTEMPTS) {
                 break;
             }
+            if (cancelled != null && cancelled.getAsBoolean()) {
+                return canceled(attempt, focusedZUm);
+            }
             attempt++;
             try {
                 ROI roi = ROIs.createRectangleROI(
@@ -309,6 +315,9 @@ public final class AlignmentVerification {
                     mc.moveStageZ(startZ);
                 }
                 Double focused = refocusBeforeMatching(modalityForServer, objectiveId);
+                if (cancelled != null && cancelled.getAsBoolean()) {
+                    return canceled(attempt, focusedZUm);
+                }
                 FocusPoint focusHere = focused != null && Double.isFinite(focused)
                         ? new FocusPoint(predicted[0], predicted[1], focused)
                         : null;
@@ -400,6 +409,12 @@ public final class AlignmentVerification {
                                 + "field looks the same, so this is unconfirmed rather than proven wrong.",
                         attempt),
                 focusedZUm);
+    }
+
+    private static Verdict canceled(int attempts, Double focusedZUm) {
+        logger.info("Alignment check canceled after {} point(s)", attempts);
+        return new Verdict(
+                Status.CANCELED, Double.NaN, 0, 0, attempts, "The alignment check was canceled.", focusedZUm);
     }
 
     /**

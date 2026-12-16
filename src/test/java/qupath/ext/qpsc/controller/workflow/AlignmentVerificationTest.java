@@ -236,7 +236,7 @@ class AlignmentVerificationTest {
         // this region, the setup-pass value is the stale one.
         int verify = src.indexOf("AlignmentVerification.verify(");
         assertThat(verify).isGreaterThan(0);
-        String after = src.substring(verify, verify + 1600);
+        String after = src.substring(verify, verify + 2400);
         assertThat(after).contains("verdict.focusedZUm()");
         assertThat(after).contains("state.seedZ = verdict.focusedZUm();");
         // Adopted before the stop decision, so a confirmed slide benefits too.
@@ -248,11 +248,13 @@ class AlignmentVerificationTest {
     void focusEscalatesOnlyWhereTheApproachIsLicensed() throws Exception {
         String src =
                 Files.readString(Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/SlotJumpAutofocus.java"));
-        int m = src.indexOf("static Double focusForAlignmentCheck(");
+        int m = src.indexOf("private static Double focusForAlignmentCheck(");
         assertThat(m).isGreaterThan(0);
-        String body = src.substring(m, m + 3200);
+        String body = src.substring(m, m + 4000);
         // Narrow first.
-        assertThat(body.indexOf("narrowRangeUm)")).isLessThan(body.indexOf("resolveApproachPlan("));
+        int narrow = body.indexOf("streamingFocus(configPath, null, modality, Double.NaN)");
+        assertThat(narrow).isPositive();
+        assertThat(narrow).isLessThan(body.indexOf("resolveApproachPlan("));
         // And the approach only when measured for this combination: it drives the objective
         // the whole way toward the sample, which is why it is licensed rather than assumed.
         assertThat(body).contains("if (!plan.enabled())");
@@ -285,7 +287,7 @@ class AlignmentVerificationTest {
 
         String slotJump =
                 Files.readString(Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/SlotJumpAutofocus.java"));
-        int m = slotJump.indexOf("static Double focusForAlignmentCheck(");
+        int m = slotJump.indexOf("private static Double focusForAlignmentCheck(");
         assertThat(m).isGreaterThan(0);
         String body = slotJump.substring(m, m + 3200);
         // No override, so the server reads sweep_range_um from autofocus_<scope>.yml.
@@ -324,5 +326,56 @@ class AlignmentVerificationTest {
         String worker = src.substring(offFx, src.indexOf("private double[] resolveFovUm(", offFx));
         assertThat(worker)
                 .contains("new Thread(", "verifyAlignmentBeforeUnattendedAcquire(state)", "Platform.runLater(");
+    }
+
+    // ----------------------------------------------------------------------
+    // a cancel stops the check (2026-12-16: Abort All was followed by two more minutes of focus)
+    // ----------------------------------------------------------------------
+
+    /**
+     * Abort All sent ABORTAF and the server stopped the scan, but the check read "ABORTED" as a
+     * failed narrow search, ran the retract-and-approach scan, and went on through all three
+     * points (focus and SIFT) for 2.5 minutes. The focus showed only "Autofocusing...".
+     */
+    @Test
+    void aCanceledFocusDoesNotEscalateAndHasACancel() throws Exception {
+        String src =
+                Files.readString(Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/SlotJumpAutofocus.java"));
+        int wrapper = src.indexOf("static Double focusForAlignmentCheck(String configPath");
+        String head = src.substring(wrapper, src.indexOf("private static Double focusForAlignmentCheck(", wrapper));
+        assertThat(head).contains("LiveViewerWindow.beginExternalAutofocus(", "AutofocusCancelWindow.show(");
+        assertThat(head).contains("finally", "LiveViewerWindow.endExternalAutofocus()", "cancelWindow.close()");
+
+        int inner = src.indexOf("private static Double focusForAlignmentCheck(");
+        String body = src.substring(
+                inner,
+                src.indexOf("static ApproachPlan", inner) > 0
+                        ? src.indexOf("static ApproachPlan", inner)
+                        : inner + 4000);
+        int aborted = body.indexOf("Status.ABORTED");
+        assertThat(aborted).as("an aborted narrow search is recognized").isPositive();
+        assertThat(aborted).as("before the approach is considered").isLessThan(body.indexOf("resolveApproachPlan("));
+    }
+
+    @Test
+    void abortAllStopsTheCheckBetweenPointsAndEndsTheRun() throws Exception {
+        String av = Files.readString(
+                Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/AlignmentVerification.java"));
+        int loop = av.indexOf("for (double[] centre : points)");
+        String loopBody = av.substring(loop, av.indexOf("SiftAutoAlignHelper.measureOffsetWithoutMoving", loop));
+        assertThat(loopBody.indexOf("cancelled.getAsBoolean()"))
+                .as("checked before each point")
+                .isLessThan(loopBody.indexOf("mc.moveStageXY("));
+        assertThat(loopBody.lastIndexOf("cancelled.getAsBoolean()"))
+                .as("and again after each focus")
+                .isGreaterThan(loopBody.indexOf("refocusBeforeMatching("));
+
+        String wf = Files.readString(Path.of("src/main/java/qupath/ext/qpsc/controller/ExistingImageWorkflowV2.java"));
+        int verify = wf.indexOf("AlignmentVerification.verify(");
+        String after = wf.substring(verify, verify + 1400);
+        assertThat(after).contains("state.cancellationToken.isCancelled()");
+        int canceled = after.indexOf("Status.CANCELED");
+        assertThat(canceled).isPositive();
+        assertThat(canceled).as("before any focus is adopted or saved").isLessThan(after.indexOf("state.seedZ ="));
     }
 }

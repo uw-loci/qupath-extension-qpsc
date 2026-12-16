@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Abort All stops the pre-acquisition alignment check, and its autofocus can be canceled.** The check's autofocus showed only **Autofocusing...** with no Cancel; it now has **Cancel autofocus** on the Live Viewer and in its own small window, as the slot-jump autofocus has. A canceled focus no longer starts the longer retract-and-approach scan, and Abort All ends the check before its next point instead of finishing all three points.
+
 - **Tiles held after a failed run are re-stitched under the sample's name.** **Stitch as a normal acquisition...** in the Held tiles window named the images and the stitching jobs after the project folder (for example `JOVE_PPM_Glass - 7.0`). They now use the sample name the acquisition names its images with, and the jobs read `<sample> / <region> - <angle>`. New acquisitions also record that name in `acquisition_info.txt`, so **Re-stitch Tiles** on their folders names them correctly too.
 
 - **The progress window no longer throws "Invalid color specification" when the microscope is parked** and files are still being written; the "finishing" line shows in green.

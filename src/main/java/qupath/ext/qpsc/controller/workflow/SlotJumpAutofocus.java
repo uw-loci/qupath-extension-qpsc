@@ -224,7 +224,34 @@ public final class SlotJumpAutofocus {
             return null;
         }
         MicroscopeSocketClient client = MicroscopeController.getInstance().getSocketClient();
+        // A Cancel on the Live Viewer's Autofocus button and in a small window, as for the
+        // slot-jump autofocus: the check's focus otherwise showed only "Autofocusing...".
+        Runnable cancelSearch = () -> {
+            Thread abortThread = new Thread(
+                    () -> {
+                        try {
+                            client.abortStreamingFocus();
+                        } catch (IOException e) {
+                            logger.warn("Alignment-check focus cancel: ABORTAF failed: {}", e.getMessage());
+                        }
+                    },
+                    "AlignmentCheck-AF-Cancel");
+            abortThread.setDaemon(true);
+            abortThread.start();
+        };
+        LiveViewerWindow.beginExternalAutofocus(cancelSearch);
+        AutofocusCancelWindow cancelWindow =
+                AutofocusCancelWindow.show("Focusing for the alignment check.", cancelSearch);
+        try {
+            return focusForAlignmentCheck(client, configPath, modality, objective);
+        } finally {
+            LiveViewerWindow.endExternalAutofocus();
+            cancelWindow.close();
+        }
+    }
 
+    private static Double focusForAlignmentCheck(
+            MicroscopeSocketClient client, String configPath, String modality, String objective) {
         try {
             MicroscopeSocketClient.StreamingFocusResult narrow =
                     // Double.NaN = no override, so the server uses sweep_range_um from the
@@ -236,6 +263,11 @@ public final class SlotJumpAutofocus {
                         String.format("%.2f", narrow.initialZ),
                         String.format("%.2f", narrow.finalZ));
                 return narrow.finalZ;
+            }
+            if (narrow.status == MicroscopeSocketClient.StreamingFocusResult.Status.ABORTED) {
+                // Canceled (the Cancel button, or Abort All): no second, longer search.
+                logger.info("Alignment-check focus: canceled; matching at the Z the stage has");
+                return null;
             }
             logger.warn(
                     "Alignment-check focus: narrow search did not succeed ({}); trying the "

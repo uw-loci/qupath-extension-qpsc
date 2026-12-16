@@ -2638,7 +2638,13 @@ public class ExistingImageWorkflowV2 {
                     fov[0],
                     fov[1],
                     state.sample != null ? state.sample.modality() : null,
-                    state.sample != null ? state.sample.objective() : null);
+                    state.sample != null ? state.sample.objective() : null,
+                    () -> state.cancellationToken != null && state.cancellationToken.isCancelled());
+
+            if (verdict.status() == AlignmentVerification.Status.CANCELED) {
+                logger.info("Alignment check for {} canceled; the run stops here", slide);
+                return new CancellationException("Canceled during the alignment check for " + slide);
+            }
 
             // Adopt the Z the check actually measured. The acquisition seeds its first tile
             // from state.seedZ, and after a refocus here the setup-pass value is the stale
