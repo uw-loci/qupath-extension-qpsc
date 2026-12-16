@@ -389,23 +389,28 @@ class QpscWindowStylerTest {
             opened.add(a.getDialogPane().getScene().getWindow());
             return null;
         });
-        flush();
-        String shown = fx(() -> {
-            for (Window w : opened) {
-                if (w instanceof Stage st && "QPSC Style Test - Button Room".equals(st.getTitle())) {
-                    javafx.scene.Parent root = st.getScene().getRoot();
-                    root.applyCss();
-                    root.layout();
-                    javafx.scene.control.Button b = (javafx.scene.control.Button) root.lookupAll(".button").stream()
-                            .filter(n ->
-                                    n instanceof javafx.scene.control.Button bb && collectLabel.equals(bb.getText()))
-                            .findFirst()
-                            .orElseThrow();
-                    return ((javafx.scene.text.Text) b.lookup(".text")).getText();
+        String shown = "";
+        // The window grows over a few FX events; a slow machine needs more of them.
+        for (int i = 0; i < 50 && !collectLabel.equals(shown); i++) {
+            flush();
+            Thread.sleep(50);
+            shown = fx(() -> {
+                for (Window w : opened) {
+                    if (w instanceof Stage st && "QPSC Style Test - Button Room".equals(st.getTitle())) {
+                        javafx.scene.Parent root = st.getScene().getRoot();
+                        root.applyCss();
+                        root.layout();
+                        javafx.scene.control.Button b = (javafx.scene.control.Button) root.lookupAll(".button").stream()
+                                .filter(n -> n instanceof javafx.scene.control.Button bb
+                                        && collectLabel.equals(bb.getText()))
+                                .findFirst()
+                                .orElseThrow();
+                        return ((javafx.scene.text.Text) b.lookup(".text")).getText();
+                    }
                 }
-            }
-            return "not found";
-        });
+                return "not found";
+            });
+        }
         assertEquals(collectLabel, shown);
     }
 

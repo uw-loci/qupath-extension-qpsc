@@ -369,7 +369,7 @@ public final class QpscWindowStyler {
                 }
             }
             bb.requestLayout();
-            Platform.runLater(() -> growToFit(pane, 3));
+            Platform.runLater(() -> growToFit(pane, GROW_ROUNDS));
         }
     }
 
@@ -382,10 +382,21 @@ public final class QpscWindowStyler {
      * @param pane the dialog
      * @param rounds how many more times to check after a growth
      */
+    /** How many times a dialog's fit is checked: before it is laid out, and after each growth. */
+    private static final int GROW_ROUNDS = 8;
+
     static void growToFit(DialogPane pane, int rounds) {
+        if (rounds <= 0) {
+            return;
+        }
         Window w = pane.getScene() == null ? null : pane.getScene().getWindow();
         Node barNode = pane.lookup(".button-bar");
-        if (w == null || !w.isShowing() || !(barNode instanceof javafx.scene.control.ButtonBar bar)) {
+        if (w == null || !(barNode instanceof javafx.scene.control.ButtonBar bar)) {
+            return;
+        }
+        if (!w.isShowing() || pane.getWidth() <= 0) {
+            // Not laid out yet (a slower machine): look again on the next event.
+            Platform.runLater(() -> growToFit(pane, rounds - 1));
             return;
         }
         pane.applyCss();
@@ -405,9 +416,7 @@ public final class QpscWindowStyler {
         }
         if (missing > 0.5) {
             w.setWidth(w.getWidth() + Math.ceil(missing));
-            if (rounds > 1) {
-                Platform.runLater(() -> growToFit(pane, rounds - 1));
-            }
+            Platform.runLater(() -> growToFit(pane, rounds - 1));
         }
     }
 
