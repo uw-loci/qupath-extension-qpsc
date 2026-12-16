@@ -361,7 +361,8 @@ switches to that slot's macro entry. Right-click a slot's entry name for
   panel; during an acquisition it confirms, then cancels the running acquisition
   (tiles already captured are kept, current tile discarded). The refinement
   dialog carries an equivalent **Abort Batch** button so it stays reachable when
-  the refinement window covers the panel.
+  the refinement window covers the panel. During the alignment check before a
+  slide, it ends the check before its next point.
 - **Collapse / Expand** -- shrink the panel to a thin bar during alignment so it
   does not cover the Stage Map or refinement views. The panel also auto-collapses
   when you click another window during setup, and stays expanded during the
@@ -578,6 +579,13 @@ matching against the sample can.
 | **Misaligned** | Matched, but further than one field diagonal away | Stop the batch; the sample is not where this alignment says it is |
 | **Unconfirmed** | Could not match at any of three points | Stop the batch; nothing recognizable is under the objective (consistent with a large displacement, but also with a blank or badly defocused field) |
 | **Not checked** | The check failed with an error at every point before it measured anything (for example, the microscope stopped answering) | Stop the batch; this says nothing about the alignment. Get the microscope answering again and run **Acquire All Set-Up** again. The slides do not need setting up again |
+
+**Canceling the check.** The check refocuses at each point it measures. While
+that focus runs, the Live Viewer's Autofocus button reads **Cancel Autofocus**,
+and a small **Autofocus** window with a **Cancel autofocus** button is open. Canceling the
+focus stops the search and the check matches at the Z the stage is at; it does
+not start the longer retract-and-approach scan. **Abort All** during the check
+stops it before its next point and ends the run, with no slide's focus saved.
 
 The tolerance is one camera field diagonal, computed from the FOV the microscope
 config declares for the objective in use -- about 446 µm at 20x on PPM. Beyond one
