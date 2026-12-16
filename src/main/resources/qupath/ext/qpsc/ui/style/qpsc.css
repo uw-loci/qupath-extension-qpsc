@@ -182,6 +182,9 @@
 .qpsc-root .q-band .q-band-title { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -q-on-mod; }
 .qpsc-root .q-band .q-band-subtitle { -fx-font-size: 11px; -fx-text-fill: -q-on-mod; }
 .qpsc-root .q-band-disc { -fx-background-color: -q-on-mod; -fx-background-radius: 50; }
+/* Acquisition preview figures in the band (AcquisitionRailLayout.showInBand): band text color. */
+.qpsc-root .q-band .q-band-stat .q-tiny { -fx-text-fill: -q-on-mod; -fx-opacity: 0.85; }
+.qpsc-root .q-band .q-band-stat .q-stat-value { -fx-text-fill: -q-on-mod; }
 .qpsc-root .q-band-disc .ikonli-font-icon { -fx-icon-color: -q-mod-band; }
 /* Inside the band the chip is inverted: on-color fill, band-color text. */
 .qpsc-root .q-band .q-chip { -fx-background-color: -q-on-mod; }
@@ -627,7 +630,6 @@
 .qpsc-root.dialog-pane.acq-rail-pane > .content, .qpsc-root .dialog-pane.acq-rail-pane > .content { -fx-padding: 0; }
 .qpsc-root .acq-rail-pane .q-actions .button-bar > .container { -fx-padding: 0; }
 .qpsc-root .q-body.acq-pinned { -fx-padding: 0 16 12 16; -fx-spacing: 8; }
-.qpsc-root .q-body .acq-preview { -fx-padding: 10 12 10 12; }
 /* The primary button's play icon follows its text when the button is disabled. */
 .qpsc-root .button.primary:disabled .ikonli-font-icon { -fx-icon-color: -q-disabled; }
 .qpsc-root .q-body .acq-small { -fx-font-size: 11px; }

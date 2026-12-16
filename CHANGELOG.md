@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The acquisition preview moved into the window's colored band** in Bounded Acquisition and Acquire from Existing Image: the four figures (tile grid or annotations, images, estimated time and storage) sit two per row beside the title, so they stay in view on every section without taking its room. The folding Acquisition Preview card under each section is gone.
+
 - **The Stage Map shows the active modality** (for example **PPM**) instead of **No modality**: it is where the run's stage moves are watched, so it follows the modality in use, like the Live Viewer.
 
 - **`subtract` is no longer a background correction method; only `divide` is.** The server no longer applies it, so QuPath refuses to send it: an acquisition, a Z-stack, a time-lapse or a corrected Live Viewer snap whose `background_correction.<modality>.method` in the imageprocessing config is anything other than `divide` stops with a message naming the value and the setting to change, instead of being sent. An empty method still means `divide`. Needs the matching microscope server. Test: `BackgroundMethodRefusedTest`.

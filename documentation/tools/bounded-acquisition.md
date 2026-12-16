@@ -37,13 +37,12 @@ needs:
 | **On** / **Off** | Z-Stack Options and Time-Lapse Options: whether that option is switched on. A Z-stack or time-lapse left on from the last run shows **On** here without opening its section. |
 | Nothing | Modality-Specific Options when the modality has no options of its own. |
 
-Under every section, two things stay in view:
+Two things stay in view whichever section is open:
 
-- **The error list**, while anything needs fixing. **Start Acquisition** stays grayed out until the
-  list is empty. Each line names its section; click it to open that section.
-- **Acquisition Preview**: tile grid, total images, estimated time and storage, updated as you
-  type. Click its title to fold it to one line and give a long section (the fluorescence channel
-  table) the window's height; it stays folded until you unfold it.
+- **The acquisition preview** in the colored band at the top, two figures per row: tile grid,
+  total images, estimated time and storage, updated as you type.
+- **The error list** under the section, while anything needs fixing. **Start Acquisition** stays
+  grayed out until the list is empty. Each line names its section; click it to open that section.
 
 **Summary** lists the key value of every section on one page, each with a link to its section,
 and the full acquisition estimate (region, field of view, tile grid, angles or channels, images,
@@ -211,7 +210,7 @@ Its own section between Acquisition Region and Modality-Specific Options, becaus
 
 ### Acquisition Preview
 
-The preview under every section shows **Tile Grid**, **Total Images**, **Est. Time** and **Est. Storage**; the **Summary** section shows every field:
+The band at the top of the window shows **Tile Grid**, **Total Images**, **Est. Time** and **Est. Storage**; the **Summary** section shows every field:
 
 | Field | Description |
 |-------|-------------|

@@ -330,7 +330,7 @@ public class UnifiedAcquisitionController {
             addModalityRailSection();
             addZStackAndTimeLapseRailSections();
             layout.addSummarySection(summaryEstimateTiles());
-            layout.pin(errorSummaryPanel, createPreviewSection(), backgroundDriftStatus);
+            layout.pin(errorSummaryPanel, createPreviewSection(layout), backgroundDriftStatus);
             layout.footer()
                     .objectiveProperty()
                     .bind(javafx.beans.binding.Bindings.createStringBinding(
@@ -810,16 +810,6 @@ public class UnifiedAcquisitionController {
                 AcquisitionRailLayout.figure("Est. Completion", previewCompletionLabel),
                 AcquisitionRailLayout.figure("Est. Storage", previewStorageLabel)
             };
-        }
-
-        @Override
-        protected javafx.beans.binding.StringExpression previewSummary() {
-            return javafx.beans.binding.Bindings.createStringBinding(
-                    () -> previewTotalImagesLabel.getText() + " images, est. "
-                            + withoutBasis(previewTimeLabel.getText()) + ", " + previewStorageLabel.getText(),
-                    previewTotalImagesLabel.textProperty(),
-                    previewTimeLabel.textProperty(),
-                    previewStorageLabel.textProperty());
         }
 
         private void createAdvancedSection() {

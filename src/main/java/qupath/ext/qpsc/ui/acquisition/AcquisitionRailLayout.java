@@ -25,7 +25,6 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.RadioButton;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -97,6 +96,7 @@ final class AcquisitionRailLayout {
 
     final SectionRail rail = new SectionRail("SETUP");
     final ModalityBand band;
+    private final boolean bandHasHelp;
     private final RailDialogPane pane;
     private final Map<SectionRail.Section, Entry> entries = new LinkedHashMap<>();
     private final VBox pinned = new VBox();
@@ -117,6 +117,7 @@ final class AcquisitionRailLayout {
         pane.getStyleClass().add("acq-rail-pane");
         dialog.setDialogPane(pane);
         band = help == null ? new ModalityBand(title, subtitle) : new ModalityBand(title, subtitle, help);
+        bandHasHelp = help != null;
         pane.setHeader(band);
         // The band is this window's modality cue; the styler adds the stylesheet only.
         QpscStyle.markOwnCue(dialog);
@@ -177,7 +178,31 @@ final class AcquisitionRailLayout {
         summaryEntry = addSection("Summary", "ion4-md-list", page, Kind.SUMMARY);
     }
 
-    /** Pins nodes under the shown section, in order (error list, preview, notes). */
+    /**
+     * Shows the preview figures in the window's band, two per row, before the help button, so
+     * they stay in view on every section without taking room from it.
+     *
+     * @param figures tiles from {@link #pinnedTile}
+     */
+    void showInBand(List<Node> figures) {
+        GridPane grid = new GridPane();
+        grid.getStyleClass().add("q-band-stats");
+        grid.setHgap(18);
+        grid.setVgap(4);
+        grid.setMinWidth(Region.USE_PREF_SIZE);
+        for (int i = 0; i < figures.size(); i++) {
+            Node f = figures.get(i);
+            f.getStyleClass().remove("q-stat");
+            f.getStyleClass().add("q-band-stat");
+            if (f instanceof Region r) {
+                r.setMinWidth(Region.USE_PREF_SIZE);
+            }
+            grid.add(f, i % 2, i / 2);
+        }
+        band.getChildren().add(band.getChildren().size() - (bandHasHelp ? 1 : 0), grid);
+    }
+
+    /** Pins nodes under the shown section, in order (error list, notes). */
     void pin(Node... nodes) {
         pinned.getChildren().addAll(nodes);
     }
@@ -402,32 +427,6 @@ final class AcquisitionRailLayout {
     static String afterEquals(String s) {
         int i = s == null ? -1 : s.lastIndexOf("= ");
         return i >= 0 ? s.substring(i + 2) : s;
-    }
-
-    /**
-     * Whether the pinned preview is collapsed to its one-line summary. Kept while QuPath runs, so
-     * an operator who folded it away for the long modality panels finds it folded next time.
-     */
-    private static boolean previewCollapsed;
-
-    /**
-     * The pinned "Acquisition Preview": a card of tiles that wrap onto more rows. It folds to a
-     * one-line summary (the caller binds {@link Card#summaryProperty()}) to give a long section
-     * the window's height.
-     */
-    static Card previewCard(Node... tiles) {
-        FlowPane flow = new FlowPane(8, 8, tiles);
-        flow.setPrefWrapLength(560);
-        flow.setMinWidth(0);
-        Card card = new Card("Acquisition Preview", "ion4-md-grid", flow);
-        card.getStyleClass().add("acq-preview");
-        card.collapsibleProperty().set(true);
-        card.expandedProperty().set(!previewCollapsed);
-        card.expandedProperty().addListener((obs, o, n) -> previewCollapsed = !n);
-        card.setMinHeight(Region.USE_PREF_SIZE);
-        // The flow wraps at the width it gets, not at its default 400 px.
-        card.widthProperty().addListener((obs, o, n) -> flow.setPrefWrapLength(Math.max(180, n.doubleValue() - 34)));
-        return card;
     }
 
     /**

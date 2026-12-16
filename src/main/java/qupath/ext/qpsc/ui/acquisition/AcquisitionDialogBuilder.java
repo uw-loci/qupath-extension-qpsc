@@ -1750,19 +1750,26 @@ abstract class AcquisitionDialogBuilder<R> {
 
     // ==================== Preview section ====================
 
-    /** The pinned preview: {@link #previewContentNodes} as tiles, folding to {@link #previewSummary}. */
-    protected Node createPreviewSection() {
-        var card = AcquisitionRailLayout.previewCard(previewContentNodes());
-        card.summaryProperty().bind(previewSummary());
-        return card;
-    }
-
-    /** The preview's one-line summary while it is folded: estimated time and storage. */
-    protected javafx.beans.binding.StringExpression previewSummary() {
-        return Bindings.createStringBinding(
-                () -> "Est. " + withoutBasis(previewTimeLabel.getText()) + ", " + previewStorageLabel.getText(),
-                previewTimeLabel.textProperty(),
-                previewStorageLabel.textProperty());
+    /**
+     * Puts the preview figures ({@link #previewContentNodes} tiles) in the window's band and
+     * returns the rest (an error line) to pin under the shown section.
+     *
+     * @param layout the dialog's layout
+     * @return the nodes that are not figures, stacked
+     */
+    protected Node createPreviewSection(AcquisitionRailLayout layout) {
+        List<Node> figures = new ArrayList<>();
+        VBox rest = new VBox(4);
+        for (Node n : previewContentNodes()) {
+            if (n.getStyleClass().contains("q-stat")) {
+                figures.add(n);
+            } else {
+                rest.getChildren().add(n);
+            }
+        }
+        layout.showInBand(figures);
+        rest.managedProperty().bind(Bindings.isNotEmpty(rest.getChildren()));
+        return rest;
     }
 
     /** A time estimate without its "(based on ...)" note. */

@@ -634,7 +634,7 @@ public class ExistingImageAcquisitionController {
             nextStepsLabel.setWrapText(true);
             nextStepsLabel.getStyleClass().add("q-note");
             refreshNextSteps();
-            layout.pin(errorSummaryPanel, createPreviewSection(), backgroundDriftStatus, nextStepsLabel);
+            layout.pin(errorSummaryPanel, createPreviewSection(layout), backgroundDriftStatus, nextStepsLabel);
             layout.footer()
                     .objectiveProperty()
                     .bind(javafx.beans.binding.Bindings.createStringBinding(
