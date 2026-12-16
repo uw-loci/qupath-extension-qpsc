@@ -648,7 +648,7 @@ public final class FocusMetricsManifest {
         sb.append("#\n");
         sb.append("# OBJECTIVE FIELDS:\n");
         sb.append("#   n_steps              -- Z positions sampled for the standard sweep\n");
-        sb.append("#   search_range_um      -- total Z range searched in micrometres\n");
+        sb.append("#   search_range_um      -- total Z range searched in micrometers\n");
         sb.append("#   interp_strength      -- interpolation density factor (typical 50-200)\n");
         sb.append("#   interp_kind          -- 'linear', 'quadratic', or 'cubic'\n");
         sb.append("#   sweep_range_um       -- in-acquisition drift-check Z range (default 10)\n");
