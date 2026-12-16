@@ -192,6 +192,8 @@ The ACQUIRE payload is a flag-based string:
 --af-tissue-tiles "2,5,9,14"
 --af-disabled
 --hint-z -3245.5
+--z-reference "9568.5,-6512.1,150.60;8614.4,-9779.4,150.40"
+--z-limit -200.00
 --safe-z 200.00
 --z-stack
 --z-start -5.0
