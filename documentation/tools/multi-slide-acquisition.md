@@ -179,7 +179,9 @@ Front-load your decisions in the setup pass, then leave it running.
 
 When the alignment check before a
 slide refocuses, the Z it found is written to the slide's alignment record and
-used as the seed for that slide's acquisition. If you run **Step 2: Acquire All
+used as the seed for that slide's acquisition. The check keeps a focus only at a
+point where the camera matched the slide; a point over blank glass, where the
+match failed, does not change the saved Z. If you run **Step 2: Acquire All
 Set-Up** again without setting the slides up again (for example after a stop),
 the check starts from that saved Z rather than from the one found at set-up.
 Setting a slide up again measures its focus afresh and replaces it.
