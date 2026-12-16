@@ -1268,9 +1268,14 @@ public class AcquisitionManager {
                         annotation.getName());
 
                 // Write acquisition metadata for recovery workflow (idempotent per scan type)
+                // The name images are given (as the stitch names them), not the project folder.
+                String imageSampleName = state.sample.sampleName() != null
+                                && !state.sample.sampleName().isBlank()
+                        ? state.sample.sampleName()
+                        : actualSampleName;
                 writeAcquisitionInfo(
                         state.projectInfo.getTempTileDirectory(),
-                        actualSampleName,
+                        imageSampleName,
                         getParentImageName(),
                         baseModality,
                         state.sample.objective(),

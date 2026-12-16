@@ -68,17 +68,19 @@ public class StitchingRecoveryWorkflow {
      * Entry point - shows dialog and runs stitching recovery.
      */
     public static void run() {
-        run(null, null);
+        run(null, null, null);
     }
 
     /**
      * Opens the recovery dialog on a given tile folder (for tiles held after a failed run).
      *
      * @param tileFolder the folder to fill in, or null to let the operator browse
+     * @param sampleName the sample the tiles were acquired for (names the images), or null to
+     *     take it from the folder's acquisition_info.txt
      * @param onFinished called with true once every angle stitched and imported, false when the
      *     dialog is canceled or anything failed; may be null
      */
-    public static void run(File tileFolder, java.util.function.Consumer<Boolean> onFinished) {
+    public static void run(File tileFolder, String sampleName, java.util.function.Consumer<Boolean> onFinished) {
         java.util.function.Consumer<Boolean> done = onFinished != null ? onFinished : ok -> {};
         logger.info("Starting stitching recovery workflow{}", tileFolder == null ? "" : " for " + tileFolder);
 
@@ -95,13 +97,14 @@ public class StitchingRecoveryWorkflow {
             return;
         }
 
-        Platform.runLater(() -> showRecoveryDialog(gui, project, tileFolder, done));
+        Platform.runLater(() -> showRecoveryDialog(gui, project, tileFolder, sampleName, done));
     }
 
     private static void showRecoveryDialog(
             QuPathGUI gui,
             Project<BufferedImage> project,
             File prefillFolder,
+            String knownSampleName,
             java.util.function.Consumer<Boolean> onFinished) {
         Dialog<ButtonType> dialog = new Dialog<>();
         qupath.ext.qpsc.ui.style.QpscStyle.markNeutral(dialog);
@@ -159,7 +162,9 @@ public class StitchingRecoveryWorkflow {
             // Show acquisition metadata status
             Properties info = readAcquisitionInfo(selected);
             if (info != null) {
-                metadataLabel.setText("Sample: " + info.getProperty("sample_name", "?")
+                metadataLabel.setText("Sample: "
+                        + sampleNameFor(
+                                selected.equals(prefillFolder) ? knownSampleName : null, info, selected.getName())
                         + " | Modality: " + info.getProperty("modality", "?")
                         + " | Objective: " + info.getProperty("objective", "?"));
                 metadataLabel.setStyle("-fx-font-size: 0.85em; -fx-text-fill: " + ThemeColors.SUCCESS + ";");
@@ -338,7 +343,15 @@ public class StitchingRecoveryWorkflow {
                     boolean allOk = false;
                     try {
                         allOk = executeRecoveryStitching(
-                                tileFolder, pixelSize, compression, finalMatch, outputFormat, parallel, gui, project);
+                                new File(tileFolder).equals(prefillFolder) ? knownSampleName : null,
+                                tileFolder,
+                                pixelSize,
+                                compression,
+                                finalMatch,
+                                outputFormat,
+                                parallel,
+                                gui,
+                                project);
                     } finally {
                         onFinished.accept(allOk);
                     }
@@ -456,6 +469,7 @@ public class StitchingRecoveryWorkflow {
 
     /** @return true when every angle stitched and imported */
     private static boolean executeRecoveryStitching(
+            String knownSampleName,
             String tileFolder,
             double pixelSize,
             String compression,
@@ -485,7 +499,7 @@ public class StitchingRecoveryWorkflow {
         ProjectImageEntry<BufferedImage> parentEntry = null;
 
         if (info != null) {
-            sampleName = info.getProperty("sample_name", tileFolderFile.getName());
+            sampleName = sampleNameFor(knownSampleName, info, tileFolderFile.getName());
             modality = info.getProperty("modality");
             objective = info.getProperty("objective");
             // acquisition_info.txt stores the FULL objective id ("LOCI_OBJECTIVE_OLYMPUS_20X_POL_001"),
@@ -514,8 +528,8 @@ public class StitchingRecoveryWorkflow {
                     parentImageName);
         } else {
             // Fallback: no acquisition_info.txt (old acquisitions)
-            sampleName = tileFolderFile.getName();
-            logger.info("No acquisition_info.txt found -- using folder name as sample: {}", sampleName);
+            sampleName = sampleNameFor(knownSampleName, null, tileFolderFile.getName());
+            logger.info("No acquisition_info.txt found -- sample: {}", sampleName);
         }
 
         // Resolve the modality handler so the recovery import sets the same
@@ -603,7 +617,7 @@ public class StitchingRecoveryWorkflow {
         // while several were actually running, which reads as the parallel setting being ignored.
         final java.util.Map<File, String> operationIds = new java.util.LinkedHashMap<>();
         for (File dir : angleDirs) {
-            operationIds.put(dir, displaySampleName + " - " + dir.getName());
+            operationIds.put(dir, displaySampleName + " / " + annotationName + " - " + dir.getName());
         }
         final StitchingQueueWindow[] dialogRef = {null};
         final java.util.concurrent.CountDownLatch dialogLatch = new java.util.concurrent.CountDownLatch(1);
@@ -1061,6 +1075,23 @@ public class StitchingRecoveryWorkflow {
      * @param tileFolderFile The tile folder selected by the user
      * @return Properties with acquisition info, or null if file not found/unreadable
      */
+    /**
+     * The sample name the recovered images are named after: the one the caller knows (tiles held
+     * after a failed run), else acquisition_info.txt's sample_name, else the folder name.
+     *
+     * @param known the sample name from the run that held the tiles, or null
+     * @param info the folder's acquisition_info.txt, or null
+     * @param folderName the tile folder's name
+     * @return the sample name
+     */
+    static String sampleNameFor(String known, Properties info, String folderName) {
+        if (known != null && !known.isBlank() && !"Unknown".equals(known)) {
+            return known;
+        }
+        String recorded = info == null ? null : info.getProperty("sample_name");
+        return recorded != null && !recorded.isBlank() ? recorded : folderName;
+    }
+
     private static Properties readAcquisitionInfo(File tileFolderFile) {
         // Scan type dir is the parent of the tile folder
         // e.g., tileFolderFile = .../ppm_20x_2/71940_42472

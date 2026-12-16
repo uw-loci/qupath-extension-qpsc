@@ -127,6 +127,7 @@ public final class HeldTilesWindow {
             status.setText("Re-stitch dialog open...");
             StitchingRecoveryWorkflow.run(
                     held.folder(),
+                    held.sample(),
                     allOk -> Platform.runLater(() -> {
                         if (allOk) {
                             String handling = QPPreferenceDialog.getTileHandlingMethodProperty();
