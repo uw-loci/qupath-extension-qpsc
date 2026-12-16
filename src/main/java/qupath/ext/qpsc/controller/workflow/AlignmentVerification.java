@@ -271,9 +271,9 @@ public final class AlignmentVerification {
         }
 
         double maxOffsetUm = toleranceUm(fovXUm, fovYUm);
-        List<double[]> points = candidatePoints(annotation.getROI());
         double patchW = fovXUm / pixelSize;
         double patchH = fovYUm / pixelSize;
+        List<double[]> points = tissuePoints(slideServer(gui), annotation.getROI(), patchW, patchH);
 
         MicroscopeController mc = MicroscopeController.getInstance();
         int attempt = 0;
@@ -471,6 +471,110 @@ public final class AlignmentVerification {
         return SlotJumpAutofocus.focusForAlignmentCheck(configPath, modalityForServer, objectiveId, knownFocusZUm);
     }
 
+    /** Most candidate patches measured for tissue before choosing the points to check. */
+    private static final int MAX_TISSUE_CANDIDATES = 120;
+
+    /**
+     * Points to check, chosen where the slide image shows tissue: camera-field patches over the
+     * region, ranked by their tissue fraction, the best first and kept at least two fields apart.
+     * Falls back to {@link #candidatePoints} when the image cannot be read. The region's
+     * centroid alone can sit on blank glass (a curved strip of tissue), where the check focused
+     * on nothing (2026-12-16).
+     *
+     * @param server the open slide image, or null
+     * @param roi the acquisition region
+     * @param patchW camera field width in full-resolution pixels
+     * @param patchH camera field height in full-resolution pixels
+     * @return points to check, in order
+     */
+    static List<double[]> tissuePoints(
+            qupath.lib.images.servers.ImageServer<java.awt.image.BufferedImage> server,
+            ROI roi,
+            double patchW,
+            double patchH) {
+        if (server == null) {
+            return candidatePoints(roi);
+        }
+        try {
+            List<double[]> scored = new ArrayList<>();
+            for (double[] c : patchCenters(roi, patchW, patchH, MAX_TISSUE_CANDIDATES)) {
+                ROI patch = ROIs.createRectangleROI(
+                        c[0] - patchW / 2.0, c[1] - patchH / 2.0, patchW, patchH, roi.getImagePlane());
+                double tissue = ReferenceTileSelector.measureRegion(server, patch)[0];
+                scored.add(new double[] {c[0], c[1], tissue});
+            }
+            List<double[]> chosen = mostTissueSpreadOut(scored, MAX_ATTEMPTS, 2.0 * Math.max(patchW, patchH));
+            if (!chosen.isEmpty()) {
+                logger.info(
+                        "Alignment check points by tissue in the slide image: {}",
+                        chosen.stream()
+                                .map(p -> String.format("(%.0f, %.0f) %.0f%%", p[0], p[1], 100 * p[2]))
+                                .toList());
+                return chosen;
+            }
+        } catch (RuntimeException e) {
+            logger.warn(
+                    "Alignment check: could not score tissue in the slide image ({}); using the region's shape",
+                    e.getMessage());
+        }
+        return candidatePoints(roi);
+    }
+
+    /**
+     * Centers of a grid of camera fields over the region, keeping those inside it, thinned evenly
+     * to at most {@code max}.
+     *
+     * @param roi the region
+     * @param patchW field width in pixels
+     * @param patchH field height in pixels
+     * @param max most centers returned
+     * @return field centers {x, y}
+     */
+    static List<double[]> patchCenters(ROI roi, double patchW, double patchH, int max) {
+        List<double[]> centers = new ArrayList<>();
+        for (double y = roi.getBoundsY() + patchH / 2.0; y < roi.getBoundsY() + roi.getBoundsHeight(); y += patchH) {
+            for (double x = roi.getBoundsX() + patchW / 2.0; x < roi.getBoundsX() + roi.getBoundsWidth(); x += patchW) {
+                if (roi.contains(x, y)) {
+                    centers.add(new double[] {x, y});
+                }
+            }
+        }
+        if (centers.size() <= max) {
+            return centers;
+        }
+        List<double[]> thinned = new ArrayList<>();
+        double stride = centers.size() / (double) max;
+        for (int i = 0; i < max; i++) {
+            thinned.add(centers.get((int) (i * stride)));
+        }
+        return thinned;
+    }
+
+    /**
+     * The candidates with the most tissue, best first, skipping any closer than
+     * {@code minSeparation} to one already chosen. Candidates with no tissue are never chosen.
+     *
+     * @param scored candidates {x, y, tissueFraction}
+     * @param count how many to choose
+     * @param minSeparation smallest distance between chosen points, in pixels
+     * @return the chosen candidates, {x, y, tissueFraction}
+     */
+    static List<double[]> mostTissueSpreadOut(List<double[]> scored, int count, double minSeparation) {
+        List<double[]> sorted = new ArrayList<>(scored);
+        sorted.sort((a, b) -> Double.compare(b[2], a[2]));
+        List<double[]> chosen = new ArrayList<>();
+        for (double[] c : sorted) {
+            if (chosen.size() >= count || c[2] <= 0) {
+                break;
+            }
+            boolean farEnough = chosen.stream().allMatch(p -> Math.hypot(p[0] - c[0], p[1] - c[1]) >= minSeparation);
+            if (farEnough) {
+                chosen.add(c);
+            }
+        }
+        return chosen;
+    }
+
     /**
      * Points to try, in order: the region's centroid first, then pulled toward its center.
      *
@@ -492,6 +596,14 @@ public final class AlignmentVerification {
         points.add(new double[] {bx + bw * 0.33, by + bh * 0.33});
         points.add(new double[] {bx + bw * 0.67, by + bh * 0.67});
         return points;
+    }
+
+    private static qupath.lib.images.servers.ImageServer<java.awt.image.BufferedImage> slideServer(QuPathGUI gui) {
+        try {
+            return gui.getImageData().getServer();
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private static double pixelSizeUm(QuPathGUI gui) {

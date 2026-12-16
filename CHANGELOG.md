@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The alignment check picks its points where the slide image shows tissue.** It started at the region's centroid, which on a curved strip of tissue is blank glass, so every run focused on nothing there first. It now measures the tissue in camera-field patches across the region from the slide image and checks the three with the most tissue, at least two fields apart. When the image cannot be read it uses the region's shape as before.
+
 - **A false focus at an empty alignment point no longer becomes the slide's saved focus.** The alignment check kept the autofocus result from any point, including one over blank glass where nothing matched. That Z became the next point's starting Z and the slide's saved focus, so each later check started lower (150.7, then about 90, then 63 um on one slide). It now keeps a focus only where the camera matched the slide. A slide whose saved focus is already wrong needs setting up again.
 
 - **The alignment check skips an empty point instead of searching the whole Z range over it.** When the short focus search around the slide's set-up focus finds nothing (blank glass), the check now matches at that focus and moves on. It used to run the retract-and-approach scan from safe Z toward the insert's Z limit, about a minute of driving over glass per empty point. The approach scan still runs when a slide's focus is not known.
