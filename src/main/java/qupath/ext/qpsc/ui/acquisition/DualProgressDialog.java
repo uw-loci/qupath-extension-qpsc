@@ -1192,7 +1192,7 @@ public class DualProgressDialog {
         Platform.runLater(() -> {
             statusLabel.setText(message);
             statusLabel.setWrapText(true);
-            statusLabel.setTextFill(Color.web(qupath.ext.qpsc.ui.ThemeColors.SUCCESS));
+            statusLabel.setTextFill(Color.GREEN);
         });
     }
 

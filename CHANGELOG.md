@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The progress window no longer throws "Invalid color specification" when the microscope is parked** and files are still being written; the "finishing" line shows in green.
+
 - **The White Balance Mode box showed blank in Background Collection and Acquire from Existing Image.** The chosen mode was set, but drawn in white on a white box. It now shows in its color (Per-angle (PPM) in purple).
 - **"Collect background now..." no longer shows as "Collect back..."** in the white balance result window: a dialog whose buttons need more room than it was first given now widens to fit them.
 - **Auto-advance no longer fails on Set Up This Slide... when a time-lapse is on.** The countdown pressed the button inside a JavaFX animation step, where the time-lapse confirmation cannot open (`showAndWait is not allowed during animation or layout processing`); it now presses it just after.
