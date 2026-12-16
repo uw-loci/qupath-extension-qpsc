@@ -344,6 +344,50 @@ taskkill /PID <process_id> /F
 - Start the server with a different port: `python -m microscope_command_server.server --port 5001`
 - Update QuPath preferences to match the new port
 
+#### Q: Server won't start after a Windows update - `PermissionError: [WinError 10013]` at `s.bind`
+
+The server window shows `Micro-Manager core: Connected` and the startup banner, then stops with:
+
+```
+  File "...\microscope_command_server\server\qp_server.py", line 1014, in main
+    s.bind((HOST, PORT))
+PermissionError: [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions
+```
+
+**A:** Micro-Manager is fine; Windows has reserved port 5000. Windows' network address
+translation service (WinNAT, used by Hyper-V, WSL and Docker) reserves blocks of ports and picks
+new blocks after a reboot or a Windows update, so a microscope that worked yesterday can fail
+with no change to its software. Check, in an Administrator PowerShell:
+
+```powershell
+netsh interface ipv4 show excludedportrange protocol=tcp
+```
+
+If a range in the list contains 5000 (on the PPM rig it was `4928 5027`), close the server window
+and reserve 5000 for the server:
+
+```powershell
+net stop winnat
+netsh int ipv4 add excludedportrange protocol=tcp startport=5000 numberofports=1
+net start winnat
+```
+
+Run the `show excludedportrange` command again: `5000 5000 *` should now be listed (the `*` marks a
+reservation you added), and no other range should cover 5000. Start the server. The reservation
+survives later updates, and the server can still use the port.
+
+Micro-Manager's connection to Python (Pycro-Manager) listens on port 4827, which a reserved block
+can also swallow; then the server cannot reach Micro-Manager at all. To protect it, close
+Micro-Manager and add `startport=4827` the same way.
+
+If no range contains 5000, another program holds the port: see "Address already in use" above
+(`netstat -ano | findstr :5000`).
+
+Seen 2026-12-16 on the PPM microscope (Windows 10, Python 3.10, mambaforge) right after a Windows
+update, with microscope_command_server `bcaf094`, microscope_control `03689e9`,
+microscope_imageprocessing `603c452` and ppm_library `37a74d3`. The cause is Windows, not these
+versions; the server's bind code had not changed since January 2026.
+
 #### Q: Server starts but QuPath can't connect
 
 **A:** Check these:
