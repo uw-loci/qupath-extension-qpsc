@@ -451,6 +451,26 @@ public class LiveViewerWindow {
         Platform.runLater(w::clearExternalAutofocus);
     }
 
+    /**
+     * Shows the Autofocus button as "Canceling..." when an external autofocus was canceled from
+     * elsewhere (the Autofocus window), so it does not stay a live Cancel. Safe from any thread;
+     * no-op if the Live Viewer is not open or no external autofocus is running.
+     */
+    public static void showExternalAutofocusCanceling() {
+        LiveViewerWindow w = instance;
+        if (w == null) {
+            return;
+        }
+        Platform.runLater(() -> {
+            if (!w.externalAutofocusRunning || w.externalAutofocusCanceling) {
+                return;
+            }
+            w.externalAutofocusCanceling = true;
+            w.showExternalAutofocusButton();
+            w.updateStatus("Autofocus: canceling...");
+        });
+    }
+
     /** Applies the external-autofocus lock (FX thread). */
     private void applyExternalAutofocus(Runnable cancelAction) {
         externalAutofocusRunning = true;

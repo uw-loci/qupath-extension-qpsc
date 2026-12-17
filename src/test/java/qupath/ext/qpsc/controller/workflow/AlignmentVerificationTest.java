@@ -343,8 +343,15 @@ class AlignmentVerificationTest {
                 Files.readString(Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/SlotJumpAutofocus.java"));
         int wrapper = src.indexOf("static Double focusForAlignmentCheck(String configPath");
         String head = src.substring(wrapper, src.indexOf("private static Double focusForAlignmentCheck(", wrapper));
-        assertThat(head).contains("LiveViewerWindow.beginExternalAutofocus(", "AutofocusCancelWindow.show(");
-        assertThat(head).contains("finally", "LiveViewerWindow.endExternalAutofocus()", "cancelWindow.close()");
+        // Both Cancels and their release come from the shared handle, closed by try-with-resources.
+        assertThat(head).contains("try (WorkflowAutofocusCancel cancel", "WorkflowAutofocusCancel.open(");
+        String handle = Files.readString(
+                Path.of("src/main/java/qupath/ext/qpsc/controller/workflow/WorkflowAutofocusCancel.java"));
+        assertThat(handle)
+                .contains(
+                        "LiveViewerWindow.beginExternalAutofocus(",
+                        "AutofocusCancelWindow.show(",
+                        "LiveViewerWindow.endExternalAutofocus()");
 
         int inner = src.indexOf("private static Double focusForAlignmentCheck(");
         String body = src.substring(

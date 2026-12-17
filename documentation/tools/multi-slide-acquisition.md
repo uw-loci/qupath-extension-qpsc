@@ -463,7 +463,11 @@ for unattended acquisition:
   (Z is restored to the pre-scan position on cancel). Single-tile refinement runs
   the same autofocus before its dialog opens. Every such scan also opens a small
   **Autofocus** window with the live focus curve and a **Cancel autofocus** button,
-  so it can be canceled even with the Live Viewer closed. Until the sweep ends the
+  so it can be canceled even with the Live Viewer closed. Either Cancel stops the whole
+  autofocus, including a cancel pressed while it is still searching for tissue: the
+  focus then does not start. Both buttons then read "Canceling..." until it has stopped.
+  The refocus after **Auto-Align** moves the stage at a refinement point has the same
+  two Cancels. Until the sweep ends the
   window shows "Scanning... stage at Z ..." with the stage's current Z, updated about
   twice a second, because the focus curve appears only when each sweep finishes (on
   a slide change the approach sweep can take about 40 s).

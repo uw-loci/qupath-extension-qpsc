@@ -15,7 +15,6 @@ import qupath.ext.qpsc.project.QPProjectFunctions;
 import qupath.ext.qpsc.service.microscope.MicroscopeController;
 import qupath.ext.qpsc.service.microscope.MicroscopeSocketClient;
 import qupath.ext.qpsc.service.microscope.MountedHardware;
-import qupath.ext.qpsc.ui.focus.AutofocusCancelWindow;
 import qupath.ext.qpsc.ui.liveviewer.LiveViewerWindow;
 import qupath.ext.qpsc.utilities.AffineTransformManager;
 import qupath.fx.dialogs.Dialogs;
@@ -225,34 +224,22 @@ public final class SlotJumpAutofocus {
             return null;
         }
         MicroscopeSocketClient client = MicroscopeController.getInstance().getSocketClient();
-        // A Cancel on the Live Viewer's Autofocus button and in a small window, as for the
-        // slot-jump autofocus: the check's focus otherwise showed only "Autofocusing...".
-        Runnable cancelSearch = () -> {
-            Thread abortThread = new Thread(
-                    () -> {
-                        try {
-                            client.abortStreamingFocus();
-                        } catch (IOException e) {
-                            logger.warn("Alignment-check focus cancel: ABORTAF failed: {}", e.getMessage());
-                        }
-                    },
-                    "AlignmentCheck-AF-Cancel");
-            abortThread.setDaemon(true);
-            abortThread.start();
-        };
-        LiveViewerWindow.beginExternalAutofocus(cancelSearch);
-        AutofocusCancelWindow cancelWindow =
-                AutofocusCancelWindow.show("Focusing for the alignment check.", cancelSearch);
-        try {
-            return focusForAlignmentCheck(client, configPath, modality, objective, knownFocusZUm);
-        } finally {
-            LiveViewerWindow.endExternalAutofocus();
-            cancelWindow.close();
+        try (WorkflowAutofocusCancel cancel =
+                WorkflowAutofocusCancel.open("Focusing for the alignment check.", client)) {
+            return focusForAlignmentCheck(client, cancel, configPath, modality, objective, knownFocusZUm);
         }
     }
 
     private static Double focusForAlignmentCheck(
-            MicroscopeSocketClient client, String configPath, String modality, String objective, Double knownFocusZUm) {
+            MicroscopeSocketClient client,
+            WorkflowAutofocusCancel cancel,
+            String configPath,
+            String modality,
+            String objective,
+            Double knownFocusZUm) {
+        if (!mayStartSearch(cancel)) {
+            return null;
+        }
         try {
             MicroscopeSocketClient.StreamingFocusResult narrow =
                     // Double.NaN = no override, so the server uses sweep_range_um from the
@@ -283,6 +270,10 @@ public final class SlotJumpAutofocus {
                     "Alignment-check focus: nothing to focus on near the slide's known focus Z {}; this point is"
                             + " probably empty glass, so no approach scan. Matching at that Z",
                     String.format("%.2f", knownFocusZUm));
+            return null;
+        }
+        if (!mayStartSearch(cancel)) {
+            logger.info("Alignment-check focus: canceled; no approach scan");
             return null;
         }
         ApproachPlan plan = resolveApproachPlan(configPath, modality, objective);
@@ -316,6 +307,18 @@ public final class SlotJumpAutofocus {
             logger.warn("Alignment-check focus: approach scan failed ({})", e.getMessage());
         }
         return null;
+    }
+
+    /**
+     * Whether the next search of an autofocus may start: not once the operator has canceled. The
+     * server clears an abort when a search starts, so a cancel that arrived during the tissue
+     * search (or between two scans) is honored here or not at all.
+     *
+     * @param cancel the autofocus's cancel
+     * @return true when the search may start
+     */
+    static boolean mayStartSearch(WorkflowAutofocusCancel cancel) {
+        return !cancel.isCanceled();
     }
 
     /**
@@ -1008,32 +1011,15 @@ public final class SlotJumpAutofocus {
         final boolean runStreaming = useStreaming;
         final String modalityForServer = resolvedModality;
 
-        // Lock the Live Viewer's stage-movement controls while AF runs, and turn its
-        // Autofocus button into a Cancel toggle -- the same affordance as a single-slide
-        // scan. Cancel sends ABORTAF (aborts both the streaming and sweep paths); the
-        // scan then returns ABORTED/cancelled and the completion below clears the lock.
-        final MicroscopeSocketClient socketForCancel = controller.getSocketClient();
-        Runnable cancelSearch = () -> {
-            Thread abortThread = new Thread(
-                    () -> {
-                        try {
-                            socketForCancel.abortStreamingFocus();
-                        } catch (IOException e) {
-                            logger.warn("Slot-jump AF cancel: ABORTAF failed: {}", e.getMessage());
-                        }
-                    },
-                    "MultiSlide-SlotJumpAF-Cancel");
-            abortThread.setDaemon(true);
-            abortThread.start();
-        };
-        LiveViewerWindow.beginExternalAutofocus(cancelSearch);
-        // The Live Viewer's button is not enough: with the Live Viewer closed there was no Cancel
-        // anywhere, and single-tile refinement opens its dialog only after this returns.
-        final AutofocusCancelWindow cancelWindow = AutofocusCancelWindow.show(
+        // Cancel on the Live Viewer's Autofocus button and in the Autofocus window (the Live
+        // Viewer may be closed, and single-tile refinement opens its dialog only after this
+        // returns). Either sends ABORTAF once; a cancel during the tissue search also keeps the
+        // focus from starting.
+        final WorkflowAutofocusCancel cancel = WorkflowAutofocusCancel.open(
                 tissueSearch != null
                         ? "Searching for tissue, then focusing at the new stage position."
                         : "Focusing at the new stage position.",
-                cancelSearch);
+                controller.getSocketClient());
 
         Thread afThread = new Thread(
                 () -> {
@@ -1043,15 +1029,21 @@ public final class SlotJumpAutofocus {
                     // Tissue first, focus second: a scan started over blank glass finds
                     // coverslip contrast or nothing, and no amount of attempt budget fixes
                     // that. Off the FX thread by construction (we are on the AF daemon).
-                    double[] returnToAfterFocus =
-                            runTissueSearch(controller, configPath, modalityForServer, objective, tissueSearch);
+                    double[] returnToAfterFocus = !mayStartSearch(cancel)
+                            ? null
+                            : runTissueSearch(controller, configPath, modalityForServer, objective, tissueSearch);
                     if (returnToAfterFocus != null) {
                         // Restore the phase the status line was showing before the search
                         // borrowed it, so the sequence reads Moving -> Looking -> Focusing.
                         publish("Focusing...", false);
                     }
                     try {
-                        if (runStreaming) {
+                        if (!mayStartSearch(cancel)) {
+                            // Canceled during the tissue search: the server clears an abort when
+                            // a search starts, so starting the focus would run it to its end.
+                            logger.info("Slot-jump AF: canceled before the focus started; not starting it");
+                            cancelled = true;
+                        } else if (runStreaming) {
                             // Streaming scan: MUST keep the live stream running (no
                             // withAllLiveViewingOff). Blocking; returns a typed result. Objective is
                             // null -- the server auto-detects it from the live pixel size, exactly as
@@ -1144,8 +1136,7 @@ public final class SlotJumpAutofocus {
                     returnFromTissueSearch(controller, returnToAfterFocus);
                     // Release the Live Viewer stage-movement lock and restore the Autofocus
                     // button (whether AF succeeded, failed, or was canceled).
-                    LiveViewerWindow.endExternalAutofocus();
-                    cancelWindow.close();
+                    cancel.close();
                     if (errorMsg != null || cancelled) {
                         publish("Focus failed -- align manually", true);
                     } else {

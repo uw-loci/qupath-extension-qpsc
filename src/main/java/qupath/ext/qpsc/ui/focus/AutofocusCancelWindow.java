@@ -36,6 +36,8 @@ public final class AutofocusCancelWindow {
     private final AtomicReference<Stage> stage = new AtomicReference<>();
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private final AtomicBoolean cancelRequested = new AtomicBoolean(false);
+    private Button cancelButton;
+    private Label hintLabel;
 
     private AutofocusCancelWindow() {}
 
@@ -65,6 +67,27 @@ public final class AutofocusCancelWindow {
         });
     }
 
+    /**
+     * Shows the window as canceling when the cancel came from elsewhere (the Live Viewer), so
+     * its button does not stay live; safe from any thread.
+     */
+    public void showCanceling() {
+        Platform.runLater(() -> {
+            cancelRequested.set(true);
+            markCanceling();
+        });
+    }
+
+    /** Button and hint in their canceling state (FX thread; no-op before the window is built). */
+    private void markCanceling() {
+        if (cancelButton == null) {
+            return;
+        }
+        cancelButton.setDisable(true);
+        cancelButton.setText("Canceling...");
+        hintLabel.setText("Stopping the search; the stage returns to where it started.");
+    }
+
     private void build(String purpose, Runnable cancelAction) {
         if (closed.get()) {
             return; // the search ended before the window could open
@@ -88,14 +111,14 @@ public final class AutofocusCancelWindow {
         AutofocusCurvePane curve = AutofocusCurvePane.withLiveZ(AutofocusCurvePane.STAGE_Z);
         Button cancel = new Button("Cancel autofocus");
         cancel.setDefaultButton(false);
+        cancelButton = cancel;
+        hintLabel = hint;
         Runnable doCancel = () -> {
             if (cancelRequested.getAndSet(true)) {
                 return;
             }
-            logger.info("Autofocus canceled from the autofocus window: {}", purpose);
-            cancel.setDisable(true);
-            cancel.setText("Canceling...");
-            hint.setText("Stopping the search; the stage returns to where it started.");
+            logger.debug("Autofocus window Cancel pressed: {}", purpose);
+            markCanceling();
             cancelAction.run();
         };
         cancel.setOnAction(e -> doCancel.run());
@@ -118,6 +141,9 @@ public final class AutofocusCancelWindow {
             }
         });
         stage.set(s);
+        if (cancelRequested.get()) {
+            markCanceling(); // canceled from the Live Viewer before the window was built
+        }
         s.show();
         if (closed.get()) {
             s.hide(); // close() ran while this was being built

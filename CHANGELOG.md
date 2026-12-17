@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Canceling a refinement-point autofocus from the Autofocus window now stops it.** A cancel pressed while the autofocus was still searching for tissue stopped only that search; the focus then started and ran to its end, because the server clears an abort when a search starts, and the window's button was already grayed out. The Live Viewer's Cancel, still live, then stopped it. The two Cancels are now one: either stops the whole autofocus (no further search starts), both show "Canceling...", and the log names which was pressed. The same applies to the alignment check's focus (no approach scan after a cancel). The refocus after an Auto-Align move, which had no Cancel at all, now has both.
+
 - **Stage Travel Limits and the setup wizard no longer refuse an X or Y low that is larger than its high.** On a stage whose numbers fall toward the right edge (the LC-PolScope: X 22200 at the left, -53324 at the right) the low end is the larger number; every move check already used the range, so only the save check refused it. Its warnings (stage outside the limits, travel smaller than a slide) now use the range too. Equal values are still refused.
 
 - **The alignment check picks its points where the slide image shows tissue.** It started at the region's centroid, which on a curved strip of tissue is blank glass, so every run focused on nothing there first. It now measures the tissue in camera-field patches across the region from the slide image and checks the three with the most tissue, at least two fields apart. When the image cannot be read it uses the region's shape as before.

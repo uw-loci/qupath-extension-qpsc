@@ -458,8 +458,16 @@ class SiftCapturePane extends VBox {
             var mgr = qupath.ext.qpsc.config.MicroscopeConfigManager.getInstance(configPath);
             String objective = MountedHardware.currentObjective(mgr);
             String outputPath = qupath.ext.qpsc.controller.TestAutofocusWorkflow.getDefaultOutputPath();
-            SweepAutofocusRunner.SweepResult sweep =
-                    SweepAutofocusRunner.run(controller, configPath, outputPath, objective, false);
+            SweepAutofocusRunner.SweepResult sweep;
+            // Cancel on the Live Viewer's Autofocus button and in the Autofocus window; without it
+            // this refocus showed only a grayed-out "Autofocusing...".
+            try (WorkflowAutofocusCancel cancel =
+                    WorkflowAutofocusCancel.open("Refocusing after the SIFT move.", controller.getSocketClient())) {
+                if (!SlotJumpAutofocus.mayStartSearch(cancel)) {
+                    return;
+                }
+                sweep = SweepAutofocusRunner.run(controller, configPath, outputPath, objective, false);
+            }
             if (sweep.cancelled()) {
                 logger.info("Post-SIFT refocus canceled by the operator");
             } else {
