@@ -211,6 +211,25 @@ public final class WorkflowChainRunner {
     }
 
     /**
+     * Whether a saved acquisition command asks for raw tiles.
+     *
+     * @param command the step's socket message
+     * @param modality the step's base modality; may be null
+     */
+    static boolean savesRawTiles(String command, String modality) {
+        boolean none = command != null
+                && java.util.regex.Pattern.compile("(^|\\s)--bg-method\\s+"
+                                + qupath.ext.qpsc.service.AcquisitionCommandBuilder.BACKGROUND_METHOD_NONE
+                                + "(\\s|$)")
+                        .matcher(command)
+                        .find();
+        return none
+                && (modality == null
+                        || !qupath.ext.qpsc.modality.ModalityRegistry.getHandler(modality)
+                                .reconstructsFromBackground());
+    }
+
+    /**
      * Runs one step; returns null when it completed, otherwise why not.
      *
      * @param folderOut receives the step's new scan-type folder in element 0
@@ -229,6 +248,13 @@ public final class WorkflowChainRunner {
         String command = step.commandForScanType(scanType);
         MinorFunctions.saveAcquisitionCommand(command, step.projectsFolder(), step.sample(), scanType, step.region());
         logger.info("Workflow step {} ({}): acquiring into {}", index + 1, step.name(), folder);
+        if (savesRawTiles(command, step.modality())) {
+            logger.warn(
+                    "Workflow step {} ({}): background correction method is 'none'; its tiles are saved RAW,"
+                            + " with no flat-field correction",
+                    index + 1,
+                    step.name());
+        }
         try {
             MicroscopeController mc = MicroscopeController.getInstance();
             if (!mc.awaitServerIdle(SERVER_IDLE_WAIT_MS)) {

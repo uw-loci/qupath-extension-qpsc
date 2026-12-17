@@ -399,6 +399,11 @@ public class BoundedAcquisitionWorkflow {
                                     logger.warn("Acquisition canceled: the background profile has no white balance");
                                     return;
                                 }
+                                // Method "none": the tiles are saved raw; the operator confirms first.
+                                if (!qupath.ext.qpsc.ui.background.RawTilesWarning.confirm(
+                                        configManager, result.modality(), result.detector())) {
+                                    return;
+                                }
                                 if (AcquisitionConfigurationBuilder.isBackgroundCorrectionEffectivelyEnabled(
                                         configManager, result.modality(), result.detector())) {
                                     String bgBaseFolder = configManager.getBackgroundProfileFolder();

@@ -200,6 +200,14 @@ Collection and acquisition resolve this path through the same helper, so a fresh
 - For best results, collect backgrounds at the beginning of each imaging session
 - If auto-exposure does not converge to the target intensity, check that the lamp is on and the illumination path is clear
 
+## Acquiring raw tiles on purpose
+
+Setting `background_correction.<modality>.method: none` in the imageprocessing config (with `enabled: true`) makes Bounded Acquisition and Acquire from Existing Image save every tile as the camera delivers it: no background division and no flat-field profile. Uneven illumination, vignetting and dust stay in the tiles and show as a grid in the stitched image, so this is for cases where you need the raw data itself.
+
+Before such a run starts, a **Raw Tiles - No Flat-Field Correction** window asks you to confirm. **Cancel** is the default button and starts nothing; **Acquire Raw Tiles** goes on. An automatic multi-slide batch and a saved workflow step run without asking and write a warning to the log instead. The microscope server records the run as uncorrected. With `none`, the Live Viewer's **Apply background correction** snap option is unavailable for that modality.
+
+LC-PolScope is not affected: it builds its images from its own background whatever this setting says. Any method other than `divide` or `none` is refused before the run starts.
+
 ## See Also
 
 - [Camera Control](camera-control.md) - Verify camera settings before collecting backgrounds

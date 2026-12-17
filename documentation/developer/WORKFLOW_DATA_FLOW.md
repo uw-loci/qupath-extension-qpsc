@@ -213,6 +213,17 @@ for PPM per-angle or simple WB, when the active background profile has no
 **Cancel** (unattended: scope-wide, with a notification). `AcquisitionConfigurationBuilder`
 sends `--wb-folder` only when that file exists.
 
+**Raw tiles gate (both acquisition workflows).** `RawTilesWarning.confirm` runs next, in
+`AcquisitionManager.checkBackgroundIllumination` and in `BoundedAcquisitionWorkflow` before
+the background illumination check: when `AcquisitionConfigurationBuilder.savesRawTiles` is
+true (correction in effect, method `none`, modality not `reconstructsFromBackground`) the
+operator confirms in "Raw Tiles - No Flat-Field Correction" (default button **Cancel**, which
+starts nothing; also shown before **Save Workflow**). An armed automatic batch
+(`AutoAdvanceController.isArmed`) logs a WARN and proceeds, as does `WorkflowChainRunner` for a
+saved step whose command carries `--bg-method none`. The Z-Stack / Time-Lapse dialog always
+sends background correction off, so it has no raw case. Tests: `RawTilesWarningTest`,
+`RawTilesStepTest`.
+
 **A failed or canceled run holds its tiles.** On error, `TileCleanupHelper.cleanupAfterFailedRun`
 deletes the folders of unfinished regions that hold no tile images, keeps finished regions,
 and returns the unfinished folders that hold images; each goes to `HeldTilesWindow.hold`

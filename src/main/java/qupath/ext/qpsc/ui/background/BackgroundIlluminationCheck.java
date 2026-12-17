@@ -95,6 +95,10 @@ public final class BackgroundIlluminationCheck {
         if (cfg == null || baseModality == null || objective == null || detector == null || bgBaseFolder == null) {
             return true;
         }
+        if (qupath.ext.qpsc.acquisition.AcquisitionConfigurationBuilder.savesRawTiles(cfg, baseModality, detector)) {
+            // Raw tiles: no background is applied, so none can be stale.
+            return true;
+        }
         if (ModalityRegistry.getHandler(baseModality).reconstructsFromBackground()) {
             // Not a flat-field reference: the server checks such a background against the
             // LC calibration, exposure and adapter wavelength it was collected under

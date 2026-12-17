@@ -752,6 +752,10 @@ public class AcquisitionManager {
                 logger.warn("Acquisition canceled by user after the white balance calibration warning");
                 return null;
             }
+            // Method "none": the tiles are saved raw; the operator confirms first.
+            if (!qupath.ext.qpsc.ui.background.RawTilesWarning.confirm(cfg, modality, detector)) {
+                return null;
+            }
             // Only relevant when flat-field correction will actually run for this
             // modality/detector; otherwise there is no reference to be stale against.
             if (!AcquisitionConfigurationBuilder.isBackgroundCorrectionEffectivelyEnabled(cfg, modality, detector)) {

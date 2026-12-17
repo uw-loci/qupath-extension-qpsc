@@ -1,6 +1,7 @@
 package qupath.ext.qpsc.service;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,7 +12,10 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import qupath.ext.qpsc.service.microscope.MicroscopeSocketClient;
 
-/** Only "divide" is a background correction method; anything else is refused before it is sent. */
+/**
+ * "divide" corrects and "none" saves raw tiles; any other background correction method is refused
+ * before it is sent.
+ */
 class BackgroundMethodRefusedTest {
 
     private static AcquisitionCommandBuilder builder() {
@@ -27,6 +31,40 @@ class BackgroundMethodRefusedTest {
     void anAcquisitionWithDivideIsSent() {
         String message = builder().backgroundCorrection(true, "divide", "bg").buildSocketMessage();
         assertTrue(message.contains("--bg-method divide"), message);
+    }
+
+    @Test
+    void anAcquisitionWithNoneIsSentAsARawRun() {
+        String message = builder().backgroundCorrection(true, "none", null).buildSocketMessage();
+        assertTrue(message.contains("--bg-correction true"), message);
+        assertTrue(message.contains("--bg-method none"), message);
+    }
+
+    @Test
+    void aRawRunNamesNoBackgroundAndNoCorrectionStep() {
+        String message = builder()
+                .processingPipeline(new java.util.ArrayList<>(java.util.List.of("debayer", "background_correction")))
+                .backgroundCorrection(true, "divide", "bg")
+                .backgroundProfile("p")
+                .rawTiles()
+                .buildSocketMessage();
+        assertTrue(message.contains("--bg-correction true"), message);
+        assertTrue(message.contains("--bg-method none"), message);
+        assertFalse(message.contains("--bg-folder"), message);
+        assertFalse(message.contains("--bg-profile"), message);
+        assertFalse(message.contains("background_correction"), message);
+    }
+
+    @Test
+    void theSharedCheckLetsNoneThroughForEveryMessage() {
+        assertNull(AcquisitionCommandBuilder.unsupportedBackgroundMethod("none"));
+    }
+
+    @Test
+    void anUnknownMethodIsStillRefused() {
+        AcquisitionCommandBuilder b = builder().backgroundCorrection(true, "None", "bg");
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, b::buildSocketMessage);
+        assertTrue(e.getMessage().contains("'None'"), e.getMessage());
     }
 
     @Test

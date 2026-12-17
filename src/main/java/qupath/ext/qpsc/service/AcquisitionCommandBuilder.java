@@ -398,6 +398,9 @@ public class AcquisitionCommandBuilder {
         return this;
     }
 
+    /** The background correction method that saves tiles raw, as written in the config and on the wire. */
+    public static final String BACKGROUND_METHOD_NONE = "none";
+
     /**
      * Checks a background correction method before it is sent to the server.
      *
@@ -405,17 +408,19 @@ public class AcquisitionCommandBuilder {
      * @return null when it can be sent, else a sentence saying why not
      */
     public static String unsupportedBackgroundMethod(String method) {
-        if (method == null || method.isBlank() || "divide".equals(method)) {
+        if (method == null || method.isBlank() || "divide".equals(method) || BACKGROUND_METHOD_NONE.equals(method)) {
             return null;
         }
-        return "Background correction method '" + method + "' is not supported; the only method is 'divide'."
+        return "Background correction method '" + method + "' is not supported; the methods are 'divide'"
+                + " and 'none' (tiles saved raw)."
                 + " Change background_correction.<modality>.method in the imageprocessing config.";
     }
 
     /**
      * Configure background correction
      * @param enabled Whether background correction is enabled
-     * @param method Correction method: "divide", the only one; anything else is refused when the message is built
+     * @param method Correction method: "divide", or "none" for raw tiles; anything else is refused when the
+     *     message is built
      * @param folder Path to background images folder
      */
     public AcquisitionCommandBuilder backgroundCorrection(boolean enabled, String method, String folder) {
@@ -444,6 +449,20 @@ public class AcquisitionCommandBuilder {
         if (enabled && !processingSteps.contains("background_correction")) {
             processingSteps.add("background_correction");
         }
+        return this;
+    }
+
+    /**
+     * Asks for raw tiles: background correction on with method "none" and no background folder,
+     * which the server reads as "apply no flat-field correction and record the tiles as
+     * uncorrected".
+     */
+    public AcquisitionCommandBuilder rawTiles() {
+        this.backgroundCorrectionEnabled = true;
+        this.backgroundCorrectionMethod = BACKGROUND_METHOD_NONE;
+        this.backgroundCorrectionFolder = null;
+        this.backgroundProfile = null;
+        processingSteps.remove("background_correction");
         return this;
     }
 

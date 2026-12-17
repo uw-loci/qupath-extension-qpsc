@@ -209,6 +209,8 @@ The ACQUIRE payload is a flag-based string:
 ENDOFSTR
 ```
 
+**Background method on the wire.** `--bg-method` is `divide` or `none`; `AcquisitionCommandBuilder.unsupportedBackgroundMethod` refuses anything else before ACQUIRE, CORRECTFRAME, ZSTACK or TLAPSE is written. A raw run (`background_correction.<modality>.method: none` on a modality whose handler does not `reconstructsFromBackground`) is sent by `AcquisitionCommandBuilder.rawTiles()` as `--bg-correction true --bg-method none`, with no `--bg-folder`, no `--bg-profile` and no `background_correction` entry in `--processing`; the server then applies no flat-field correction and records the tiles as uncorrected. LC-PolScope with `none` keeps its folder and its meaning. Tests: `BackgroundMethodRefusedTest`.
+
 `--safe-z <um>` is the safe Z for the Stage Map's insert and the active modality (`MicroscopeConfigManager.getSafeZUm`, which falls back to the scope-level `stage.safe_z_um`); it is omitted when neither is declared. The server retracts to it at the end of the acquisition, after the same direction check it applies to the scope-level value.
 
 `--z-reference "x,y,z;x,y,z"` carries the slide's setup focus points (stage um, for the objective in use, from `AffineTransformManager.loadSlideFocusPoints`), and `--z-limit <um>` the mounted insert's sample-side Z limit. `AcquisitionManager` sends both with every acquisition; each is omitted when the slide has no usable focus point or the insert declares no limit. The server keeps each tile's autofocus in a band around the Z the points predict, and no autofocus in the run goes past the limit. Locale-independent formatting is pinned by `AcquisitionCommandZReferenceTest`.
@@ -367,7 +369,7 @@ omits it and the client tolerates its absence (lamp checks are then skipped).
 | GETLIVE | `getlive_` | none | 1 byte: 0/1 |
 | SETLIVE | `setlive_` | 1 byte: 0/1 | 8-byte ack |
 | GETFRAME | `getframe` | none | image metadata + pixel data |
-| CORRECTFRAME | `crctfram` | `--bg-folder <folder> [--bg-method divide] [--modality <name>] ENDOFSTR` | image metadata + pixel data, or `FAILED:<reason>` |
+| CORRECTFRAME | `crctfram` | `--bg-folder <folder> [--bg-method divide] [--modality <name>] ENDOFSTR` (QPSC never sends `--bg-method none` here: a modality configured for raw tiles gets a plain snap and the Live Viewer notice) | image metadata + pixel data, or `FAILED:<reason>` |
 | STRTSEQ | `strtseq_` | none | 8-byte ack |
 | STOPSEQ | `stopseq_` | none | 8-byte ack |
 

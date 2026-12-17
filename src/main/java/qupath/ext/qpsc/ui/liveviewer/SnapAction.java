@@ -489,6 +489,13 @@ public final class SnapAction {
             if (modality == null || modality.isEmpty()) {
                 return new BgCorrectionGate(false, "No active modality set in the microscope configuration.");
             }
+            if (qupath.ext.qpsc.service.AcquisitionCommandBuilder.BACKGROUND_METHOD_NONE.equals(
+                            cfg.getBackgroundCorrectionMethod(modality))
+                    && !ModalityRegistry.getHandler(modality).reconstructsFromBackground()) {
+                return new BgCorrectionGate(
+                        false,
+                        "The background correction method for " + modality + " is 'none', so frames are saved raw.");
+            }
             String objective = readString(cfg, "microscope", "objective_in_use");
             String detector = readString(cfg, "microscope", "detector_in_use");
             if (objective == null || objective.isEmpty()) {

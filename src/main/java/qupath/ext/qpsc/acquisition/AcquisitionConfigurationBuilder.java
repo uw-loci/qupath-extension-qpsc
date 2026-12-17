@@ -78,6 +78,36 @@ public class AcquisitionConfigurationBuilder {
     }
 
     /**
+     * Whether a run with this hardware saves its tiles raw: background correction is in effect
+     * and its configured method is "none", on a modality that does not build its images from
+     * the background.
+     *
+     * @param configManager config manager for the active microscope
+     * @param baseModality base modality name
+     * @param detector detector id in use
+     * @return true if the tiles get no flat-field correction because the config asks for none
+     */
+    public static boolean savesRawTiles(MicroscopeConfigManager configManager, String baseModality, String detector) {
+        return savesRawTiles(
+                isBackgroundCorrectionEffectivelyEnabled(configManager, baseModality, detector),
+                configManager.getBackgroundCorrectionMethod(baseModality),
+                ModalityRegistry.getHandler(baseModality).reconstructsFromBackground());
+    }
+
+    /**
+     * The rule behind {@link #savesRawTiles(MicroscopeConfigManager, String, String)}.
+     *
+     * @param correctionEnabled whether background correction is in effect for the run
+     * @param method the configured background correction method; may be null
+     * @param reconstructsFromBackground whether the modality builds its images from the background
+     */
+    static boolean savesRawTiles(boolean correctionEnabled, String method, boolean reconstructsFromBackground) {
+        return correctionEnabled
+                && AcquisitionCommandBuilder.BACKGROUND_METHOD_NONE.equals(method)
+                && !reconstructsFromBackground;
+    }
+
+    /**
      * The flat-field correction a run with this hardware uses. A JAI camera and LC-PolScope manage
      * theirs elsewhere, and a saved BaSiC choice falls back to background images on a modality
      * that takes no profile, such as brightfield.
@@ -318,7 +348,9 @@ public class AcquisitionConfigurationBuilder {
         if (configManager.detectorRequiresDebayering(detector)) {
             processingSteps.add("debayer");
         }
-        if (bgEnabled && bgFolder != null) {
+        boolean rawTiles = savesRawTiles(
+                bgEnabled, bgMethod, ModalityRegistry.getHandler(baseModality).reconstructsFromBackground());
+        if (bgEnabled && bgFolder != null && !rawTiles) {
             processingSteps.add("background_correction");
         }
 
@@ -373,8 +405,16 @@ public class AcquisitionConfigurationBuilder {
             }
         }
 
-        // Only add background correction if enabled and configured
-        if (bgEnabled && bgMethod != null && bgFolder != null) {
+        // Method "none": tiles are saved raw. Nothing is validated against a background, and
+        // the server needs no folder.
+        if (rawTiles) {
+            logger.warn(
+                    "{}: background correction method is 'none'; tiles are saved RAW, with no flat-field"
+                            + " correction (background_correction.{}.method in the imageprocessing config)",
+                    baseModality,
+                    baseModality);
+            acquisitionBuilder.rawTiles();
+        } else if (bgEnabled && bgMethod != null && bgFolder != null) {
             // Perform background validation to determine which angles should have correction disabled.
             // Skipped entirely for channel-based acquisitions -- the per-angle disable concept
             // doesn't apply when there are no rotation angles.
@@ -537,7 +577,7 @@ public class AcquisitionConfigurationBuilder {
                 explicitPixelSize,
                 bgEnabled,
                 bgMethod,
-                bgFolder,
+                rawTiles ? null : bgFolder,
                 afTiles,
                 afSteps,
                 afRange,
