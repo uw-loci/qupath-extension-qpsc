@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Export Spatial Relationships now includes slides acquired on a rotated holder position** (the 4-slide vertical holder). The rotated Camera View image and the slide's alignment were left out with "rotated frames are not exported yet"; they are now written with the rotation and mirror included. A slide that has working images in more than one orientation, one of them rotated, is still left out, with the reason in the file. Test: `ExportSpatialSceneRotatedTest`.
+
 - **Canceling a refinement-point autofocus from the Autofocus window now stops it.** A cancel pressed while the autofocus was still searching for tissue stopped only that search; the focus then started and ran to its end, because the server clears an abort when a search starts, and the window's button was already grayed out. The Live Viewer's Cancel, still live, then stopped it. The two Cancels are now one: either stops the whole autofocus (no further search starts), both show "Canceling...", and the log names which was pressed. The same applies to the alignment check's focus (no approach scan after a cancel). The refocus after an Auto-Align move, which had no Cancel at all, now has both.
 
 - **Stage Travel Limits and the setup wizard no longer refuse an X or Y low that is larger than its high.** On a stage whose numbers fall toward the right edge (the LC-PolScope: X 22200 at the left, -53324 at the right) the low end is the larger number; every move check already used the range, so only the save check refused it. Its warnings (stage outside the limits, travel smaller than a slide) now use the range too. Equal values are still refused.

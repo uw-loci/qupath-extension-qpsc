@@ -53,15 +53,17 @@ import qupath.lib.projects.ProjectImageEntry;
  *       the half-FOV-corrected offset propagation uses.
  *   <li>Bounding-box entry with no JSON: {@link ImageMetadataManager#buildBoundingBoxPixelToStageTransform},
  *       the tier-3 alignment fallback.
- *   <li>Macro alignment JSON: {@link ForwardPropagationWorkflow#createFlip} into the saved frame,
- *       then the saved transform -- the same chain forward propagation builds.
- *   <li>"(Camera View)" companion: {@link ForwardPropagationWorkflow#createFlip} of the parity
- *       difference to its base.
+ *   <li>Macro alignment JSON: base pixels into the frame it was saved in, then the saved
+ *       transform. The frame is the slide's rotated working entry
+ *       ({@link PropagationMapping#baseToWorking}) when there is one, else the mirror the file
+ *       records ({@link ForwardPropagationWorkflow#createFlip}).
+ *   <li>"(Camera View)" companion: the inverse of {@link PropagationMapping#baseToWorking} for a
+ *       rotated companion, {@link ForwardPropagationWorkflow#createFlip} of the parity
+ *       difference for a mirrored one.
  * </ul>
  *
  * <p>Where the recorded state is not enough to place an image exactly, the image is skipped
- * with the reason written into the file, rather than exported with a guess. Rotated entries
- * are the main such case today.
+ * with the reason written into the file, rather than exported with a guess.
  */
 public class ExportSpatialSceneWorkflow {
 
@@ -239,30 +241,51 @@ public class ExportSpatialSceneWorkflow {
                         a.sampleName(), "Alignment " + a.file().getName() + " matches no base image in the project.");
                 return;
             }
-            // A per-slide JSON saved on a rotated working entry is in that rotated frame; the
-            // base -> working-entry step is then a rotation plus flip we do not export yet.
+            // The frame the alignment was built on: the slide's working entry when there is
+            // one, else the mirror the alignment file records.
+            int rotation = 0;
+            boolean[] workingParity = {false, false};
+            ProjectImageEntry<BufferedImage> working = null;
+            Set<String> frames = new HashSet<>();
             for (ProjectImageEntry<BufferedImage> e : entries) {
-                if (e != base
-                        && a.sampleName().equals(ImageMetadataManager.getBaseImage(e))
-                        && ImageMetadataManager.getRotationDeg(e) != 0) {
-                    builder.skip(
-                            base.getImageName(),
-                            "Alignment " + a.file().getName() + " belongs to a slide with a rotated working entry ("
-                                    + e.getImageName() + "); rotated frames are not exported yet.");
-                    return;
+                if (e == base
+                        || ImageFlipHelper.isSubAcquisitionEntry(e)
+                        || !a.sampleName().equals(ImageMetadataManager.getBaseImage(e))) {
+                    continue;
+                }
+                int rot = ImageMetadataManager.getRotationDeg(e);
+                boolean[] parity = ImageMetadataManager.bakedParity(e);
+                frames.add(rot + "/" + parity[0] + "/" + parity[1]);
+                if (rot != 0) {
+                    working = e;
+                    rotation = rot;
+                    workingParity = parity;
                 }
             }
+            if (working != null && frames.size() > 1) {
+                builder.skip(
+                        base.getImageName(),
+                        "Alignment " + a.file().getName() + " belongs to a slide with working entries in "
+                                + frames.size() + " different orientations, one of them rotated ("
+                                + working.getImageName() + "); which one it was built on is not recorded.");
+                return;
+            }
             AffineTransformManager.SlideAlignmentResult r = a.result();
-            boolean fx = Boolean.TRUE.equals(r.getFlipMacroX());
-            boolean fy = Boolean.TRUE.equals(r.getFlipMacroY());
+            boolean fx = working != null ? workingParity[0] : Boolean.TRUE.equals(r.getFlipMacroX());
+            boolean fy = working != null ? workingParity[1] : Boolean.TRUE.equals(r.getFlipMacroY());
             List<AffineTransform> steps = new ArrayList<>();
-            if (fx || fy) {
+            if (fx || fy || rotation != 0) {
                 ServerFacts f = facts(base);
                 if (f == null) {
-                    builder.skip(base.getImageName(), "Could not open the image to read its size for the flip.");
+                    builder.skip(
+                            base.getImageName(),
+                            "Could not open the image to read its size for the rotation and flip.");
                     return;
                 }
-                steps.add(ForwardPropagationWorkflow.createFlip(fx, fy, f.width, f.height));
+                steps.add(
+                        rotation != 0
+                                ? PropagationMapping.baseToWorking(rotation, fx, fy, f.width, f.height)
+                                : ForwardPropagationWorkflow.createFlip(fx, fy, f.width, f.height));
             }
             steps.add(r.getTransform());
 
@@ -270,6 +293,10 @@ public class ExportSpatialSceneWorkflow {
             prov.put("file", relative(projectDir, a.file()));
             prov.put("flipMacroX", fx);
             prov.put("flipMacroY", fy);
+            if (working != null) {
+                prov.put("rotationDeg", rotation);
+                prov.put("workingEntry", working.getImageName());
+            }
             if (r.getObjective() != null) prov.put("objective", r.getObjective());
             addToStage(base, a.microscope(), steps, prov);
         }
@@ -284,38 +311,57 @@ public class ExportSpatialSceneWorkflow {
                             companion.getImageName(), "Camera View companion's base image has no stage transform.");
                     continue;
                 }
-                if (ImageMetadataManager.getRotationDeg(companion) != 0
-                        || ImageMetadataManager.getRotationDeg(base) != 0) {
-                    builder.skip(companion.getImageName(), "Rotated Camera View companions are not exported yet.");
+                if (ImageMetadataManager.getRotationDeg(base) != 0) {
+                    builder.skip(companion.getImageName(), "The companion's base image is itself recorded as rotated.");
                     continue;
                 }
+                int rotation = ImageMetadataManager.getRotationDeg(companion);
                 ServerFacts cf = facts(companion);
                 ServerFacts bf = facts(base);
                 if (cf == null || bf == null) {
                     builder.skip(companion.getImageName(), "Could not open the companion or its base to read sizes.");
                     continue;
                 }
-                if (cf.width != bf.width || cf.height != bf.height) {
+                boolean swap = rotation == 90 || rotation == 270;
+                if (cf.width != (swap ? bf.height : bf.width) || cf.height != (swap ? bf.width : bf.height)) {
                     builder.skip(
                             companion.getImageName(),
-                            "Companion and base dimensions differ, so the relationship is not a pure mirror.");
+                            "Companion and base dimensions differ, so the relationship is not a rotation and mirror.");
                     continue;
                 }
                 boolean[] cp = ImageMetadataManager.bakedParity(companion);
                 boolean[] bp = ImageMetadataManager.bakedParity(base);
-                boolean fx = cp[0] ^ bp[0];
-                boolean fy = cp[1] ^ bp[1];
                 Map<String, Object> prov = new LinkedHashMap<>();
-                prov.put("source", "baked parity difference between Camera View companion and base");
-                prov.put("mirrorX", fx);
-                prov.put("mirrorY", fy);
+                List<AffineTransform> steps = new ArrayList<>();
+                if (rotation == 0) {
+                    boolean fx = cp[0] ^ bp[0];
+                    boolean fy = cp[1] ^ bp[1];
+                    prov.put("source", "baked parity difference between Camera View companion and base");
+                    prov.put("mirrorX", fx);
+                    prov.put("mirrorY", fy);
+                    steps.add(ForwardPropagationWorkflow.createFlip(fx, fy, bf.width, bf.height));
+                } else {
+                    AffineTransform companionToBase;
+                    try {
+                        companionToBase = PropagationMapping.baseToWorking(rotation, cp[0], cp[1], bf.width, bf.height)
+                                .createInverse();
+                    } catch (java.awt.geom.NoninvertibleTransformException e) {
+                        builder.skip(
+                                companion.getImageName(), "The companion's rotation and mirror cannot be inverted.");
+                        continue;
+                    }
+                    prov.put("source", "rotation and baked parity of the Camera View companion");
+                    prov.put("rotationDeg", rotation);
+                    prov.put("mirrorX", cp[0]);
+                    prov.put("mirrorY", cp[1]);
+                    steps.add(companionToBase);
+                    if (bp[0] || bp[1]) {
+                        steps.add(ForwardPropagationWorkflow.createFlip(bp[0], bp[1], bf.width, bf.height));
+                    }
+                }
                 String cs = system(companion);
                 builder.addTransform(
-                        companion.getImageName() + " -> " + base.getImageName(),
-                        cs,
-                        systems.get(base),
-                        List.of(ForwardPropagationWorkflow.createFlip(fx, fy, bf.width, bf.height)),
-                        prov);
+                        companion.getImageName() + " -> " + base.getImageName(), cs, systems.get(base), steps, prov);
                 anchored.add(companion);
             }
         }
