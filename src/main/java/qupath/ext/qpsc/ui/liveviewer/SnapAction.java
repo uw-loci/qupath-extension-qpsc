@@ -102,17 +102,59 @@ public final class SnapAction {
     private final ContrastSettings contrastSettings;
     private final ExecutorService ioExecutor;
     private final Consumer<String> statusUpdater;
+    private final Consumer<String> correctionNotice;
+
+    /** Asks the microscope for a background-corrected frame. */
+    @FunctionalInterface
+    interface CorrectedFrameSource {
+        /**
+         * @return the corrected frame, never null
+         * @throws IOException with the reason when no corrected frame could be had
+         */
+        FrameData fetch(BgCorrectionGate gate) throws IOException;
+    }
+
+    /**
+     * The frame a snap saves.
+     *
+     * @param frame the frame, or null when there is none
+     * @param corrected whether background correction was applied to it
+     */
+    record SnapFrame(FrameData frame, boolean corrected) {}
+
+    private Supplier<BgCorrectionGate> gateSource = this::evaluateBgCorrection;
+    private CorrectedFrameSource correctedSource = this::fetchCorrectedFrame;
 
     private SnapAction(
             Supplier<FrameData> frameSupplier,
             ContrastSettings contrastSettings,
             ExecutorService ioExecutor,
-            Consumer<String> statusUpdater) {
+            Consumer<String> statusUpdater,
+            Consumer<String> correctionNotice) {
         this.frameSupplier = frameSupplier;
         this.contrastSettings = contrastSettings;
         this.ioExecutor = ioExecutor;
         this.statusUpdater = statusUpdater;
+        this.correctionNotice = correctionNotice;
         this.button = buildButton();
+    }
+
+    /**
+     * A snap action whose background check and corrected-frame request are supplied by the
+     * caller, with "Apply background correction" set as given. For tests; FX thread.
+     */
+    static SnapAction withSources(
+            Supplier<FrameData> frameSupplier,
+            Supplier<BgCorrectionGate> gateSource,
+            CorrectedFrameSource correctedSource,
+            boolean applyBgCorrection,
+            Consumer<String> statusUpdater,
+            Consumer<String> correctionNotice) {
+        SnapAction action = new SnapAction(frameSupplier, null, null, statusUpdater, correctionNotice);
+        action.gateSource = gateSource;
+        action.correctedSource = correctedSource;
+        action.applyBgCorrection = applyBgCorrection;
+        return action;
     }
 
     /**
@@ -131,6 +173,9 @@ public final class SnapAction {
      *                           has arrived from the server
      * @param liveActive         property that is true while the auxiliary
      *                           socket is delivering frames
+     * @param statusUpdater      receives short status text for the status line
+     * @param correctionNotice   receives why a snap that asked for background correction was
+     *                           saved without it, and null once that no longer applies
      */
     public static Button create(
             Supplier<FrameData> frameSupplier,
@@ -138,8 +183,10 @@ public final class SnapAction {
             ExecutorService ioExecutor,
             BooleanProperty hasFreshFrame,
             ReadOnlyBooleanProperty liveActive,
-            Consumer<String> statusUpdater) {
-        SnapAction action = new SnapAction(frameSupplier, contrastSettings, ioExecutor, statusUpdater);
+            Consumer<String> statusUpdater,
+            Consumer<String> correctionNotice) {
+        SnapAction action =
+                new SnapAction(frameSupplier, contrastSettings, ioExecutor, statusUpdater, correctionNotice);
         action.button.setFocusTraversable(false);
         action.button.disableProperty().bind(hasFreshFrame.not().or(liveActive.not()));
         // Re-bind tooltip text dynamically to reflect "why disabled".
@@ -251,32 +298,47 @@ public final class SnapAction {
 
     // ---------- Click handler ----------
 
-    private void handleSnap() {
-        // Capture the current frame source. If BG correction is requested,
-        // re-check the gate (defensive against menu-state drift) and fetch a
-        // corrected frame; otherwise grab from the local supplier.
-        FrameData frame;
-        boolean correctionApplied = false;
-
-        if (applyBgCorrection) {
-            BgCorrectionGate gate = evaluateBgCorrection();
-            if (!gate.usable()) {
-                updateStatus("Background correction unavailable: " + gate.reason());
-                logger.warn("BG correction requested at click time but gate refused: {}", gate.reason());
-                frame = frameSupplier.get();
-            } else {
-                FrameData corrected = fetchCorrectedFrame(gate);
-                if (corrected != null) {
-                    frame = corrected;
-                    correctionApplied = true;
-                } else {
-                    updateStatus("Background correction failed; saving uncorrected frame.");
-                    frame = frameSupplier.get();
-                }
-            }
-        } else {
-            frame = frameSupplier.get();
+    /**
+     * The frame to save: a corrected one when "Apply background correction" is on and the
+     * microscope supplies it, else the live frame. A fall back to the live frame is reported to
+     * the correction notice with its reason; a corrected frame, or a snap that did not ask for
+     * correction, clears the notice.
+     */
+    SnapFrame frameForSnap() {
+        if (!applyBgCorrection) {
+            showCorrectionNotice(null);
+            return new SnapFrame(frameSupplier.get(), false);
         }
+        BgCorrectionGate gate = gateSource.get();
+        String reason;
+        if (!gate.usable()) {
+            reason = gate.reason();
+            logger.warn("Snap saved without background correction: {}", reason);
+        } else {
+            try {
+                FrameData corrected = correctedSource.fetch(gate);
+                showCorrectionNotice(null);
+                return new SnapFrame(corrected, true);
+            } catch (IOException e) {
+                reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                logger.warn("Snap saved without background correction: CORRECTFRAME failed: {}", reason);
+            }
+        }
+        updateStatus("Background correction not applied; saving uncorrected frame.");
+        showCorrectionNotice(reason);
+        return new SnapFrame(frameSupplier.get(), false);
+    }
+
+    private void showCorrectionNotice(String reason) {
+        if (correctionNotice != null) {
+            correctionNotice.accept(reason);
+        }
+    }
+
+    private void handleSnap() {
+        SnapFrame snap = frameForSnap();
+        FrameData frame = snap.frame();
+        boolean correctionApplied = snap.corrected();
 
         if (frame == null) {
             updateStatus("Snap: no frame available.");
@@ -334,17 +396,16 @@ public final class SnapAction {
         });
     }
 
-    private FrameData fetchCorrectedFrame(BgCorrectionGate gate) {
-        try {
-            MicroscopeController mc = MicroscopeController.getInstance();
-            if (mc == null || mc.getSocketClient() == null) {
-                return null;
-            }
-            return mc.getSocketClient().getCorrectedFrame(gate.folder(), gate.method(), gate.modality());
-        } catch (IOException e) {
-            logger.warn("CORRECTFRAME failed: {}", e.getMessage());
-            return null;
+    private FrameData fetchCorrectedFrame(BgCorrectionGate gate) throws IOException {
+        MicroscopeController mc = MicroscopeController.getInstance();
+        if (mc == null || mc.getSocketClient() == null) {
+            throw new IOException("not connected to the microscope");
         }
+        FrameData frame = mc.getSocketClient().getCorrectedFrame(gate.folder(), gate.method(), gate.modality());
+        if (frame == null) {
+            throw new IOException("the microscope returned no frame");
+        }
+        return frame;
     }
 
     // ---------- File helpers ----------

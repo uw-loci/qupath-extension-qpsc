@@ -216,6 +216,7 @@ public class LiveViewerWindow {
     // Thread pools
     private ScheduledExecutorService framePoller;
     private Label hardwareBanner;
+    private Label snapNoticeBanner;
 
     /** Connection, stage position and modality | objective under the status line. */
     private StatusFooter statusFooter;
@@ -1207,7 +1208,8 @@ public class LiveViewerWindow {
                 getOrCreateIoExecutor(),
                 hasFreshFrame,
                 liveActiveProperty,
-                this::updateStatus);
+                this::updateStatus,
+                this::setSnapCorrectionNotice);
 
         Button docHelpButton = DocumentationHelper.createHelpButton("liveViewer");
 
@@ -1426,9 +1428,16 @@ public class LiveViewerWindow {
         hardwareBanner.setVisible(false);
         hardwareBanner.setManaged(false);
         hardwareBanner.setMaxWidth(Double.MAX_VALUE);
+        // Says the last snap was saved without the background correction it asked for, and why.
+        snapNoticeBanner = new Label();
+        snapNoticeBanner.setWrapText(true);
+        snapNoticeBanner.getStyleClass().add("q-ls-banner-warn");
+        snapNoticeBanner.setVisible(false);
+        snapNoticeBanner.setManaged(false);
+        snapNoticeBanner.setMaxWidth(Double.MAX_VALUE);
         // Connection, stage position and "modality | objective", in words (StatusFooter).
         statusFooter = new StatusFooter();
-        bottomPane = new VBox(hardwareBanner, statusBar, statusFooter);
+        bottomPane = new VBox(hardwareBanner, snapNoticeBanner, statusBar, statusFooter);
         updateFooterConnection(MicroscopeController.getInstance());
         updateFooterPosition();
         updateFooterObjective();
@@ -3049,6 +3058,27 @@ public class LiveViewerWindow {
 
     private void updateStatus(String text) {
         statusLabel.setText(text);
+    }
+
+    /**
+     * Shows, above the status line, that the last snap was saved without background correction.
+     * FX thread.
+     *
+     * @param reason why the correction was not applied; null or blank hides the notice
+     */
+    private void setSnapCorrectionNotice(String reason) {
+        if (snapNoticeBanner == null) {
+            return;
+        }
+        boolean shown = reason != null && !reason.isBlank();
+        snapNoticeBanner.setText(shown ? snapCorrectionNoticeText(reason) : "");
+        snapNoticeBanner.setVisible(shown);
+        snapNoticeBanner.setManaged(shown);
+    }
+
+    /** The notice for a snap saved without the background correction it asked for. */
+    static String snapCorrectionNoticeText(String reason) {
+        return "Last snap saved WITHOUT background correction: " + reason;
     }
 
     /**

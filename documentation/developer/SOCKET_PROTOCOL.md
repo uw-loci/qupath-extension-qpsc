@@ -377,7 +377,7 @@ Same wire format as `GETFRAME` on success (20-byte big-endian header followed by
 
 Java validates settings-match (modality / objective / detector / WB mode / current angle) via `BackgroundSettingsReader.findBackgroundSettings(...)` + `ModalityHandler.validateBackgroundSettings(...)` before issuing this command -- the same pre-flight `AcquisitionConfigurationBuilder` runs for ACQUIRE -- and takes the folder from the manifest it found.
 
-The Live Viewer's right-click "Apply background correction" menu item routes through this command; clicking Snap with the option ticked sends `CORRECTFRAME` and writes the corrected pixels to the user's chosen OME-TIFF.
+The Live Viewer's right-click "Apply background correction" menu item routes through this command; clicking Snap with the option ticked sends `CORRECTFRAME` and writes the corrected pixels to the user's chosen OME-TIFF. A `FAILED:<reason>` reply reaches Java as `MicroscopeSocketClient.CorrectFrameRefusedException` with the reply as its message and the auxiliary connection left open; `SnapAction.frameForSnap` then saves the live frame and hands the reason to the Live Viewer's notice line (`setSnapCorrectionNotice`), which stays until a corrected snap succeeds. Tests: `SnapCorrectionNoticeTest`, `BackgroundMethodRefusedTest`.
 
 ### Calibration & Testing
 

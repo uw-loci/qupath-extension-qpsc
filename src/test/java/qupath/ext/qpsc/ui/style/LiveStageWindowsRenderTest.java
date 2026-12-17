@@ -130,6 +130,15 @@ class LiveStageWindowsRenderTest {
         Tone.ERR.apply(mean);
     }
 
+    /** A snap fell back to an uncorrected frame, with the longest reason the gate gives. */
+    static void snapNotice(Object w) {
+        call(
+                w,
+                "setSnapCorrectionNotice",
+                "No background_settings.yml matching modality=Fluorescence_20x, objective=LOCI_OBJECTIVE_OLYMPUS_20X_POL_001,"
+                        + " detector=LOCI_DETECTOR_HAMAMATSU_ORCA_FLASH4_001, WB=per_angle.");
+    }
+
     /**
      * The Camera tab's content for {@code modality}, built the way a modality switch builds it
      * but without changing the selected modality (that is a persisted preference).
@@ -191,6 +200,14 @@ class LiveStageWindowsRenderTest {
                         QpscStyleRenderTest.render(
                                 "liveviewer_states",
                                 s -> liveViewer(0, LiveStageWindowsRenderTest::busyStates, made),
+                                t,
+                                900,
+                                720));
+                results.put(
+                        "liveviewer_snap_notice " + th,
+                        QpscStyleRenderTest.render(
+                                "liveviewer_snap_notice",
+                                s -> liveViewer(0, LiveStageWindowsRenderTest::snapNotice, made),
                                 t,
                                 900,
                                 720));

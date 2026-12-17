@@ -79,7 +79,7 @@ Right-click the Snap button to open a context menu:
 | Option | Default | Description |
 |---|---|---|
 | Save raw bit depth | ON | Preserve the camera's native bit depth (16-bit when supported). Uncheck to apply the current display contrast and save as 8-bit. |
-| Apply background correction | OFF | Request a flat-field-corrected frame from the server via the `CORRECTFRAME` socket command. **Grayed out unless** the configured backgrounds match the live state -- same compatibility check the ACQUIRE workflow runs (modality + objective + detector + WB mode + current angle). Exposure mismatch and WB-mode mismatch produce a status-bar warning, not a block (matches ACQUIRE: flat-field correction is exposure-independent). |
+| Apply background correction | OFF | Request a flat-field-corrected frame from the server via the `CORRECTFRAME` socket command. **Grayed out unless** the configured backgrounds match the live state -- same compatibility check the ACQUIRE workflow runs (modality + objective + detector + WB mode + current angle). Exposure mismatch and WB-mode mismatch produce a status-bar warning, not a block (matches ACQUIRE: flat-field correction is exposure-independent). If the correction cannot be applied when you click Snap (the backgrounds no longer match, or the microscope refuses), the frame is saved uncorrected and a line above the status bar says **Last snap saved WITHOUT background correction** with the reason. It stays until a snap is corrected, or until you snap with this option off. |
 | Open file after save | OFF | After a successful save, open the file in the OS default image viewer. |
 | Reset save folder to project | -- | Forget the last-used save folder; the next snapshot defaults to the current project folder. |
 

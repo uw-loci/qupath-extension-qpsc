@@ -7252,6 +7252,16 @@ public class MicroscopeSocketClient implements AutoCloseable {
         }
     }
 
+    /** The server answered CORRECTFRAME with text instead of a frame; the message is its reply. */
+    public static class CorrectFrameRefusedException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        /** @param serverReply the server's text */
+        public CorrectFrameRefusedException(String serverReply) {
+            super(serverReply);
+        }
+    }
+
     /**
      * Gets the latest frame from the circular buffer with server-side
      * flat-field (background) correction applied. Identical wire format
@@ -7267,15 +7277,16 @@ public class MicroscopeSocketClient implements AutoCloseable {
      *
      * <p>On any server-side error (no background folder, file missing,
      * shape mismatch) the server replies with a textual {@code FAILED:}
-     * payload; this method logs a warning and returns {@code null} so
-     * callers can fall back to an uncorrected snap.
+     * payload; this method logs a warning and throws
+     * {@link CorrectFrameRefusedException} carrying that text, leaving the
+     * connection open, so callers can fall back to an uncorrected snap and say why.
      *
      * @param backgroundFolder the background folder resolved under the active background
      *     profile for the current hardware and white balance mode (the folder ACQUIRE would get)
      * @param method the correction method from the imageprocessing config ("divide"; null means divide)
      * @param modality the active modality, for the server's log only; may be null
-     * @return FrameData record, or null if no frame is available or the
-     *         server could not apply correction
+     * @return FrameData record, or null if no frame is available
+     * @throws CorrectFrameRefusedException if the server could not apply correction
      * @throws IOException if communication itself fails
      */
     public qupath.ext.qpsc.service.microscope.FrameData getCorrectedFrame(
@@ -7324,7 +7335,7 @@ public class MicroscopeSocketClient implements AutoCloseable {
                     }
                     String msg = sb.toString().trim();
                     logger.warn("CORRECTFRAME failed: {}", msg);
-                    return null;
+                    throw new CorrectFrameRefusedException(msg);
                 }
 
                 // Read the rest of the 20-byte header (5 big-endian int32s).
@@ -7352,6 +7363,8 @@ public class MicroscopeSocketClient implements AutoCloseable {
                 return new qupath.ext.qpsc.service.microscope.FrameData(
                         width, height, channels, bytesPerPixel, pixelData, System.currentTimeMillis());
 
+            } catch (CorrectFrameRefusedException e) {
+                throw e;
             } catch (IOException e) {
                 cleanupAuxiliary();
                 throw e;
