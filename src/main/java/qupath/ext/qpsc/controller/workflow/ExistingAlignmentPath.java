@@ -572,7 +572,9 @@ public class ExistingAlignmentPath {
                 flipMacroY,
                 AffineTransformManager.PIXEL_FRAME_MACRO,
                 state.sample.objective(),
-                state.sample.detector());
+                state.sample.detector(),
+                null,
+                openEntry);
         logger.info(
                 "Saved slide-specific alignment for image: {} (flipMacroX={}, flipMacroY={}, objective={}, detector={})",
                 imageName,

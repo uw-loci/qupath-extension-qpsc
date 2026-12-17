@@ -1632,7 +1632,9 @@ public class MicroscopeAlignmentWorkflow {
                                 flipMacroY,
                                 AffineTransformManager.PIXEL_FRAME_MACRO,
                                 objective,
-                                detector);
+                                detector,
+                                null,
+                                openEntry);
                         qupath.ext.qpsc.controller.workflow.SlidePlacementRecorder.record(
                                 project, lookupKey, gui.getImageData(), fullResToStageTransform);
                         logger.info(

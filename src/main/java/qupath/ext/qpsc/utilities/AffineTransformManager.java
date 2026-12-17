@@ -23,6 +23,7 @@ import qupath.ext.qpsc.geometry.GreenBoxDetector;
 import qupath.ext.qpsc.geometry.TransformationFunctions;
 import qupath.ext.qpsc.preferences.PersistentPreferences;
 import qupath.lib.projects.Project;
+import qupath.lib.projects.ProjectImageEntry;
 
 /**
  * Manages saved affine transforms for different microscopes and mounting configurations.
@@ -846,6 +847,60 @@ public class AffineTransformManager {
         return t;
     }
 
+    /** JSON key of the entry a per-slide alignment was built on. */
+    static final String WORKING_ENTRY_KEY = "workingEntry";
+
+    /**
+     * The project entry a per-slide alignment was built on: the image whose pixels the saved
+     * transform consumes.
+     *
+     * @param id the entry's project id
+     * @param name the entry's name when the alignment was saved, for messages
+     * @param rotationDeg quarter rotation baked into the entry relative to the base (0, 90, 180, 270)
+     * @param flipX mirror baked into the entry after the rotation, X axis
+     * @param flipY mirror baked into the entry after the rotation, Y axis
+     */
+    public record WorkingEntry(String id, String name, int rotationDeg, boolean flipX, boolean flipY) {
+
+        /** The record for an entry as it is now, or null for no entry. */
+        public static WorkingEntry of(ProjectImageEntry<?> entry) {
+            if (entry == null || entry.getID() == null || entry.getID().isBlank()) {
+                return null;
+            }
+            boolean[] parity = ImageMetadataManager.bakedParity(entry);
+            return new WorkingEntry(
+                    entry.getID(),
+                    entry.getImageName(),
+                    ImageMetadataManager.getRotationDeg(entry),
+                    parity[0],
+                    parity[1]);
+        }
+
+        Map<String, Object> toJson() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", id);
+            m.put("name", name);
+            m.put("rotationDeg", rotationDeg);
+            m.put("flipX", flipX);
+            m.put("flipY", flipY);
+            return m;
+        }
+
+        /** Reads the record from a parsed alignment file; null when absent or incomplete. */
+        static WorkingEntry fromJson(Object value) {
+            if (!(value instanceof Map<?, ?> m)
+                    || !(m.get("id") instanceof String id)
+                    || id.isBlank()
+                    || !(m.get("rotationDeg") instanceof Number rotation)
+                    || !(m.get("flipX") instanceof Boolean fx)
+                    || !(m.get("flipY") instanceof Boolean fy)) {
+                return null;
+            }
+            String name = m.get("name") instanceof String n ? n : "";
+            return new WorkingEntry(id, name, ((rotation.intValue() % 360) + 360) % 360, fx, fy);
+        }
+    }
+
     /** Pixel-frame tag value: transform is in the macro image's pixel frame (macro scale). */
     public static final String PIXEL_FRAME_MACRO = "macro";
 
@@ -990,6 +1045,41 @@ public class AffineTransformManager {
             String objective,
             String detector,
             Double focusZ) {
+        saveSlideAlignment(
+                project,
+                sampleName,
+                modality,
+                transform,
+                processedMacroImage,
+                flipMacroX,
+                flipMacroY,
+                pixelFrame,
+                objective,
+                detector,
+                focusZ,
+                null);
+    }
+
+    /**
+     * Full-control save that also records the entry the alignment was built on.
+     *
+     * @param workingEntry the entry whose pixels {@code transform} consumes (the image open when
+     *     the alignment was made), written as {@code workingEntry} with its id, name, rotation
+     *     and mirror; null writes nothing, as for a sub-frame alignment
+     */
+    public static void saveSlideAlignment(
+            Project<BufferedImage> project,
+            String sampleName,
+            String modality,
+            AffineTransform transform,
+            BufferedImage processedMacroImage,
+            Boolean flipMacroX,
+            Boolean flipMacroY,
+            String pixelFrame,
+            String objective,
+            String detector,
+            Double focusZ,
+            ProjectImageEntry<?> workingEntry) {
 
         try {
             // Get project folder
@@ -1095,6 +1185,10 @@ public class AffineTransformManager {
             // (loaders return null) when no focus was captured -- e.g. refinement was NONE.
             if (focusZ != null) {
                 alignmentData.put("focusZ", focusZ);
+            }
+            WorkingEntry working = WorkingEntry.of(workingEntry);
+            if (working != null) {
+                alignmentData.put(WORKING_ENTRY_KEY, working.toJson());
             }
 
             // Carry over the measured focus surface and the focus points behind it. They
@@ -2097,6 +2191,7 @@ public class AffineTransformManager {
         private final String objective;
         private final String detector;
         private final boolean flipFrameVerified;
+        private final WorkingEntry workingEntry;
 
         public SlideAlignmentResult(AffineTransform transform, Boolean flipMacroX, Boolean flipMacroY) {
             this(transform, flipMacroX, flipMacroY, PIXEL_FRAME_MACRO, null, null, false);
@@ -2125,6 +2220,19 @@ public class AffineTransformManager {
                 String objective,
                 String detector,
                 boolean flipFrameVerified) {
+            this(transform, flipMacroX, flipMacroY, pixelFrame, objective, detector, flipFrameVerified, null);
+        }
+
+        public SlideAlignmentResult(
+                AffineTransform transform,
+                Boolean flipMacroX,
+                Boolean flipMacroY,
+                String pixelFrame,
+                String objective,
+                String detector,
+                boolean flipFrameVerified,
+                WorkingEntry workingEntry) {
+            this.workingEntry = workingEntry;
             this.transform = transform;
             this.flipMacroX = flipMacroX;
             this.flipMacroY = flipMacroY;
@@ -2170,6 +2278,14 @@ public class AffineTransformManager {
          */
         public String getDetector() {
             return detector;
+        }
+
+        /**
+         * The entry the alignment was built on, or null when the file predates the field (or is a
+         * sub-frame alignment). Null means "not recorded"; never infer one.
+         */
+        public WorkingEntry getWorkingEntry() {
+            return workingEntry;
         }
 
         public boolean hasFlipFrame() {
@@ -2414,7 +2530,15 @@ public class AffineTransformManager {
         String detector = detObj instanceof String ? (String) detObj : null;
         Object verObj = data.get("flipFrameVerified");
         boolean flipFrameVerified = verObj instanceof Boolean && (Boolean) verObj;
-        return new SlideAlignmentResult(transform, fx, fy, pixelFrame, objective, detector, flipFrameVerified);
+        return new SlideAlignmentResult(
+                transform,
+                fx,
+                fy,
+                pixelFrame,
+                objective,
+                detector,
+                flipFrameVerified,
+                WorkingEntry.fromJson(data.get(WORKING_ENTRY_KEY)));
     }
 
     /**

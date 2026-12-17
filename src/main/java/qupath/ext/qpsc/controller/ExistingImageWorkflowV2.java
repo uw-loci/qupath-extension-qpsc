@@ -3200,8 +3200,9 @@ public class ExistingImageWorkflowV2 {
                 // alignments and produces a stage mirror).
                 boolean openEntryFlipX = false;
                 boolean openEntryFlipY = false;
+                ProjectImageEntry<BufferedImage> openEntry = null;
                 try {
-                    ProjectImageEntry<BufferedImage> openEntry = project.getEntry(gui.getImageData());
+                    openEntry = project.getEntry(gui.getImageData());
                     if (openEntry != null) {
                         boolean[] openParity = ImageMetadataManager.bakedParity(openEntry);
                         openEntryFlipX = openParity[0];
@@ -3235,7 +3236,8 @@ public class ExistingImageWorkflowV2 {
                         AffineTransformManager.PIXEL_FRAME_MACRO,
                         state.objective,
                         state.detector,
-                        refinedFocusZ);
+                        refinedFocusZ,
+                        openEntry);
                 // Where this slide really is, for the Stage Map: the refined alignment's own
                 // placement, not the preset's assumption plus this refinement's move.
                 SlidePlacementRecorder.record(project, lookupKey, gui.getImageData(), state.transform);

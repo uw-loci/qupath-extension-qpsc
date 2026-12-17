@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -83,28 +84,25 @@ class ExportSpatialSceneRotatedTest {
         return new int[] {r | ((b >> 4) << 8), g | ((b & 0xF) << 8)};
     }
 
-    @ParameterizedTest(name = "rotated {0}, mirror X={1} Y={2}")
-    @CsvSource({
-        "90,false,false", "90,true,false", "90,false,true", "90,true,true",
-        "180,false,false", "180,true,false", "180,false,true", "180,true,true",
-        "270,false,false", "270,true,false", "270,false,true", "270,true,true"
-    })
-    void aRotatedWorkingImageIsExportedAndPointsLandOnTheSameTissue(int rotation, boolean flipX, boolean flipY)
-            throws Exception {
-        File dir = tmp.resolve("proj").toFile();
-        assertTrue(dir.mkdirs());
-        Project<BufferedImage> project = Projects.createProject(dir, BufferedImage.class);
+    private Project<BufferedImage> project;
+    private File projectDir;
+    private ProjectImageEntry<BufferedImage> base;
 
+    private void newProjectWithBase() throws Exception {
+        projectDir = tmp.resolve("proj").toFile();
+        assertTrue(projectDir.mkdirs());
+        project = Projects.createProject(projectDir, BufferedImage.class);
         BufferedImage baseImage = new BufferedImage(BASE_W, BASE_H, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < BASE_H; y++) for (int x = 0; x < BASE_W; x++) baseImage.setRGB(x, y, colorAt(x, y));
         Path baseFile = tmp.resolve("Slide_1.png");
         assertTrue(ImageIO.write(baseImage, "png", baseFile.toFile()));
-        ProjectImageEntry<BufferedImage> base;
         try (ImageServer<BufferedImage> server = ImageServers.buildServer(baseFile.toUri())) {
             base = project.addImage(server.getBuilder());
         }
         base.setImageName("Slide_1.png");
+    }
 
+    private ProjectImageEntry<BufferedImage> addCompanion(int rotation, boolean flipX, boolean flipY) throws Exception {
         RotatedImageServer.Rotation turn =
                 switch (rotation) {
                     case 90 -> RotatedImageServer.Rotation.ROTATE_90;
@@ -119,53 +117,141 @@ class ExportSpatialSceneRotatedTest {
         ImageMetadataManager.setCameraView(companion, true);
         assertEquals(rotation, ImageMetadataManager.getRotationDeg(companion));
         project.syncChanges();
+        return companion;
+    }
 
-        ImageData<BufferedImage> companionData = companion.readImageData();
-        ImageServer<BufferedImage> companionServer = companionData.getServer();
-        BufferedImage companionImage;
+    private static BufferedImage pixelsOf(ProjectImageEntry<BufferedImage> entry) throws Exception {
+        ImageData<BufferedImage> data = entry.readImageData();
+        ImageServer<BufferedImage> server = data.getServer();
         try {
-            companionImage = companionServer.readRegion(RegionRequest.createInstance(companionServer));
+            return server.readRegion(RegionRequest.createInstance(server));
         } finally {
-            QPProjectFunctions.closeServerChain(companionServer);
+            QPProjectFunctions.closeServerChain(server);
         }
+    }
 
-        File alignmentDir = new File(dir, "alignmentFiles");
-        assertTrue(alignmentDir.mkdirs());
+    /**
+     * Writes the slide's alignment file by hand.
+     *
+     * @param workingEntryJson the {@code workingEntry} object, or null for a file from before it was recorded
+     */
+    private void writeAlignment(boolean flipX, boolean flipY, String workingEntryJson) throws IOException {
+        File alignmentDir = new File(projectDir, "alignmentFiles");
+        assertTrue(alignmentDir.isDirectory() || alignmentDir.mkdirs());
         double[] m = new double[6];
         WORKING_TO_STAGE.getMatrix(m);
         String alignment = "{\"sampleName\":\"Slide_1\",\"microscope\":\"" + SCOPE + "\",\"pixelFrame\":\"macro\","
-                + "\"flipMacroX\":" + flipX + ",\"flipMacroY\":" + flipY + ",\"transform\":["
-                + m[0] + "," + m[1] + "," + m[2] + "," + m[3] + "," + m[4] + "," + m[5] + "]}";
+                + "\"flipMacroX\":" + flipX + ",\"flipMacroY\":" + flipY + ","
+                + (workingEntryJson == null ? "" : "\"workingEntry\":" + workingEntryJson + ",")
+                + "\"transform\":[" + m[0] + "," + m[1] + "," + m[2] + "," + m[3] + "," + m[4] + "," + m[5] + "]}";
         Files.writeString(
                 alignmentDir.toPath().resolve("Slide_1_" + SCOPE + "_alignment.json"),
                 alignment,
                 StandardCharsets.UTF_8);
+    }
+
+    private static String workingEntryJson(
+            ProjectImageEntry<BufferedImage> entry, int rotation, boolean fx, boolean fy) {
+        return "{\"id\":\"" + entry.getID() + "\",\"name\":\"" + entry.getImageName() + "\",\"rotationDeg\":" + rotation
+                + ",\"flipX\":" + fx + ",\"flipY\":" + fy + "}";
+    }
+
+    /** Each sampled companion pixel maps to the base pixel of the same color. */
+    private void assertCompanionMapsToTheBase(
+            List<Map<String, Object>> transforms, ProjectImageEntry<BufferedImage> companion) throws Exception {
+        BufferedImage image = pixelsOf(companion);
+        Map<String, Object> companionToBase =
+                named(transforms, companion.getImageName() + " -> " + base.getImageName());
+        for (int[] q : samples(image)) {
+            int[] expected = basePixelOf(image.getRGB(q[0], q[1]));
+            double[] onBase = apply(companionToBase, new double[] {q[0] + 0.5, q[1] + 0.5});
+            assertEquals(expected[0], (int) Math.floor(onBase[0]), "companion (" + q[0] + ", " + q[1] + ") base x");
+            assertEquals(expected[1], (int) Math.floor(onBase[1]), "companion (" + q[0] + ", " + q[1] + ") base y");
+        }
+    }
+
+    /** The base reaches the stage where the alignment, built on {@code working}, puts the same tissue. */
+    private void assertBaseReachesTheStageThrough(
+            List<Map<String, Object>> transforms, ProjectImageEntry<BufferedImage> working) throws Exception {
+        BufferedImage image = pixelsOf(working);
+        Map<String, Object> baseToStage = startingWith(transforms, base.getImageName() + " -> ");
+        for (int[] q : samples(image)) {
+            int[] onBase = basePixelOf(image.getRGB(q[0], q[1]));
+            double[] stageWanted = new double[2];
+            WORKING_TO_STAGE.transform(new double[] {q[0] + 0.5, q[1] + 0.5}, 0, stageWanted, 0, 1);
+            double[] stage = apply(baseToStage, new double[] {onBase[0] + 0.5, onBase[1] + 0.5});
+            assertEquals(stageWanted[0], stage[0], 1e-6, "stage x of the tissue at working pixel " + q[0]);
+            assertEquals(stageWanted[1], stage[1], 1e-6, "stage y of the tissue at working pixel " + q[1]);
+        }
+    }
+
+    private static int[][] samples(BufferedImage image) {
+        int w = image.getWidth();
+        int h = image.getHeight();
+        return new int[][] {{0, 0}, {w - 1, h - 1}, {37, 91}, {w - 1, 0}, {120, 250 % h}};
+    }
+
+    @ParameterizedTest(name = "rotated {0}, mirror X={1} Y={2}")
+    @CsvSource({
+        "90,false,false", "90,true,false", "90,false,true", "90,true,true",
+        "180,false,false", "180,true,false", "180,false,true", "180,true,true",
+        "270,false,false", "270,true,false", "270,false,true", "270,true,true"
+    })
+    void aRotatedWorkingImageIsExportedAndPointsLandOnTheSameTissue(int rotation, boolean flipX, boolean flipY)
+            throws Exception {
+        newProjectWithBase();
+        ProjectImageEntry<BufferedImage> companion = addCompanion(rotation, flipX, flipY);
+        writeAlignment(flipX, flipY, null);
 
         ExportSpatialSceneWorkflow.Result result = ExportSpatialSceneWorkflow.export(project);
 
         assertEquals(List.of(), result.skipped(), "nothing is left out");
         assertEquals(1, result.files().size());
         List<Map<String, Object>> transforms = transformsIn(result.files().get(0));
-        Map<String, Object> companionToBase =
-                named(transforms, companion.getImageName() + " -> " + base.getImageName());
-        Map<String, Object> baseToStage = startingWith(transforms, base.getImageName() + " -> ");
+        assertCompanionMapsToTheBase(transforms, companion);
+        assertBaseReachesTheStageThrough(transforms, companion);
+    }
 
-        int cw = companionImage.getWidth();
-        int ch = companionImage.getHeight();
-        for (int[] q : new int[][] {{0, 0}, {cw - 1, ch - 1}, {37, 91}, {cw - 1, 0}, {120, 250 % ch}}) {
-            int[] expected = basePixelOf(companionImage.getRGB(q[0], q[1]));
-            double[] center = {q[0] + 0.5, q[1] + 0.5};
+    @Test
+    void aSlideWithTwoOrientationsIsExportedThroughTheEntryTheAlignmentRecords() throws Exception {
+        newProjectWithBase();
+        ProjectImageEntry<BufferedImage> working = addCompanion(270, true, true);
+        ProjectImageEntry<BufferedImage> other = addCompanion(90, false, false);
+        writeAlignment(true, true, workingEntryJson(working, 270, true, true));
 
-            double[] onBase = apply(companionToBase, center);
-            assertEquals(expected[0], (int) Math.floor(onBase[0]), "companion (" + q[0] + ", " + q[1] + ") base x");
-            assertEquals(expected[1], (int) Math.floor(onBase[1]), "companion (" + q[0] + ", " + q[1] + ") base y");
+        ExportSpatialSceneWorkflow.Result result = ExportSpatialSceneWorkflow.export(project);
 
-            double[] stageWanted = new double[2];
-            WORKING_TO_STAGE.transform(center, 0, stageWanted, 0, 1);
-            double[] stage = apply(baseToStage, new double[] {expected[0] + 0.5, expected[1] + 0.5});
-            assertEquals(stageWanted[0], stage[0], 1e-6, "stage x of the tissue at companion pixel " + q[0]);
-            assertEquals(stageWanted[1], stage[1], 1e-6, "stage y of the tissue at companion pixel " + q[1]);
-        }
+        assertEquals(List.of(), result.skipped(), "nothing is left out");
+        List<Map<String, Object>> transforms = transformsIn(result.files().get(0));
+        assertBaseReachesTheStageThrough(transforms, working);
+        assertCompanionMapsToTheBase(transforms, working);
+        assertCompanionMapsToTheBase(transforms, other);
+    }
+
+    @Test
+    void aSlideWithTwoOrientationsAndAnOlderAlignmentFileIsStillLeftOut() throws Exception {
+        newProjectWithBase();
+        addCompanion(270, true, true);
+        addCompanion(90, false, false);
+        writeAlignment(true, true, null);
+
+        ExportSpatialSceneWorkflow.Result result = ExportSpatialSceneWorkflow.export(project);
+
+        String reasons = result.skipped().toString();
+        assertTrue(reasons.contains("which one it was built on is not recorded"), reasons);
+        assertTrue(reasons.contains("Save the alignment again"), reasons);
+    }
+
+    @Test
+    void anAlignmentRecordedOnTheBaseItselfIsExportedWithoutARotation() throws Exception {
+        newProjectWithBase();
+        addCompanion(270, true, true);
+        writeAlignment(false, false, workingEntryJson(base, 0, false, false));
+
+        ExportSpatialSceneWorkflow.Result result = ExportSpatialSceneWorkflow.export(project);
+
+        assertEquals(List.of(), result.skipped(), "nothing is left out");
+        assertBaseReachesTheStageThrough(transformsIn(result.files().get(0)), base);
     }
 
     @SuppressWarnings("unchecked")

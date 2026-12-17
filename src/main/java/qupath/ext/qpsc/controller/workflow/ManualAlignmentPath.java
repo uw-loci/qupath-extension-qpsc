@@ -435,7 +435,9 @@ public class ManualAlignmentPath {
                 flipMacroY,
                 AffineTransformManager.PIXEL_FRAME_MACRO,
                 state.sample.objective(),
-                state.sample.detector());
+                state.sample.detector(),
+                null,
+                openEntry);
         logger.info(
                 "Saved slide-specific transform for image: {} (flipMacroX={}, flipMacroY={}, objective={}, detector={})",
                 imageName,

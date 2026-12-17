@@ -260,6 +260,17 @@ The save sites record the frame they operated in:
 | Existing alignment + green-box | `ExistingAlignmentPath.java` | the open entry at save time | `ImageMetadataManager.isFlippedX/Y(openEntry)` |
 | Refined alignment | `ExistingImageWorkflowV2.saveRefinedAlignment` | the open entry at save time | `ImageMetadataManager.isFlippedX/Y(openEntry)` |
 | BoundingBox auto-register at stitch import | `StitchingHelper.autoRegisterBoundsTransformIfAvailable` | sub-image (`pixelFrame=sub`, distinct path) | `metadata.flipX, metadata.flipY` |
+| Microscope Alignment (per-slide copy) | `MicroscopeAlignmentWorkflow.java` | the open entry at save time | baked parity of the open entry |
+
+### Per-slide JSON `workingEntry` -- records which entry the transform was built on
+
+The four macro-frame save sites above (not the sub-frame auto-register) also write the entry itself, since `flipMacroX/Y` cannot tell a rotated working entry from an unrotated one:
+
+```json
+"workingEntry": { "id": "7", "name": "Slide_1.svs (rotated 270) (Camera View)", "rotationDeg": 270, "flipX": true, "flipY": true }
+```
+
+`id` is the project entry id (`ProjectImageEntry.getID()`, the same id `original_image_id` uses), `name` is for messages only, and `rotationDeg` / `flipX` / `flipY` are the entry's `lp_rotation_deg` and baked parity when the file was saved: base -> this entry is `PropagationMapping.baseToWorking(rotationDeg, flipX, flipY, ...)`. `AffineTransformManager.SlideAlignmentResult.getWorkingEntry()` returns it, or null for a file saved before 2026-12-17 or an incomplete object. **Null means not recorded: no reader infers an entry for an old file.** The in-place rewrites (`shiftSlideAlignment`, focus Z, focus points, slide center) keep the object. Readers: `ExportSpatialSceneWorkflow.addMacroAlignment` and the alignment route of `PropagationMapping.resolve` (`alignmentFrame`) use the recorded frame first and fall back to their earlier rule without it. `AlignmentHelper.checkForSlideAlignment` and the Live Viewer's Go-To-Centroid still read only `flipMacroX/Y`. Tests: `AlignmentWorkingEntryTest`, `ExportSpatialSceneRotatedTest`, `PropagationMappingTest`.
 
 The loaded transform is used in its saved frame — no baking applied. The workflow's open entry (determined by `validateAndFlipIfNeeded`) is the same entry the save site wrote from, so the frames match by construction.
 
@@ -269,7 +280,7 @@ The loaded transform is used in its saved frame — no baking applied. The workf
 
 A slide whose working entry is rotated (the four-slide holder) is exported through `PropagationMapping.baseToWorking`: the macro JSON is saved in the rotated working entry's pixels, so the base goes rotation, then baked parity, then the saved transform, and a rotated `(Camera View)` companion maps to its base by the inverse of the same function. Test: `ExportSpatialSceneRotatedTest` (rotation 90/180/270 with each mirror, checked by pixel color).
 
-Skipped with a written reason instead of guessed: a slide with working entries in more than one orientation, one of them rotated (the alignment file does not record which it was built on), JSONs with no recorded microscope, sub-acquisitions with no FOV or no `acquired_on_microscope`. Design and schema findings: `claude-reports/design/2026-09-17_ngff-0.6-spatial-scene-export.md`.
+A slide with working entries in more than one orientation is exported through the entry its alignment file records (`workingEntry`). Skipped with a written reason instead of guessed: such a slide when its alignment file predates `workingEntry` (the reason says to save the alignment again), JSONs with no recorded microscope, sub-acquisitions with no FOV or no `acquired_on_microscope`. Design and schema findings: `claude-reports/design/2026-09-17_ngff-0.6-spatial-scene-export.md`.
 
 ## Camera-orientation calibration (Calibrate Directions tool)
 

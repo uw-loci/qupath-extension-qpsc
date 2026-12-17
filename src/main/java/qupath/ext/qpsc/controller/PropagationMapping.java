@@ -524,23 +524,15 @@ public final class PropagationMapping {
         for (int i = 0; i < MAX_PARENT_DEPTH && frameEntry != null && !ctx.isBaseVariant(frameEntry); i++) {
             frameEntry = ctx.parentOf(frameEntry);
         }
-        int rot = 0;
-        boolean[] flip = {false, false};
-        String frameSource;
-        if (AffineTransformManager.PIXEL_FRAME_SUB.equals(alignment.getPixelFrame())) {
-            frameSource = "sub-frame alignment";
-        } else if (ctx.isBaseVariant(frameEntry)) {
-            rot = ImageMetadataManager.getRotationDeg(frameEntry);
-            flip = ImageMetadataManager.bakedParity(frameEntry);
-            frameSource = "parent '" + frameEntry.getImageName() + "'";
-        } else if (alignment.hasFlipFrame()) {
-            flip = new boolean[] {
-                Boolean.TRUE.equals(alignment.getFlipMacroX()), Boolean.TRUE.equals(alignment.getFlipMacroY())
-            };
-            frameSource = "alignment file";
-        } else {
-            frameSource = "none recorded";
-        }
+        AlignmentFrame frame = alignmentFrame(
+                alignment,
+                ctx.isBaseVariant(frameEntry),
+                ImageMetadataManager.getRotationDeg(frameEntry),
+                ImageMetadataManager.bakedParity(frameEntry),
+                frameEntry == null ? null : frameEntry.getImageName());
+        int rot = frame.rotationDeg();
+        boolean[] flip = {frame.flipX(), frame.flipY()};
+        String frameSource = frame.source();
         if (Double.isNaN(subFacts.pixelSizeUm()) || subFacts.pixelSizeUm() <= 0) {
             throw new IllegalStateException("Sub-image has no valid pixel size");
         }
@@ -565,6 +557,54 @@ public final class PropagationMapping {
                 String.format(
                         "frame from %s: rotation=%d flip=(%s, %s); microscope=%s",
                         frameSource, rot, flip[0], flip[1], scope));
+    }
+
+    /**
+     * The orientation of the image a slide alignment was built on, relative to the base.
+     *
+     * @param source where it came from, for the log
+     */
+    record AlignmentFrame(int rotationDeg, boolean flipX, boolean flipY, String source) {}
+
+    /**
+     * Chooses the frame of a slide alignment: none for a sub-frame alignment (already in the
+     * base's own pixels), else the entry the alignment file records, else (older files) the
+     * working image the sub-acquisition's parent chain leads to, else the mirror the file records.
+     *
+     * @param parentIsVariant whether the parent chain ends at the base or one of its companions
+     * @param parentRotationDeg that entry's rotation; ignored unless {@code parentIsVariant}
+     * @param parentParity that entry's baked mirror; ignored unless {@code parentIsVariant}
+     * @param parentName that entry's name, for the log
+     */
+    static AlignmentFrame alignmentFrame(
+            AffineTransformManager.SlideAlignmentResult alignment,
+            boolean parentIsVariant,
+            int parentRotationDeg,
+            boolean[] parentParity,
+            String parentName) {
+        if (AffineTransformManager.PIXEL_FRAME_SUB.equals(alignment.getPixelFrame())) {
+            return new AlignmentFrame(0, false, false, "sub-frame alignment");
+        }
+        AffineTransformManager.WorkingEntry recorded = alignment.getWorkingEntry();
+        if (recorded != null) {
+            return new AlignmentFrame(
+                    recorded.rotationDeg(),
+                    recorded.flipX(),
+                    recorded.flipY(),
+                    "the entry the alignment file records ('" + recorded.name() + "')");
+        }
+        if (parentIsVariant) {
+            return new AlignmentFrame(
+                    parentRotationDeg, parentParity[0], parentParity[1], "parent '" + parentName + "'");
+        }
+        if (alignment.hasFlipFrame()) {
+            return new AlignmentFrame(
+                    0,
+                    Boolean.TRUE.equals(alignment.getFlipMacroX()),
+                    Boolean.TRUE.equals(alignment.getFlipMacroY()),
+                    "alignment file");
+        }
+        return new AlignmentFrame(0, false, false, "none recorded");
     }
 
     /**

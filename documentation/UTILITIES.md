@@ -620,7 +620,7 @@ It reads the project's saved alignments and image metadata, and **changes nothin
 
 **Images it skips** are listed in the completion dialog (expand **Details**) and in the file under `attributes.qpsc.skipped`, each with the reason. The common ones:
 
-- **Slides with working images in more than one orientation, one of them rotated** (for example a slide used on the 4-slide vertical holder and also on a flat holder). The alignment file does not record which image it was made on, so the slide is left out. A slide with one rotated working image is exported.
+- **Slides with working images in more than one orientation, one of them rotated** (for example a slide used on the 4-slide vertical holder and also on a flat holder). An alignment saved by a current QPSC records which image it was made on, and the slide is exported. An alignment file saved before that was recorded does not say, so the slide is left out, and the reason tells you to save the alignment again (re-run the alignment for that slide). A slide with one rotated working image is exported either way.
 - Acquisitions with no recorded microscope, or whose field of view cannot be found.
 - Images with no alignment or stage position at all.
 

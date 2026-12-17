@@ -242,38 +242,53 @@ public class ExportSpatialSceneWorkflow {
                         a.sampleName(), "Alignment " + a.file().getName() + " matches no base image in the project.");
                 return;
             }
-            // The frame the alignment was built on: the slide's working entry when there is
-            // one, else the mirror the alignment file records.
-            int rotation = 0;
-            boolean[] workingParity = {false, false};
-            ProjectImageEntry<BufferedImage> working = null;
-            Set<String> frames = new HashSet<>();
-            for (ProjectImageEntry<BufferedImage> e : entries) {
-                if (e == base
-                        || ImageFlipHelper.isSubAcquisitionEntry(e)
-                        || !a.sampleName().equals(ImageMetadataManager.getBaseImage(e))) {
-                    continue;
-                }
-                int rot = ImageMetadataManager.getRotationDeg(e);
-                boolean[] parity = ImageMetadataManager.bakedParity(e);
-                frames.add(rot + "/" + parity[0] + "/" + parity[1]);
-                if (rot != 0) {
-                    working = e;
-                    rotation = rot;
-                    workingParity = parity;
-                }
-            }
-            if (working != null && frames.size() > 1) {
-                builder.skip(
-                        base.getImageName(),
-                        "Alignment " + a.file().getName() + " belongs to a slide with working entries in "
-                                + frames.size() + " different orientations, one of them rotated ("
-                                + working.getImageName() + "); which one it was built on is not recorded.");
-                return;
-            }
+            // The frame the alignment was built on: the entry the file records. A file from
+            // before that was recorded falls back to the slide's working entry when there is
+            // exactly one orientation, else to the mirror the file records.
             AffineTransformManager.SlideAlignmentResult r = a.result();
-            boolean fx = working != null ? workingParity[0] : Boolean.TRUE.equals(r.getFlipMacroX());
-            boolean fy = working != null ? workingParity[1] : Boolean.TRUE.equals(r.getFlipMacroY());
+            AffineTransformManager.WorkingEntry recorded = r.getWorkingEntry();
+            int rotation = 0;
+            boolean fx;
+            boolean fy;
+            String workingName = null;
+            if (recorded != null) {
+                rotation = recorded.rotationDeg();
+                fx = recorded.flipX();
+                fy = recorded.flipY();
+                workingName = recorded.name();
+            } else {
+                boolean[] workingParity = {false, false};
+                ProjectImageEntry<BufferedImage> working = null;
+                Set<String> frames = new HashSet<>();
+                for (ProjectImageEntry<BufferedImage> e : entries) {
+                    if (e == base
+                            || ImageFlipHelper.isSubAcquisitionEntry(e)
+                            || !a.sampleName().equals(ImageMetadataManager.getBaseImage(e))) {
+                        continue;
+                    }
+                    int rot = ImageMetadataManager.getRotationDeg(e);
+                    boolean[] parity = ImageMetadataManager.bakedParity(e);
+                    frames.add(rot + "/" + parity[0] + "/" + parity[1]);
+                    if (rot != 0) {
+                        working = e;
+                        rotation = rot;
+                        workingParity = parity;
+                    }
+                }
+                if (working != null && frames.size() > 1) {
+                    builder.skip(
+                            base.getImageName(),
+                            "Alignment " + a.file().getName() + " belongs to a slide with working entries in "
+                                    + frames.size() + " different orientations, one of them rotated ("
+                                    + working.getImageName() + "); which one it was built on is not recorded."
+                                    + " Save the alignment again (re-run the alignment for this slide) to"
+                                    + " record it.");
+                    return;
+                }
+                fx = working != null ? workingParity[0] : Boolean.TRUE.equals(r.getFlipMacroX());
+                fy = working != null ? workingParity[1] : Boolean.TRUE.equals(r.getFlipMacroY());
+                workingName = working != null ? working.getImageName() : null;
+            }
             List<AffineTransform> steps = new ArrayList<>();
             if (fx || fy || rotation != 0) {
                 ServerFacts f = facts(base);
@@ -294,9 +309,13 @@ public class ExportSpatialSceneWorkflow {
             prov.put("file", relative(projectDir, a.file()));
             prov.put("flipMacroX", fx);
             prov.put("flipMacroY", fy);
-            if (working != null) {
+            if (workingName != null) {
                 prov.put("rotationDeg", rotation);
-                prov.put("workingEntry", working.getImageName());
+                prov.put("workingEntry", workingName);
+            }
+            if (recorded != null) {
+                prov.put("workingEntryId", recorded.id());
+                prov.put("workingEntrySource", "recorded in the alignment file");
             }
             if (r.getObjective() != null) prov.put("objective", r.getObjective());
             addToStage(base, a.microscope(), steps, prov);

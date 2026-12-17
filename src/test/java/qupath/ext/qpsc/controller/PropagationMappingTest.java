@@ -6,6 +6,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
+import qupath.ext.qpsc.utilities.AffineTransformManager;
 
 /**
  * Geometry of the sub-image to base mapping, checked against positions worked out by hand.
@@ -132,5 +133,39 @@ class PropagationMappingTest {
     private static void assertPoint(double x, double y, Point2D actual) {
         assertEquals(x, actual.getX(), 1e-6, "x");
         assertEquals(y, actual.getY(), 1e-6, "y");
+    }
+
+    private static AffineTransformManager.SlideAlignmentResult alignmentOn(AffineTransformManager.WorkingEntry entry) {
+        return new AffineTransformManager.SlideAlignmentResult(
+                new AffineTransform(), true, true, AffineTransformManager.PIXEL_FRAME_MACRO, null, null, true, entry);
+    }
+
+    @Test
+    void theEntryAnAlignmentRecordsDecidesItsFrameWhateverTheParentIs() {
+        // The alignment was saved again on the rotated companion after this sub-image was
+        // acquired from an unrotated, X-mirrored one.
+        PropagationMapping.AlignmentFrame frame = PropagationMapping.alignmentFrame(
+                alignmentOn(new AffineTransformManager.WorkingEntry("7", "Slide (rotated 270)", 270, true, true)),
+                true,
+                0,
+                new boolean[] {true, false},
+                "Slide (flipped X)");
+
+        assertEquals(270, frame.rotationDeg());
+        assertTrue(frame.flipX());
+        assertTrue(frame.flipY());
+    }
+
+    @Test
+    void anAlignmentWithNoRecordedEntryTakesItsFrameFromTheParentAsBefore() {
+        PropagationMapping.AlignmentFrame frame =
+                PropagationMapping.alignmentFrame(alignmentOn(null), true, 270, new boolean[] {true, true}, "Slide");
+        assertEquals(270, frame.rotationDeg());
+        assertTrue(frame.flipX() && frame.flipY());
+
+        PropagationMapping.AlignmentFrame noParent =
+                PropagationMapping.alignmentFrame(alignmentOn(null), false, 0, new boolean[] {false, false}, null);
+        assertEquals(0, noParent.rotationDeg());
+        assertTrue(noParent.flipX() && noParent.flipY(), "the mirror the file records");
     }
 }
