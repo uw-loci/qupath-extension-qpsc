@@ -21,7 +21,9 @@ import qupath.ext.qpsc.acquisition.AcquisitionConfigurationBuilder;
 import qupath.ext.qpsc.background.BackgroundProfiles;
 import qupath.ext.qpsc.config.MicroscopeConfigManager;
 import qupath.ext.qpsc.model.FlatfieldMethod;
+import qupath.ext.qpsc.model.SampleSetupResult;
 import qupath.ext.qpsc.preferences.PersistentPreferences;
+import qupath.ext.qpsc.preferences.QPPreferenceDialog;
 import qupath.ext.qpsc.ui.style.FxSupport;
 
 /**
@@ -112,6 +114,62 @@ class RawTilesWarningTest {
                 "with background correction switched off in the dialog there is no method to warn about");
     }
 
+    /**
+     * The server ignores a flat-field profile sent with method "none" (raw wins), so QPSC must
+     * never send the two together, and a raw run names no background either.
+     */
+    @Test
+    void aBuiltCommandNeverCarriesNoneTogetherWithABackgroundOrAFlatFieldProfile() throws IOException {
+        boolean savedAfOff = QPPreferenceDialog.getDisableAllAutofocus();
+        String savedProfiles = PersistentPreferences.getFlatfieldProfileFolder();
+        QPPreferenceDialog.setDisableAllAutofocus(true);
+        PersistentPreferences.setFlatfieldProfileFolder(
+                tempDir.resolve("basic_profiles").toString().replace('\\', '/'));
+        try {
+            int rawRuns = 0;
+            int profileRuns = 0;
+            for (FlatfieldMethod chosen : FlatfieldMethod.values()) {
+                for (String modality : List.of("brightfield", "fluorescence", "ppm", "lcpolscope")) {
+                    MicroscopeConfigManager mgr = load(chosen);
+                    String command = AcquisitionConfigurationBuilder.buildConfiguration(
+                                    new SampleSetupResult("s", tempDir.toFile(), modality, "OBJ_DUMMY", "DET_DUMMY"),
+                                    tempDir.resolve("config_Test.yml").toString(),
+                                    modality + "_1",
+                                    "region",
+                                    List.of(),
+                                    tempDir.toString(),
+                                    "s",
+                                    0.5,
+                                    "off")
+                            .commandBuilder()
+                            .wbMode("off")
+                            .buildSocketMessage();
+                    String where = chosen + " / " + modality + ": " + command;
+                    boolean raw = AcquisitionConfigurationBuilder.savesRawTiles(mgr, modality, "DET_DUMMY");
+                    assertEquals(raw, command.contains("--bg-method none") && !"lcpolscope".equals(modality), where);
+                    if (raw) {
+                        rawRuns++;
+                        assertTrue(command.contains("--bg-correction true"), where);
+                        assertFalse(command.contains("--bg-folder"), where);
+                        assertFalse(command.contains("--bg-profile"), where);
+                        assertFalse(command.contains("background_correction"), where);
+                    }
+                    if (command.contains("--flatfield-folder")) {
+                        profileRuns++;
+                    }
+                    if (command.contains("--bg-method none")) {
+                        assertFalse(command.contains("--flatfield-folder"), where);
+                    }
+                }
+            }
+            assertTrue(rawRuns >= 2, "brightfield and fluorescence are raw with background correction chosen");
+            assertTrue(profileRuns >= 1, "fluorescence with a BaSiC profile chosen sends its folder");
+        } finally {
+            QPPreferenceDialog.setDisableAllAutofocus(savedAfOff);
+            PersistentPreferences.setFlatfieldProfileFolder(savedProfiles);
+        }
+    }
+
     private MicroscopeConfigManager load(FlatfieldMethod chosen) throws IOException {
         String base = tempDir.resolve("backgrounds").toString().replace('\\', '/');
         if (!Files.isDirectory(Path.of(base))) {
@@ -134,6 +192,8 @@ class RawTilesWarningTest {
                     type: 'brightfield'
                   ppm:
                     type: 'polarized'
+                  fluorescence:
+                    type: 'fluorescence'
                 hardware:
                   objectives:
                     - id: 'OBJ_DUMMY'
@@ -159,6 +219,9 @@ class RawTilesWarningTest {
                   ppm:
                     enabled: true
                     method: divide
+                  fluorescence:
+                    enabled: true
+                    method: none
                 """.formatted(base));
         MicroscopeConfigManager mgr = MicroscopeConfigManager.getInstance(main.toString());
         mgr.reload(main.toString());
