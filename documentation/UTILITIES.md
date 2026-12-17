@@ -613,8 +613,8 @@ It reads the project's saved alignments and image metadata, and **changes nothin
 
 | Image | Placed by |
 |---|---|
-| Overview (macro) image with a saved slide alignment | the alignment, including any optical flip |
-| "(Camera View)" companion | a mirror to its overview image |
+| Overview (macro) image with a saved slide alignment | the alignment, including any optical flip and the holder rotation of the slide's working image |
+| "(Camera View)" companion | a mirror (and rotation, for a rotated companion) to its overview image |
 | Annotation-driven acquisition | its recorded stage offset and field of view -- the same calculation Propagation Manager uses |
 | Bounding-box acquisition | its saved alignment, or its recorded stage bounds |
 
