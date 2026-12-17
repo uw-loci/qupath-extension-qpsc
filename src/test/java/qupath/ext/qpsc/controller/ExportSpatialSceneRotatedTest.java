@@ -9,12 +9,16 @@ import com.google.gson.reflect.TypeToken;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -47,6 +51,25 @@ class ExportSpatialSceneRotatedTest {
 
     @TempDir
     Path tmp;
+
+    /** An image file left open keeps it locked on Windows, where the project could not be deleted. */
+    @AfterEach
+    void noImageFileIsLeftOpen() throws IOException {
+        Path fds = Path.of("/proc/self/fd");
+        if (!Files.isDirectory(fds)) return;
+        List<String> open = new ArrayList<>();
+        try (Stream<Path> links = Files.list(fds)) {
+            for (Path link : (Iterable<Path>) links::iterator) {
+                try {
+                    Path target = Files.readSymbolicLink(link);
+                    if (target.startsWith(tmp) && target.toString().endsWith(".png")) open.add(target.toString());
+                } catch (IOException gone) {
+                    // the descriptor closed while listing
+                }
+            }
+        }
+        assertEquals(List.of(), open, "image files still open after the test");
+    }
 
     private static int colorAt(int x, int y) {
         return ((x & 0xFF) << 16) | ((y & 0xFF) << 8) | (((x >> 8) << 4) | (y >> 8));

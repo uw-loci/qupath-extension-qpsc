@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory;
 import qupath.ext.qpsc.config.VersionInfo;
 import qupath.ext.qpsc.geometry.ImageFlipHelper;
 import qupath.ext.qpsc.project.NgffSceneBuilder;
+import qupath.ext.qpsc.project.QPProjectFunctions;
 import qupath.ext.qpsc.ui.DialogOwner;
 import qupath.ext.qpsc.ui.UserErrors;
 import qupath.ext.qpsc.utilities.AffineTransformManager;
@@ -410,7 +411,9 @@ public class ExportSpatialSceneWorkflow {
 
         private ServerFacts facts(ProjectImageEntry<BufferedImage> entry) {
             if (facts.containsKey(entry)) return facts.get(entry);
-            try (ImageServer<BufferedImage> server = entry.getServerBuilder().build()) {
+            ImageServer<BufferedImage> server = null;
+            try {
+                server = entry.getServerBuilder().build();
                 ServerFacts f = new ServerFacts(
                         server.getWidth(),
                         server.getHeight(),
@@ -421,6 +424,10 @@ public class ExportSpatialSceneWorkflow {
                 logger.warn("Could not open {} to read its size: {}", entry.getImageName(), e.getMessage());
                 facts.put(entry, null);
                 return null;
+            } finally {
+                // A rotated or mirrored entry wraps the base's reader; closing only the wrapper
+                // leaves the base file open.
+                if (server != null) QPProjectFunctions.closeServerChain(server);
             }
         }
 

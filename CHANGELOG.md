@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Export Spatial Relationships no longer leaves an image file open.** Reading the size of a Camera View image opened the overview image under it and did not close it, so on Windows the file stayed locked until QuPath closed.
+
 - **The Live Viewer says when a snap was saved without the background correction you asked for.** With **Apply background correction** ticked, a snap whose correction failed (backgrounds that no longer match, a missing background image, a refusal from the microscope) was saved uncorrected with only a status-line message that the next frame replaced. A line above the status bar now reads **Last snap saved WITHOUT background correction** with the reason, and stays until a snap is corrected or you snap with the option off. Tests: `SnapCorrectionNoticeTest`.
 
 - **Export Spatial Relationships now includes slides acquired on a rotated holder position** (the 4-slide vertical holder). The rotated Camera View image and the slide's alignment were left out with "rotated frames are not exported yet"; they are now written with the rotation and mirror included. A slide that has working images in more than one orientation, one of them rotated, is still left out, with the reason in the file. Test: `ExportSpatialSceneRotatedTest`.
