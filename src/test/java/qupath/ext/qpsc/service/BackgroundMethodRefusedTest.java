@@ -18,6 +18,8 @@ import qupath.ext.qpsc.service.microscope.MicroscopeSocketClient;
  */
 class BackgroundMethodRefusedTest {
 
+    private static final String CONFIG_FOR_TEST = "config_Test.yml";
+
     private static AcquisitionCommandBuilder builder() {
         return AcquisitionCommandBuilder.builder()
                 .yamlPath("config.yml")
@@ -93,6 +95,10 @@ class BackgroundMethodRefusedTest {
 
     @Test
     void aServerRefusalOfACorrectedSnapCarriesTheServersText() throws Exception {
+        // The auxiliary connection sends the configured path first; a machine with none set
+        // (CI) would stop there.
+        String savedConfig = qupath.ext.qpsc.preferences.QPPreferenceDialog.getMicroscopeConfigFileProperty();
+        qupath.ext.qpsc.preferences.QPPreferenceDialog.setMicroscopeConfigFileProperty(CONFIG_FOR_TEST);
         try (ServerSocket listener = new ServerSocket(0)) {
             Thread server = new Thread(() -> {
                 try (Socket s = listener.accept()) {
@@ -120,6 +126,8 @@ class BackgroundMethodRefusedTest {
                     () -> client.getCorrectedFrame("bg", "divide", null));
             assertFalse(String.valueOf(e.getMessage()).isBlank(), "the server's reply is the reason");
             assertTrue(e.getMessage().startsWith("F"), e.getMessage());
+        } finally {
+            qupath.ext.qpsc.preferences.QPPreferenceDialog.setMicroscopeConfigFileProperty(savedConfig);
         }
     }
 }
