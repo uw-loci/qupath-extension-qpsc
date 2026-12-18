@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Go to Centroid from the overview image reaches the tissue on a slide aligned in a rotated holder position.** With the unrotated overview image open and an alignment made on its rotated Camera View image (the 4-slide vertical holder), the stage was sent to the mirrored position without the rotation. For alignments saved from now on, which record the image they were made on, the move goes through that image's rotation and mirror, from the overview image or from another Camera View image. Alignments saved earlier behave as before; save the alignment again to get the fix. Test: `CentroidAlignmentFrameTest`.
+
 - **An objective nobody can name is no longer guessed.** When the microscope did not answer, no objective was selected for the session and `microscope.objective_in_use` was not set, the first objective in the hardware list was used (with a warning in the log), and its exposures and autofocus settings were applied whatever was mounted. Now nothing is assumed: the Live Viewer and Test Autofocus say they could not determine the objective, the refocus after an Auto-Align move is skipped, alignment's PPM imaging state reports that the objective is not known, and a Z-stack or time-lapse runs without per-objective white balance and records no pixel size. Test: `MountedHardwareSourceTest`.
 
 - **Acquire from Existing Image shows no tile, time or storage estimate when the open image has no pixel size.** It computed them with 1 um per pixel. Test: `ExistingImageAcquisitionControllerTest`.

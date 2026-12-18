@@ -5071,24 +5071,18 @@ public class StageControlPanel extends VBox {
                     boolean entryIsFlippedSibling =
                             openEntry != null && qupath.ext.qpsc.utilities.ImageMetadataManager.isCameraView(openEntry);
 
-                    if (raw != null
-                            && alignFlipX != null
-                            && alignFlipY != null
-                            && (alignFlipX || alignFlipY)
-                            && !entryIsFlippedSibling) {
-                        int w = gui.getImageData().getServer().getWidth();
-                        int h = gui.getImageData().getServer().getHeight();
-                        AffineTransform flip = qupath.ext.qpsc.controller.ForwardPropagationWorkflow.createFlip(
-                                alignFlipX, alignFlipY, w, h);
-                        AffineTransform composed = new AffineTransform(raw);
-                        composed.concatenate(flip);
-                        transform = composed;
-                        logger.debug(
-                                "Move-to-Centroid: baked alignment flip ({}, {}) into transform for unflipped base",
+                    if (raw != null) {
+                        transform = alignmentForOpenEntry(
+                                raw,
                                 alignFlipX,
-                                alignFlipY);
-                    } else {
-                        transform = raw;
+                                alignFlipY,
+                                withFrame != null ? withFrame.getWorkingEntry() : null,
+                                openEntry != null ? openEntry.getID() : null,
+                                entryIsFlippedSibling,
+                                qupath.ext.qpsc.utilities.ImageMetadataManager.getRotationDeg(openEntry),
+                                qupath.ext.qpsc.utilities.ImageMetadataManager.bakedParity(openEntry),
+                                gui.getImageData().getServer().getWidth(),
+                                gui.getImageData().getServer().getHeight());
                     }
 
                     if (transform != null) {
@@ -5120,6 +5114,75 @@ public class StageControlPanel extends VBox {
             logger.error("Failed to move to object centroid: {}", ex.getMessage(), ex);
             centroidStatus.setText("Error: " + ex.getMessage());
         }
+    }
+
+    /**
+     * A slide alignment as a transform from the open entry's pixels to stage microns.
+     *
+     * @param raw the saved transform, from the pixels of the entry it was built on
+     * @param alignFlipX the mirror the file records, X axis; may be null
+     * @param alignFlipY the mirror the file records, Y axis; may be null
+     * @param recorded the entry the file records, or null for an older file
+     * @param openEntryId project id of the open entry; may be null
+     * @param openIsCameraView whether the open entry is a Camera View companion
+     * @param openRotationDeg rotation baked into the open entry
+     * @param openParity mirror baked into the open entry
+     * @param openW open entry width in pixels
+     * @param openH open entry height in pixels
+     */
+    static AffineTransform alignmentForOpenEntry(
+            AffineTransform raw,
+            Boolean alignFlipX,
+            Boolean alignFlipY,
+            AffineTransformManager.WorkingEntry recorded,
+            String openEntryId,
+            boolean openIsCameraView,
+            int openRotationDeg,
+            boolean[] openParity,
+            int openW,
+            int openH) {
+        if (recorded != null) {
+            // The file says which entry it was built on: go from the open entry to the base,
+            // then to that entry (rotation and mirror), then through the saved transform.
+            if (recorded.id().equals(openEntryId)) {
+                return raw;
+            }
+            boolean swap = openRotationDeg == 90 || openRotationDeg == 270;
+            int baseW = swap ? openH : openW;
+            int baseH = swap ? openW : openH;
+            AffineTransform openToWorking;
+            try {
+                openToWorking = qupath.ext.qpsc.controller.PropagationMapping.baseToWorking(
+                                openRotationDeg, openParity[0], openParity[1], baseW, baseH)
+                        .createInverse();
+            } catch (java.awt.geom.NoninvertibleTransformException e) {
+                throw new IllegalStateException("The open entry's rotation and mirror cannot be inverted", e);
+            }
+            openToWorking.preConcatenate(qupath.ext.qpsc.controller.PropagationMapping.baseToWorking(
+                    recorded.rotationDeg(), recorded.flipX(), recorded.flipY(), baseW, baseH));
+            AffineTransform composed = new AffineTransform(raw);
+            composed.concatenate(openToWorking);
+            logger.info(
+                    "Move-to-Centroid: the alignment was built on '{}' (rotation {}, mirror {}/{}); converting"
+                            + " from the open entry",
+                    recorded.name(),
+                    recorded.rotationDeg(),
+                    recorded.flipX(),
+                    recorded.flipY());
+            return composed;
+        }
+        if (alignFlipX != null && alignFlipY != null && (alignFlipX || alignFlipY) && !openIsCameraView) {
+            AffineTransform flip = qupath.ext.qpsc.controller.ForwardPropagationWorkflow.createFlip(
+                    alignFlipX, alignFlipY, openW, openH);
+            AffineTransform composed = new AffineTransform(raw);
+            composed.concatenate(flip);
+            logger.debug(
+                    "Move-to-Centroid: baked alignment flip ({}, {}) into transform for unflipped base",
+                    alignFlipX,
+                    alignFlipY);
+            return composed;
+        }
+        return raw;
     }
 
     private void moveToStagePosition(double targetX, double targetY) {
