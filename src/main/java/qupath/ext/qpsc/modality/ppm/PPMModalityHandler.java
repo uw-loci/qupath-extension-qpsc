@@ -221,6 +221,10 @@ public class PPMModalityHandler implements ModalityHandler {
             throw new IllegalStateException("no 'uncrossed' angle configured for PPM");
         }
 
+        if (objective == null || objective.isBlank()) {
+            throw new IllegalStateException("the mounted objective is not known, so its uncrossed exposure cannot"
+                    + " be looked up -- connect the microscope or select the objective for this session");
+        }
         // The same per-angle preset the Live Viewer's "Uncrossed" button applies.
         String perAngle = qupath.ext.qpsc.model.WbMode.PER_ANGLE.getProtocolName();
         var exposures = mgr.getModalityExposures(modality, objective, detector, perAngle);

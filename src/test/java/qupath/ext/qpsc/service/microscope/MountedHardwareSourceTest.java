@@ -1,6 +1,8 @@
 package qupath.ext.qpsc.service.microscope;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,5 +37,21 @@ class MountedHardwareSourceTest {
         // RegisterObjectiveWorkflow matches a pixel size it has already read, to tell the user
         // the objective exists; it does not resolve the mounted hardware.
         assertEquals(List.of("MountedHardware.java", "RegisterObjectiveWorkflow.java"), callers);
+    }
+
+    /**
+     * With no answer from the microscope, no session selection and no objective_in_use, the
+     * objective is unknown. The first objective in the hardware list is not an answer: its
+     * exposures applied at another magnification saturate the camera.
+     */
+    @Test
+    void anObjectiveNobodyCanNameIsUnknown() throws IOException {
+        assertNull(MountedHardware.fromConfig(null));
+        assertNull(MountedHardware.fromConfig(""));
+        assertEquals(
+                "LOCI_OBJECTIVE_OLYMPUS_20X_POL_001", MountedHardware.fromConfig("LOCI_OBJECTIVE_OLYMPUS_20X_POL_001"));
+        String source =
+                Files.readString(Path.of("src/main/java/qupath/ext/qpsc/service/microscope/MountedHardware.java"));
+        assertFalse(source.contains("getHardwareObjectives"), "the hardware list is not consulted for a guess");
     }
 }

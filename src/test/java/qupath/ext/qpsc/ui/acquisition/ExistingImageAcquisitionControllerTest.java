@@ -313,4 +313,10 @@ class ExistingImageAcquisitionControllerTest {
         assertTrue(config.perAngleWhiteBalance());
         assertEquals("per_angle", config.wbMode());
     }
+
+    @Test
+    @DisplayName("The preview has no pixel size, not 1.0 um, when no image is open")
+    void previewPixelSizeIsUnknownWithoutAnImage() {
+        assertTrue(Double.isNaN(ExistingImageAcquisitionController.previewPixelSizeUm(null)));
+    }
 }

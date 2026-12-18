@@ -155,6 +155,20 @@ public class ExistingImageAcquisitionController {
             boolean saveRawTiles) {}
 
     /**
+     * The open image's pixel size for the acquisition preview.
+     *
+     * @param imageData the image open in the viewer; may be null
+     * @return microns per pixel, or NaN when there is no image or it has no pixel size
+     */
+    static double previewPixelSizeUm(qupath.lib.images.ImageData<?> imageData) {
+        if (imageData == null) {
+            return Double.NaN;
+        }
+        double um = imageData.getServer().getPixelCalibration().getAveragedPixelSizeMicrons();
+        return Double.isFinite(um) && um > 0 ? um : Double.NaN;
+    }
+
+    /**
      * Shows the consolidated acquisition dialog.
      *
      * @param defaultSampleName Default sample name (typically from current image)
@@ -1771,12 +1785,15 @@ public class ExistingImageAcquisitionController {
                 double fovXUm = fov[0];
                 double fovYUm = fov[1];
 
-                // Get image pixel size to convert annotation bounds from pixels to microns
-                double imagePixelSize = 1.0; // Default if no image
+                // Image pixel size, to convert annotation bounds from pixels to microns
                 QuPathGUI gui = QuPathGUI.getInstance();
-                if (gui != null && gui.getImageData() != null) {
-                    imagePixelSize =
-                            gui.getImageData().getServer().getPixelCalibration().getAveragedPixelSizeMicrons();
+                double imagePixelSize = previewPixelSizeUm(gui == null ? null : gui.getImageData());
+                if (Double.isNaN(imagePixelSize)) {
+                    logger.debug("Acquisition preview: no open image with a pixel size; no estimate shown");
+                    previewTilesLabel.setText("-- (image pixel size not available)");
+                    previewTimeLabel.setText("--");
+                    previewStorageLabel.setText("--");
+                    return;
                 }
 
                 // Calculate actual tile count from annotation bounds

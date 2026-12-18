@@ -1,7 +1,5 @@
 package qupath.ext.qpsc.service.microscope;
 
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -18,8 +16,8 @@ import qupath.ext.qpsc.state.ObjectiveState;
  * <p>{@link #detect()} asks the microscope: the pixel size Micro-Manager reports is matched
  * against the configured per-(objective, detector) pixel sizes, which is how the server resolves
  * the objective too. {@link #currentObjective} adds the fallback for when the microscope cannot
- * say: the objective selected for this session, then {@code microscope.objective_in_use}, then
- * (with a WARN) the first objective in the config.
+ * say: the objective selected for this session, then {@code microscope.objective_in_use}. When
+ * none of them answers it returns null; it never guesses.
  */
 public final class MountedHardware {
 
@@ -139,42 +137,32 @@ public final class MountedHardware {
             return selected;
         }
 
+        String objectiveInUse = null;
         try {
-            // getString rather than walking getAllConfig() by hand: the raw-map read needed an
-            // unchecked cast to Map<String, Object>, which is a cast the compiler cannot verify
-            // and one that would have thrown at runtime if the key ever held a scalar. The
-            // typed accessor does the same lookup and returns null for anything that is not a
-            // string, which is what every branch here wanted anyway.
-            String objectiveInUse = configManager.getString("microscope", "objective_in_use");
-            if (objectiveInUse != null && !objectiveInUse.isEmpty()) {
-                logger.info("Objective resolved as {} from microscope.objective_in_use", objectiveInUse);
-                return objectiveInUse;
-            }
-
-            // 3. Last resort, and a genuinely dangerous answer -- hence WARN, not INFO. It is
-            //    a GUESS with no evidence behind it, and the callers feed it straight into
-            //    per-objective exposure tables. On PPM the first entry is the 10x, whose
-            //    uncrossed exposure is ~4x the 20x one: applying it at 20x saturates the
-            //    sensor and autofocus then reports "99.4% of pixels saturated" three steps
-            //    later, with nothing pointing back here.
-            List<Map<String, Object>> hardwareObjectives = configManager.getHardwareObjectives();
-            if (!hardwareObjectives.isEmpty()) {
-                Object objectiveId = hardwareObjectives.get(0).get("id");
-                if (objectiveId != null) {
-                    logger.warn(
-                            "GUESSING objective '{}' -- it is simply the first in the hardware list. "
-                                    + "MicroManager could not be asked, no objective is selected for this session, "
-                                    + "and microscope.objective_in_use is not set. Per-objective exposures and "
-                                    + "autofocus settings will be wrong if this is not what is mounted.",
-                            objectiveId);
-                    return objectiveId.toString();
-                }
-            }
-
+            objectiveInUse = configManager.getString("microscope", "objective_in_use");
         } catch (Exception e) {
             logger.error("Error reading current objective from config", e);
         }
+        String objective = fromConfig(objectiveInUse);
+        if (objective == null) {
+            logger.warn("The mounted objective is not known: the microscope could not be asked, no objective is"
+                    + " selected for this session and microscope.objective_in_use is not set. Nothing is assumed;"
+                    + " steps that need the objective report it.");
+        }
+        return objective;
+    }
 
+    /**
+     * The objective the config names as in use.
+     *
+     * @param objectiveInUse the value of microscope.objective_in_use; may be null or empty
+     * @return that objective, or null when the config does not say
+     */
+    static String fromConfig(String objectiveInUse) {
+        if (objectiveInUse != null && !objectiveInUse.isEmpty()) {
+            logger.info("Objective resolved as {} from microscope.objective_in_use", objectiveInUse);
+            return objectiveInUse;
+        }
         return null;
     }
 }

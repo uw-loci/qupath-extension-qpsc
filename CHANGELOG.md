@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An objective nobody can name is no longer guessed.** When the microscope did not answer, no objective was selected for the session and `microscope.objective_in_use` was not set, the first objective in the hardware list was used (with a warning in the log), and its exposures and autofocus settings were applied whatever was mounted. Now nothing is assumed: the Live Viewer and Test Autofocus say they could not determine the objective, the refocus after an Auto-Align move is skipped, alignment's PPM imaging state reports that the objective is not known, and a Z-stack or time-lapse runs without per-objective white balance and records no pixel size. Test: `MountedHardwareSourceTest`.
+
+- **Acquire from Existing Image shows no tile, time or storage estimate when the open image has no pixel size.** It computed them with 1 um per pixel. Test: `ExistingImageAcquisitionControllerTest`.
+
 - **Export Spatial Relationships no longer leaves an image file open.** Reading the size of a Camera View image opened the overview image under it and did not close it, so on Windows the file stayed locked until QuPath closed.
 
 - **The Live Viewer says when a snap was saved without the background correction you asked for.** With **Apply background correction** ticked, a snap whose correction failed (backgrounds that no longer match, a missing background image, a refusal from the microscope) was saved uncorrected with only a status-line message that the next frame replaced. A line above the status bar now reads **Last snap saved WITHOUT background correction** with the reason, and stays until a snap is corrected or you snap with the option off. Tests: `SnapCorrectionNoticeTest`.

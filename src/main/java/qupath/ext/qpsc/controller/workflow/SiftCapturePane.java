@@ -457,6 +457,11 @@ class SiftCapturePane extends VBox {
         try {
             var mgr = qupath.ext.qpsc.config.MicroscopeConfigManager.getInstance(configPath);
             String objective = MountedHardware.currentObjective(mgr);
+            if (objective == null) {
+                logger.warn("Post-SIFT refocus skipped: the mounted objective is not known; capturing at the"
+                        + " position SIFT left");
+                return;
+            }
             String outputPath = qupath.ext.qpsc.controller.TestAutofocusWorkflow.getDefaultOutputPath();
             SweepAutofocusRunner.SweepResult sweep;
             // Cancel on the Live Viewer's Autofocus button and in the Autofocus window; without it
