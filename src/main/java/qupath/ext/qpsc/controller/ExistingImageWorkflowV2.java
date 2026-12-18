@@ -1625,6 +1625,7 @@ public class ExistingImageWorkflowV2 {
             state.enableWhiteBalance = config.enableWhiteBalance();
             state.perAngleWhiteBalance = config.perAngleWhiteBalance();
             state.wbMode = config.wbMode();
+            state.saveRawTiles = config.saveRawTiles();
 
             // Store stitched-output grouping (channel split + organization).
             state.splitChannelIds = config.splitChannelIds() == null ? java.util.Set.of() : config.splitChannelIds();
@@ -3885,6 +3886,8 @@ public class ExistingImageWorkflowV2 {
         public boolean enableWhiteBalance = true;
         public boolean perAngleWhiteBalance = false;
         public String wbMode = "per_angle";
+        /** The dialog's "Save raw tiles" choice for this run: no flat-field correction. */
+        public boolean saveRawTiles;
 
         // Stitched-output grouping: channel ids to write as their own file, and
         // the overall organization. Default: merge all into one combined file.

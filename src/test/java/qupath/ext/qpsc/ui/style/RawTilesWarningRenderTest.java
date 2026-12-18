@@ -27,8 +27,9 @@ class RawTilesWarningRenderTest {
         FxSupport.startToolkit();
     }
 
-    static Region pane() {
-        DialogPane pane = RawTilesWarning.buildDialog("Fluorescence_20x").getDialogPane();
+    static Region pane(boolean fromDialog) {
+        DialogPane pane =
+                RawTilesWarning.buildDialog("Fluorescence_20x", fromDialog).getDialogPane();
         Parent parent = pane.getParent();
         if (parent instanceof Pane p) {
             p.getChildren().remove(pane);
@@ -46,9 +47,12 @@ class RawTilesWarningRenderTest {
     void theDialogPassesTheAuditInBothThemes() throws Exception {
         try {
             for (Theme t : Theme.values()) {
-                QpscStyleRenderTest.Result r = QpscStyleRenderTest.render("raw_tiles_warning", s -> pane(), t, 568, 0);
-                assertEquals(List.of(), r.offenders(), "raw tiles warning, " + t);
-                assertEquals(List.of(), r.under(), "raw tiles warning contrast, " + t);
+                for (boolean fromDialog : new boolean[] {false, true}) {
+                    String name = fromDialog ? "raw_tiles_warning_ticked" : "raw_tiles_warning";
+                    QpscStyleRenderTest.Result r = QpscStyleRenderTest.render(name, s -> pane(fromDialog), t, 568, 0);
+                    assertEquals(List.of(), r.offenders(), name + ", " + t);
+                    assertEquals(List.of(), r.under(), name + " contrast, " + t);
+                }
             }
         } finally {
             fx(() -> {

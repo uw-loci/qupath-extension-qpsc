@@ -753,12 +753,14 @@ public class AcquisitionManager {
                 return null;
             }
             // Method "none": the tiles are saved raw; the operator confirms first.
-            if (!qupath.ext.qpsc.ui.background.RawTilesWarning.confirm(cfg, modality, detector)) {
+            if (!qupath.ext.qpsc.ui.background.RawTilesWarning.confirm(cfg, modality, detector, state.saveRawTiles)) {
                 return null;
             }
             // Only relevant when flat-field correction will actually run for this
             // modality/detector; otherwise there is no reference to be stale against.
-            if (!AcquisitionConfigurationBuilder.isBackgroundCorrectionEffectivelyEnabled(cfg, modality, detector)) {
+            if (AcquisitionConfigurationBuilder.savesRawTiles(cfg, modality, detector, state.saveRawTiles)
+                    || !AcquisitionConfigurationBuilder.isBackgroundCorrectionEffectivelyEnabled(
+                            cfg, modality, detector)) {
                 return angleExposures;
             }
             String bgBaseFolder = cfg.getBackgroundProfileFolder();
@@ -1199,7 +1201,8 @@ public class AcquisitionManager {
                                 state.sample.projectsFolder().getAbsolutePath(),
                                 actualSampleName, // Use actual sample name from project folder
                                 WSI_pixelSize_um,
-                                state.wbMode);
+                                state.wbMode,
+                                state.saveRawTiles);
 
                 // Apply user's explicit white balance mode choice (required)
                 if (state.wbMode != null) {

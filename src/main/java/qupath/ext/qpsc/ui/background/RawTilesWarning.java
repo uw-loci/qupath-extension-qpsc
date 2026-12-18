@@ -27,6 +27,17 @@ public final class RawTilesWarning {
     private static final Logger logger = LoggerFactory.getLogger(RawTilesWarning.class);
 
     static final String TITLE = "Raw Tiles - No Flat-Field Correction";
+
+    /** The acquisition dialog's per-run choice, as its checkbox reads. */
+    public static final String CHECKBOX_TEXT = "Save raw tiles (no flat-field correction)";
+
+    /** The tooltip of that checkbox. */
+    public static final String CHECKBOX_TOOLTIP = "Unusual. Saves every tile of this run as the camera delivers it:\n"
+            + "no background image and no flat-field profile is applied.\n"
+            + "Corrected tiles are the recommended output; tick this only if you need the raw data.\n"
+            + "You are asked to confirm before the run starts. The box is unticked each time this\n"
+            + "window opens.";
+
     static final ButtonType PROCEED = new ButtonType("Acquire Raw Tiles", ButtonBar.ButtonData.OTHER);
     static final ButtonType CANCEL = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
 
@@ -39,14 +50,19 @@ public final class RawTilesWarning {
      * @param cfg config manager for the active microscope
      * @param modality base modality name
      * @param detector detector id in use
+     * @param requestedForRun the acquisition dialog's "Save raw tiles" choice for this run
      * @return true to go on (not a raw run, confirmed, or unattended); false when canceled
      */
-    public static boolean confirm(MicroscopeConfigManager cfg, String modality, String detector) {
+    public static boolean confirm(
+            MicroscopeConfigManager cfg, String modality, String detector, boolean requestedForRun) {
+        boolean fromDialog = requestedForRun
+                && !qupath.ext.qpsc.modality.ModalityRegistry.getHandler(modality)
+                        .reconstructsFromBackground();
         return confirm(
-                AcquisitionConfigurationBuilder.savesRawTiles(cfg, modality, detector),
+                AcquisitionConfigurationBuilder.savesRawTiles(cfg, modality, detector, requestedForRun),
                 modality,
                 AutoAdvanceController::isArmed,
-                RawTilesWarning::ask);
+                m -> ask(m, fromDialog));
     }
 
     /**
@@ -60,10 +76,7 @@ public final class RawTilesWarning {
         if (!rawTiles) {
             return true;
         }
-        logger.warn(
-                "{}: background correction method is 'none'; this acquisition saves RAW tiles with no"
-                        + " flat-field correction",
-                modality);
+        logger.warn("{}: this acquisition saves RAW tiles with no flat-field correction", modality);
         if (unattended.getAsBoolean()) {
             logger.warn("Automatic batch: acquiring raw, uncorrected tiles without asking");
             return true;
@@ -77,24 +90,34 @@ public final class RawTilesWarning {
         return proceed;
     }
 
-    /** The message body for a modality. */
-    static String message(String modality) {
-        return "The background correction method for " + modality + " is 'none' (background_correction."
-                + modality + ".method in the imageprocessing config).\n\n"
+    /**
+     * The message body for a modality.
+     *
+     * @param fromDialog true when the operator ticked "Save raw tiles" for this run, false when
+     *     the imageprocessing config's method is "none"
+     */
+    static String message(String modality, boolean fromDialog) {
+        return (fromDialog
+                        ? "\"" + CHECKBOX_TEXT + "\" is ticked for this " + modality + " acquisition.\n\n"
+                        : "The background correction method for " + modality + " is 'none' (background_correction."
+                                + modality + ".method in the imageprocessing config).\n\n")
                 + "Every tile of this acquisition will be saved as the camera delivers it. No background"
                 + " image and no flat-field profile is applied, so uneven illumination, vignetting and"
                 + " dust on the optics stay in the tiles and show as a grid in the stitched image.\n\n"
                 + "This is NOT recommended. Proceed only if you know you need raw data.\n\n"
-                + "To get corrected tiles, cancel and set the method to 'divide'.";
+                + (fromDialog
+                        ? "To get corrected tiles, cancel and untick the box."
+                        : "To get corrected tiles, cancel and set the method to 'divide'.");
     }
 
     /**
      * Builds the confirmation. Cancel is the default button, so Enter starts nothing. FX thread.
      *
      * @param modality base modality name, shown in the text
+     * @param fromDialog true when the operator ticked "Save raw tiles" for this run
      */
-    public static Dialog<ButtonType> buildDialog(String modality) {
-        Label body = new Label(message(modality));
+    public static Dialog<ButtonType> buildDialog(String modality, boolean fromDialog) {
+        Label body = new Label(message(modality, fromDialog));
         body.setWrapText(true);
         body.setMaxWidth(520);
         Dialog<ButtonType> dialog = Dialogs.builder()
@@ -111,18 +134,15 @@ public final class RawTilesWarning {
         return dialog;
     }
 
-    private static boolean ask(String modality) {
+    private static boolean ask(String modality, boolean fromDialog) {
         if (Platform.isFxApplicationThread()) {
-            return buildDialog(modality).showAndWait().filter(PROCEED::equals).isPresent();
+            return askOnFx(modality, fromDialog);
         }
         AtomicBoolean proceed = new AtomicBoolean(false);
         CountDownLatch latch = new CountDownLatch(1);
         Platform.runLater(() -> {
             try {
-                proceed.set(buildDialog(modality)
-                        .showAndWait()
-                        .filter(PROCEED::equals)
-                        .isPresent());
+                proceed.set(askOnFx(modality, fromDialog));
             } finally {
                 latch.countDown();
             }
@@ -134,5 +154,12 @@ public final class RawTilesWarning {
             return false;
         }
         return proceed.get();
+    }
+
+    private static boolean askOnFx(String modality, boolean fromDialog) {
+        return buildDialog(modality, fromDialog)
+                .showAndWait()
+                .filter(PROCEED::equals)
+                .isPresent();
     }
 }

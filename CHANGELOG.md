@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Save raw tiles (no flat-field correction)**, a box in the Hardware Configuration section of Bounded Acquisition and Acquire from Existing Image. Ticked, that one run saves every tile as the camera delivers it, with no background image and no flat-field profile; you confirm in the **Raw Tiles - No Flat-Field Correction** window first (Cancel is the default). The box is unticked every time the window opens and is not remembered, so a raw run no longer needs an edit of the microscope's config. Not offered for LC-PolScope or in the Z-Stack / Time-Lapse window. Needs the matching microscope server. Tests: `RawTilesWarningTest`, `AcquisitionDialogRenderTest`.
+
 ### Changed
 
 - **A slide's saved alignment now records which image it was made on.** The alignment file gains a `workingEntry` object (the image's project id and name, its rotation and its mirror). Export Spatial Relationships uses it, so a slide that has working images in more than one orientation (for example used on the 4-slide vertical holder and on a flat holder) is exported, and Propagation Manager's alignment route reads the orientation from it. Alignment files saved earlier load unchanged; for those the mixed-orientation slide is still left out, and the reason now says that saving the alignment again fixes it. Tests: `AlignmentWorkingEntryTest`, `ExportSpatialSceneRotatedTest`.

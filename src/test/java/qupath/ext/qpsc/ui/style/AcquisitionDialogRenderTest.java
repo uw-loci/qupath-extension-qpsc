@@ -182,6 +182,60 @@ class AcquisitionDialogRenderTest {
         }
     }
 
+    /**
+     * "Save raw tiles" is a choice for one run: every dialog opens with it unticked, whatever
+     * the last one was left at, and it is not offered for LC-PolScope.
+     */
+    @org.junit.jupiter.api.Test
+    void saveRawTilesIsUntickedOnEveryOpenAndNotOfferedForLcPolScope() throws Exception {
+        for (boolean bounded : new boolean[] {true, false}) {
+            Object first = settledBuilder(bounded, "brightfield");
+            Method chosen = first.getClass().getSuperclass().getDeclaredMethod("saveRawTilesChosen");
+            chosen.setAccessible(true);
+            javafx.scene.control.CheckBox box =
+                    (javafx.scene.control.CheckBox) fx(() -> field(first, "saveRawTilesBox"));
+            assertEquals("Save raw tiles (no flat-field correction)", box.getText());
+            assertEquals(true, box.isVisible(), "offered for brightfield");
+            assertEquals(false, fx(() -> chosen.invoke(first)), "unticked when the dialog opens");
+            fx(() -> {
+                box.setSelected(true);
+                return null;
+            });
+            assertEquals(true, fx(() -> chosen.invoke(first)));
+
+            Object second = settledBuilder(bounded, "brightfield");
+            assertEquals(false, fx(() -> chosen.invoke(second)), "the next dialog opens unticked");
+
+            selectModality(first, "lcpolscope");
+            assertEquals(false, box.isVisible(), "not offered for LC-PolScope");
+            assertEquals(false, fx(() -> chosen.invoke(first)), "and not left ticked behind the scenes");
+        }
+    }
+
+    /** A built dialog's builder, with its queued hardware setup done and {@code modality} selected. */
+    static Object settledBuilder(boolean bounded, String modality) throws Exception {
+        Object builder = fx(() -> newBuilder(bounded));
+        fx(() -> build(builder));
+        Thread.sleep(400);
+        FxSupport.flush();
+        selectModality(builder, modality);
+        return builder;
+    }
+
+    @SuppressWarnings("unchecked")
+    static void selectModality(Object builder, String wanted) throws Exception {
+        fx(() -> {
+            javafx.scene.control.ComboBox<String> modalityBox =
+                    (javafx.scene.control.ComboBox<String>) field(builder, "modalityBox");
+            modalityBox.setValue(modalityBox.getItems().stream()
+                    .filter(m -> m.toLowerCase(Locale.ROOT).contains(wanted))
+                    .findFirst()
+                    .orElseThrow());
+            return null;
+        });
+        FxSupport.flush();
+    }
+
     /** Renders every rail section of one dialog at one width and returns what the audit found. */
     static List<String> audit(String name, boolean bounded, Theme theme, double w, double h) throws Exception {
         Object builder = fx(() -> newBuilder(bounded));
@@ -213,9 +267,13 @@ class AcquisitionDialogRenderTest {
                 shots.add(new String[] {m, "Modality-Specific Options"});
                 shots.add(new String[] {m, "Z-Stack Options"});
             }
+            // The hardware section again with "Save raw tiles" ticked: the correction choice grays out.
+            shots.add(new String[] {modalities.get(0), "Hardware Configuration", "raw-tiles-ticked"});
             longHardwareNames(builder);
+            javafx.scene.control.CheckBox rawBox = (javafx.scene.control.CheckBox) field(builder, "saveRawTilesBox");
             for (String[] shot : shots) {
                 modalityBox.setValue(shot[0]);
+                rawBox.setSelected(shot.length > 2);
                 SectionRail.Section s = rail.getSections().stream()
                         .filter(x -> x.titleProperty().get().equals(shot[1]))
                         .findFirst()
@@ -233,6 +291,7 @@ class AcquisitionDialogRenderTest {
                 String section = s.titleProperty().get();
                 String tag = name + "_" + shot[0].toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "-") + "_"
                         + section.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", "-") + "_"
+                        + (shot.length > 2 ? shot[2] + "_" : "")
                         + theme.name().toLowerCase(Locale.ROOT) + "_" + (int) w + "x" + (int) h;
                 FxSupport.writePng(img, FxSupport.renderDir().resolve(tag + ".png"));
                 for (String f : StyleAudit.scan(pane, w)) {

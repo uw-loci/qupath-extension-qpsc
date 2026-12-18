@@ -95,7 +95,8 @@ public final class BackgroundIlluminationCheck {
         if (cfg == null || baseModality == null || objective == null || detector == null || bgBaseFolder == null) {
             return true;
         }
-        if (qupath.ext.qpsc.acquisition.AcquisitionConfigurationBuilder.savesRawTiles(cfg, baseModality, detector)) {
+        if (qupath.ext.qpsc.acquisition.AcquisitionConfigurationBuilder.savesRawTiles(
+                cfg, baseModality, detector, false)) {
             // Raw tiles: no background is applied, so none can be stale.
             return true;
         }

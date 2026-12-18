@@ -101,6 +101,7 @@ abstract class AcquisitionDialogBuilder<R> {
     protected ComboBox<String> wbModeComboBox;
     private BackgroundProfileSelector backgroundProfileSelector;
     private FlatfieldMethodSelector flatfieldSelector;
+    private CheckBox saveRawTilesBox;
 
     // Modality panel. The subclass creates modalityContent in its advanced section.
     protected ModalityHandler.BoundingBoxUI modalityUI;
@@ -431,6 +432,16 @@ abstract class AcquisitionDialogBuilder<R> {
             flatfieldSelector.refresh(modality, detector);
             refreshBackgroundStatusVisibility();
         }
+        if (saveRawTilesBox != null) {
+            // Not offered where the background is part of the image itself (LC-PolScope).
+            boolean offered = modality != null && handler != null && !handler.reconstructsFromBackground();
+            if (!offered) {
+                saveRawTilesBox.setSelected(false);
+            }
+            saveRawTilesBox.setVisible(offered);
+            saveRawTilesBox.setManaged(offered);
+            refreshRawTilesState();
+        }
 
         if (backgroundProfileSelector != null) {
             String objectiveDisplay = objectiveBox.getValue();
@@ -440,6 +451,18 @@ abstract class AcquisitionDialogBuilder<R> {
 
         logger.debug(
                 "White balance visibility updated: JAI={}, modalityWB={}, visible={}", isJAI, modalityUsesWb, showWb);
+    }
+
+    /** Whether "Save raw tiles" is ticked for this run. */
+    protected boolean saveRawTilesChosen() {
+        return saveRawTilesBox != null && saveRawTilesBox.isVisible() && saveRawTilesBox.isSelected();
+    }
+
+    /** A raw run uses no correction, so the correction choice is grayed out while the box is ticked. */
+    private void refreshRawTilesState() {
+        if (flatfieldSelector != null) {
+            flatfieldSelector.setDisable(saveRawTilesChosen());
+        }
     }
 
     /** "No background profile" means nothing to a run that does not use backgrounds. */
@@ -611,6 +634,13 @@ abstract class AcquisitionDialogBuilder<R> {
         // background correction into the WB mode selector.
         flatfieldSelector = new FlatfieldMethodSelector(this::refreshBackgroundStatusVisibility);
         grid.add(flatfieldSelector, 0, row, 2, 1);
+        row++;
+
+        // This run only: no flat-field correction at all. Unticked on every open, never saved.
+        saveRawTilesBox = new CheckBox(qupath.ext.qpsc.ui.background.RawTilesWarning.CHECKBOX_TEXT);
+        saveRawTilesBox.setTooltip(new Tooltip(qupath.ext.qpsc.ui.background.RawTilesWarning.CHECKBOX_TOOLTIP));
+        saveRawTilesBox.selectedProperty().addListener((obs, was, now) -> refreshRawTilesState());
+        grid.add(saveRawTilesBox, 0, row, 2, 1);
         row++;
 
         addHardwareRows(grid, row);
@@ -2402,7 +2432,8 @@ abstract class AcquisitionDialogBuilder<R> {
                         sample.projectsFolder().getAbsolutePath(),
                         sampleName,
                         pixelSize,
-                        wbMode);
+                        wbMode,
+                        saveRawTilesChosen());
         AcquisitionCommandBuilder cmdBuilder = config.commandBuilder();
         if (wbMode != null) {
             cmdBuilder.wbMode(wbMode);

@@ -78,33 +78,38 @@ public class AcquisitionConfigurationBuilder {
     }
 
     /**
-     * Whether a run with this hardware saves its tiles raw: background correction is in effect
-     * and its configured method is "none", on a modality that does not build its images from
-     * the background.
+     * Whether a run with this hardware saves its tiles raw, on a modality that does not build its
+     * images from the background: the operator asked for it for this run, or background
+     * correction is in effect and its configured method is "none".
      *
      * @param configManager config manager for the active microscope
      * @param baseModality base modality name
      * @param detector detector id in use
-     * @return true if the tiles get no flat-field correction because the config asks for none
+     * @param requestedForRun the acquisition dialog's "Save raw tiles" choice for this run
+     * @return true if the tiles get no flat-field correction on purpose
      */
-    public static boolean savesRawTiles(MicroscopeConfigManager configManager, String baseModality, String detector) {
+    public static boolean savesRawTiles(
+            MicroscopeConfigManager configManager, String baseModality, String detector, boolean requestedForRun) {
         return savesRawTiles(
+                requestedForRun,
                 isBackgroundCorrectionEffectivelyEnabled(configManager, baseModality, detector),
                 configManager.getBackgroundCorrectionMethod(baseModality),
                 ModalityRegistry.getHandler(baseModality).reconstructsFromBackground());
     }
 
     /**
-     * The rule behind {@link #savesRawTiles(MicroscopeConfigManager, String, String)}.
+     * The rule behind {@link #savesRawTiles(MicroscopeConfigManager, String, String, boolean)}.
      *
+     * @param requestedForRun the acquisition dialog's "Save raw tiles" choice for this run
      * @param correctionEnabled whether background correction is in effect for the run
      * @param method the configured background correction method; may be null
      * @param reconstructsFromBackground whether the modality builds its images from the background
      */
-    static boolean savesRawTiles(boolean correctionEnabled, String method, boolean reconstructsFromBackground) {
-        return correctionEnabled
-                && AcquisitionCommandBuilder.BACKGROUND_METHOD_NONE.equals(method)
-                && !reconstructsFromBackground;
+    static boolean savesRawTiles(
+            boolean requestedForRun, boolean correctionEnabled, String method, boolean reconstructsFromBackground) {
+        return !reconstructsFromBackground
+                && (requestedForRun
+                        || (correctionEnabled && AcquisitionCommandBuilder.BACKGROUND_METHOD_NONE.equals(method)));
     }
 
     /**
@@ -214,6 +219,39 @@ public class AcquisitionConfigurationBuilder {
             String sampleName,
             double explicitPixelSize,
             String wbMode) {
+        return buildConfiguration(
+                sample,
+                configFileLocation,
+                acquisitionFolder,
+                regionName,
+                angleExposures,
+                channelExposures,
+                projectsFolder,
+                sampleName,
+                explicitPixelSize,
+                wbMode,
+                false);
+    }
+
+    /**
+     * Channel-aware overload that also carries the dialog's raw tiles choice.
+     *
+     * @param saveRawTiles the acquisition dialog's "Save raw tiles" choice: no flat-field
+     *     correction of any kind for this run; ignored on a modality that builds its images from
+     *     the background
+     */
+    public static AcquisitionConfiguration buildConfiguration(
+            SampleSetupResult sample,
+            String configFileLocation,
+            String acquisitionFolder,
+            String regionName,
+            List<AngleExposure> angleExposures,
+            List<ChannelExposure> channelExposures,
+            String projectsFolder,
+            String sampleName,
+            double explicitPixelSize,
+            String wbMode,
+            boolean saveRawTiles) {
 
         MicroscopeConfigManager configManager = MicroscopeConfigManager.getInstance(configFileLocation);
 
@@ -349,7 +387,10 @@ public class AcquisitionConfigurationBuilder {
             processingSteps.add("debayer");
         }
         boolean rawTiles = savesRawTiles(
-                bgEnabled, bgMethod, ModalityRegistry.getHandler(baseModality).reconstructsFromBackground());
+                saveRawTiles,
+                bgEnabled,
+                bgMethod,
+                ModalityRegistry.getHandler(baseModality).reconstructsFromBackground());
         if (bgEnabled && bgFolder != null && !rawTiles) {
             processingSteps.add("background_correction");
         }
@@ -409,10 +450,12 @@ public class AcquisitionConfigurationBuilder {
         // the server needs no folder.
         if (rawTiles) {
             logger.warn(
-                    "{}: background correction method is 'none'; tiles are saved RAW, with no flat-field"
-                            + " correction (background_correction.{}.method in the imageprocessing config)",
+                    "{}: tiles are saved RAW, with no flat-field correction ({})",
                     baseModality,
-                    baseModality);
+                    saveRawTiles
+                            ? "\"Save raw tiles\" was ticked in the acquisition dialog"
+                            : "background_correction." + baseModality + ".method is 'none' in the imageprocessing"
+                                    + " config");
             acquisitionBuilder.rawTiles();
         } else if (bgEnabled && bgMethod != null && bgFolder != null) {
             // Perform background validation to determine which angles should have correction disabled.
@@ -480,7 +523,8 @@ public class AcquisitionConfigurationBuilder {
             acquisitionBuilder.backgroundCorrection(true, bgMethod, bgFolder, disabledAngles);
             acquisitionBuilder.backgroundProfile(bgProfileId);
         }
-        acquisitionBuilder.flatfieldFolder(flatfieldFolderForRun(configManager, baseModality, objective, detector));
+        acquisitionBuilder.flatfieldFolder(
+                rawTiles ? null : flatfieldFolderForRun(configManager, baseModality, objective, detector));
 
         // Z-stack configuration from persistent preferences
         if (PersistentPreferences.isZStackEnabled()) {

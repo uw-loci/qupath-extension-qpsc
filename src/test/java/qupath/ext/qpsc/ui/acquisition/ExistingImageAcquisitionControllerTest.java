@@ -77,7 +77,8 @@ class ExistingImageAcquisitionControllerTest {
                 java.util.Set.of(),
                 java.util.List.of(),
                 qupath.ext.qpsc.service.OutputFormat.OME_SINGLE,
-                null);
+                null,
+                false);
 
         assertEquals("TestSample", config.sampleName());
         assertEquals(folder, config.projectsFolder());
@@ -108,7 +109,8 @@ class ExistingImageAcquisitionControllerTest {
                 java.util.Set.of(),
                 java.util.List.of(),
                 qupath.ext.qpsc.service.OutputFormat.OME_SINGLE,
-                null);
+                null,
+                false);
 
         assertEquals("BF", config.modality());
         assertEquals("10x", config.objective());
@@ -139,7 +141,8 @@ class ExistingImageAcquisitionControllerTest {
                 java.util.Set.of(),
                 java.util.List.of(),
                 qupath.ext.qpsc.service.OutputFormat.OME_SINGLE,
-                null);
+                null,
+                false);
 
         assertTrue(config.useExistingAlignment());
         assertNull(config.selectedTransform());
@@ -174,7 +177,8 @@ class ExistingImageAcquisitionControllerTest {
                 java.util.Set.of(),
                 java.util.List.of(),
                 qupath.ext.qpsc.service.OutputFormat.OME_SINGLE,
-                null);
+                null,
+                false);
 
         assertNotNull(config.angleOverrides());
         assertEquals(2, config.angleOverrides().size());
@@ -206,7 +210,8 @@ class ExistingImageAcquisitionControllerTest {
                 java.util.Set.of(),
                 java.util.List.of(),
                 qupath.ext.qpsc.service.OutputFormat.OME_SINGLE,
-                null);
+                null,
+                false);
 
         assertTrue(config.isExistingProject());
     }
@@ -235,7 +240,8 @@ class ExistingImageAcquisitionControllerTest {
                 java.util.Set.of(),
                 java.util.List.of(),
                 qupath.ext.qpsc.service.OutputFormat.OME_SINGLE,
-                null);
+                null,
+                false);
 
         assertFalse(config.isExistingProject());
         assertFalse(config.useExistingAlignment());
@@ -267,7 +273,8 @@ class ExistingImageAcquisitionControllerTest {
                 java.util.Set.of(),
                 java.util.List.of(),
                 qupath.ext.qpsc.service.OutputFormat.OME_SINGLE,
-                null);
+                null,
+                false);
 
         assertFalse(manualConfig.useExistingAlignment());
         assertNull(manualConfig.selectedTransform());
@@ -299,7 +306,8 @@ class ExistingImageAcquisitionControllerTest {
                 java.util.Set.of(),
                 java.util.List.of(),
                 qupath.ext.qpsc.service.OutputFormat.OME_SINGLE,
-                null);
+                null,
+                false);
 
         assertTrue(config.enableWhiteBalance());
         assertTrue(config.perAngleWhiteBalance());

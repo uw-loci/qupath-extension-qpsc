@@ -401,11 +401,16 @@ public class BoundedAcquisitionWorkflow {
                                 }
                                 // Method "none": the tiles are saved raw; the operator confirms first.
                                 if (!qupath.ext.qpsc.ui.background.RawTilesWarning.confirm(
-                                        configManager, result.modality(), result.detector())) {
+                                        configManager, result.modality(), result.detector(), result.saveRawTiles())) {
                                     return;
                                 }
-                                if (AcquisitionConfigurationBuilder.isBackgroundCorrectionEffectivelyEnabled(
-                                        configManager, result.modality(), result.detector())) {
+                                if (!AcquisitionConfigurationBuilder.savesRawTiles(
+                                                configManager,
+                                                result.modality(),
+                                                result.detector(),
+                                                result.saveRawTiles())
+                                        && AcquisitionConfigurationBuilder.isBackgroundCorrectionEffectivelyEnabled(
+                                                configManager, result.modality(), result.detector())) {
                                     String bgBaseFolder = configManager.getBackgroundProfileFolder();
                                     boolean proceed = BackgroundIlluminationCheck.checkAndWarn(
                                             configManager,
@@ -454,7 +459,8 @@ public class BoundedAcquisitionWorkflow {
                                                         actualProjectsFolder,
                                                         actualSampleName,
                                                         finalWSI_pixelSize_um,
-                                                        result.wbMode());
+                                                        result.wbMode(),
+                                                        result.saveRawTiles());
 
                                         // Apply user's explicit white balance mode choice (required)
                                         if (result.wbMode() != null) {

@@ -216,11 +216,11 @@ sends `--wb-folder` only when that file exists.
 **Raw tiles gate (both acquisition workflows).** `RawTilesWarning.confirm` runs next, in
 `AcquisitionManager.checkBackgroundIllumination` and in `BoundedAcquisitionWorkflow` before
 the background illumination check: when `AcquisitionConfigurationBuilder.savesRawTiles` is
-true (correction in effect, method `none`, modality not `reconstructsFromBackground`) the
+true (the dialog's **Save raw tiles** box for this run, or correction in effect with method `none`; never for a modality that `reconstructsFromBackground`) the
 operator confirms in "Raw Tiles - No Flat-Field Correction" (default button **Cancel**, which
 starts nothing; also shown before **Save Workflow**). An armed automatic batch
 (`AutoAdvanceController.isArmed`) logs a WARN and proceeds, as does `WorkflowChainRunner` for a
-saved step whose command carries `--bg-method none`. The Z-Stack / Time-Lapse dialog always
+saved step whose command carries `--bg-method none`. The box lives in `AcquisitionDialogBuilder` (both dialogs), is unticked on every build and is not a preference; it travels as `saveRawTiles` on `UnifiedAcquisitionResult` / `ExistingImageAcquisitionConfig` -> `WorkflowState.saveRawTiles` -> `RawTilesWarning.confirm` and `AcquisitionConfigurationBuilder.buildConfiguration(..., saveRawTiles)`, so each slide of a multi-slide batch keeps its own choice. The Z-Stack / Time-Lapse dialog always
 sends background correction off, so it has no raw case. Tests: `RawTilesWarningTest`,
 `RawTilesStepTest`.
 

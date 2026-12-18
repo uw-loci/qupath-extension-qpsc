@@ -149,7 +149,10 @@ public class ExistingImageAcquisitionController {
 
             // Autofocus on a chosen channel at its own exposure ("Focus on a dedicated
             // channel"); null = autofocus at the focus channel's acquisition settings.
-            qupath.ext.qpsc.modality.ModalityHandler.BoundingBoxUI.FocusChannelOverride dedicatedFocusChannel) {}
+            qupath.ext.qpsc.modality.ModalityHandler.BoundingBoxUI.FocusChannelOverride dedicatedFocusChannel,
+
+            // The "Save raw tiles" box: no flat-field correction for this run.
+            boolean saveRawTiles) {}
 
     /**
      * Shows the consolidated acquisition dialog.
@@ -1938,7 +1941,8 @@ public class ExistingImageAcquisitionController {
                         panel.splitChannelIds(),
                         panel.alignmentChannelIds(),
                         stitchingOrganization,
-                        panel.dedicatedFocusChannel());
+                        panel.dedicatedFocusChannel(),
+                        saveRawTilesChosen());
 
             } catch (Exception e) {
                 logger.error("Error creating result", e);

@@ -95,7 +95,9 @@ public class UnifiedAcquisitionController {
             List<String> alignmentChannelIds,
             // How the stitched output is grouped (single combined file vs one file
             // per channel). Defaults to OME_SINGLE.
-            OutputFormat stitchingOrganization) {}
+            OutputFormat stitchingOrganization,
+            // The "Save raw tiles" box: no flat-field correction for this run.
+            boolean saveRawTiles) {}
 
     /**
      * Shows the unified acquisition dialog.
@@ -1388,7 +1390,8 @@ public class UnifiedAcquisitionController {
                         sampleAlreadyInFocus,
                         panel.splitChannelIds(),
                         panel.alignmentChannelIds(),
-                        stitchingOrganization);
+                        stitchingOrganization,
+                        saveRawTilesChosen());
 
             } catch (Exception e) {
                 logger.error("Error creating result", e);
