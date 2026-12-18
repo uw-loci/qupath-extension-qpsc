@@ -86,4 +86,14 @@ These are read from disk, sent to other programs, or typed into configs. Keep ea
 - Image metadata keys in `ImageMetadataManager`, such as `xy_offset_x_microns`, `base_image` and `orientation_colour.*`.
 - Socket command names, field names and status words such as `CANCELLED`. See `SOCKET_PROTOCOL.md`.
 - File and folder names that existing data uses.
-- Public classes and methods that `qupath-extension-ppm` imports. Check that repo before renaming one.
+- Public classes and methods that `qupath-extension-ppm` imports. Check that repo before renaming one (`grep -rn "import qupath.ext.qpsc" ../qupath-extension-ppm/src`). As of 2026-12-17 the supported set is:
+  - `controller.PropagationMapping`: `Context`, `ImageFacts`, `resolve(ctx, sub)`, `subToBase()`, `source()`, `detail()`, `baseToWorking(...)`, `close(...)` (and `baseToSub()`, its inverse). PPM's back-propagation uses these and builds no chain of its own.
+  - `controller.ForwardPropagationWorkflow`: the static geometry helper PPM calls, `transformAndClip`.
+  - `utilities.ImageMetadataManager`: the metadata key constants and readers (`MODALITY`, `ANGLE`, `ANNOTATION_NAME`, `PPM_CALIBRATION`, `getImageCollection`, `getSampleName`, `getPPMCalibration`, `getOriginalImageId`, `bakedParity`, `getRotationDeg`).
+  - `utilities.DocumentationHelper`: `withDocLink`, `createHelpButton` (the PPM tool ids live in its table).
+  - `ui.style`: `Card`, `ModalityBand`, `ModalityStripe`, `ModalityIdentity`, `QpscStyle` (`markModality`, `markNeutral`, `markOwnCue`, `markWindowsShownBy`, `registerFamilyPackage`); and, for PPM's tests, the published test fixtures `FxSupport`, `PaletteForTests`, `StyleAudit` with `QpscTheme` and `ModalityColors.Theme`.
+  - In tests only: `project.QPProjectFunctions` and `utilities.AffineTransformManager`.
+  PPM builds against the QPSC version in Maven local, so a change to any of these needs the QPSC version PPM names to be published first.
+- The per-slide alignment JSON's fields, including `workingEntry` (`id`, `name`, `rotationDeg`, `flipX`, `flipY`), `flipMacroX` / `flipMacroY`, `pixelFrame` and `transform`. See `COORDINATE_TRANSFORMS.md`.
+- The entry class named in `META-INF/services/qupath.lib.gui.extensions.QuPathExtension` (`QpscExtension`): it changes only together with that file, in one commit.
+- What this extension uses from `qupath-extension-tiles-to-pyramid` is listed in that repo's `documentation/developer/GLOSSARY.md` ("Never change"); new stitching calls should use `StitchingWorkflow.runDetailed`, which reports warnings, where the three existing call sites use `run`.
