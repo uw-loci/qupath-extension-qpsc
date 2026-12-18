@@ -13,7 +13,7 @@ import qupath.ext.qpsc.modality.widefield.ui.WidefieldModalityUi;
 /**
  * Registers each modality's UI half with {@link ModalityRegistry}. It sits at the top of the
  * package layers because the UI classes use dialogs and workflows, which the modality handlers
- * in the lower layer may not import. {@link SetupScope} calls it first when the extension starts;
+ * in the lower layer may not import. {@link QpscExtension} calls it first when the extension starts;
  * a harness that builds QPSC dialogs without the extension calls it too.
  */
 public final class ModalityUis {

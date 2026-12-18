@@ -18,7 +18,7 @@ public class VersionInfo {
      */
     public static String getQpscVersion() {
         // Implementation-Version is in the jar manifest's main section, so it applies to every
-        // package in the jar; this class's own package reads it without naming SetupScope.
+        // package in the jar; this class's own package reads it without naming QpscExtension.
         String v = GeneralTools.getPackageVersion(VersionInfo.class);
         return v != null ? v : "dev";
     }

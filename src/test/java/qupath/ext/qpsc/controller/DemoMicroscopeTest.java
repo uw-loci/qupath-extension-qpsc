@@ -72,7 +72,7 @@ class DemoMicroscopeTest {
 
     @Test
     void theMenuOffersTheDemoUnderMicroscopeConfiguration() throws IOException {
-        String setup = Files.readString(MAIN.resolve("SetupScope.java"));
+        String setup = Files.readString(MAIN.resolve("QpscExtension.java"));
         String strings = Files.readString(Path.of("src/main/resources/qupath/ext/qpsc/ui/strings.properties"));
         assertTrue(strings.contains("menu.connectDemoMicroscope = Connect to a Demo Microscope..."));
         int define = setup.indexOf("res.getString(\"menu.connectDemoMicroscope\")");

@@ -29,7 +29,7 @@ So these are drawn from a text spec instead. The trade is explicit:
 Docs that embed them must say so. `UTILITIES.md` carries the standard note.
 
 `--check` cross-references every label against `menu.*` in `strings.properties`
-and the `new Menu("...")` / `new MenuItem("...")` literals in `SetupScope.java`.
+and the `new Menu("...")` / `new MenuItem("...")` literals in `QpscExtension.java`.
 It is advisory: labels built at runtime -- the per-modality `PPM` submenu, and
 other extensions' menus -- have no literal to match and are reported as
 unverified rather than wrong. Four such labels are expected

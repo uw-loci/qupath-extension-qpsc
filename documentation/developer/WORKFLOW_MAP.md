@@ -4,7 +4,7 @@ purpose: Machine-readable single source of truth for workflow dispatch, data sur
 maintenance: Update alongside any code change that affects a watched_file or renames a watched_symbol. Verified by tools/check_workflow_map.py at pre-push time (Phase 5 of tools/pre-push-checks.sh). Missing symbols BLOCK; watched-file drift WARNS with the offending commits.
 last_synced_commit: 67b05bcf
 watched_files:
-  - src/main/java/qupath/ext/qpsc/SetupScope.java
+  - src/main/java/qupath/ext/qpsc/QpscExtension.java
   - src/main/java/qupath/ext/qpsc/ModalityUis.java
   - src/main/java/qupath/ext/qpsc/controller/QPScopeController.java
   - src/main/java/qupath/ext/qpsc/controller/ExistingImageWorkflowV2.java
@@ -239,7 +239,7 @@ acknowledged_stale:
   - "5a403917 -- Stage Map polling resumes (W21 invariant, DS44)."
   - "5dbe9f53 -- Live Viewer HWSTAT banner (W19 invariant, DS45 command list)."
   - "ad50fcd4 -- white balance / BaSiC profile record; its own docs commit covered the user docs. No dispatch change."
-  - "338322f4 -- Locale.ROOT on every no-argument toLowerCase()/toUpperCase() (SetupScope gained an import, so its line refs moved by one and were re-synced here). No dispatch/reads/writes change."
+  - "338322f4 -- Locale.ROOT on every no-argument toLowerCase()/toUpperCase() (QpscExtension gained an import, so its line refs moved by one and were re-synced here). No dispatch/reads/writes change."
   - "5307f18c -- Locale.ROOT on machine-read String.format calls (socket arguments, TileConfiguration, autofocus YAML, saved points, camera preset, prefilled TextFields); RPDSCAN/POLCAL message building moved into MicroscopeSocketClient.rapidScanMessage/polarizerCalibrationMessage. Bytes are what en-US already sent; no dispatch/reads/writes change."
   - "334f4fda/0f5a7980: W1 gained startAsync() (completion future for batch orchestration); MultiSlide Run button now awaits it. Map's dispatch/reads/writes unchanged."
   - "85b5f498: MultiSlide panel gained 'Run All Remaining' -- sequential auto-run over W1.startAsync() across slots (opens each entry, awaits completion, advances). Per-slide dispatch/reads/writes unchanged; still one W1 invocation per slot."
@@ -343,7 +343,7 @@ file: src/main/java/qupath/ext/qpsc/controller/ExistingImageWorkflowV2.java
 entry: start() | startAsync() -> CompletableFuture<WorkflowState> (full run; non-null = acquired, null = short-circuit/cancel/handled-error; never exceptional -- for batch orchestrators) | startSetupAsync() -> CompletableFuture<SetupResult> (setup-only: align + refine + tissue without acquisition, persists per-slide alignment JSON) | startAcquireAsync(SetupResult) -> AcquireHandle (acquire-only: replays captured config unattended against persisted alignment JSON; the handle also carries the stitching-settled future for the pipelined batch)
 category: acquisition
 ui_entries:
-  - "Menu: Extensions > QP Scope > Acquisition controls > Acquire from Existing Image (SetupScope.java:441, dispatch 'existingImage'; disabled with no open image)"
+  - "Menu: Extensions > QP Scope > Acquisition controls > Acquire from Existing Image (QpscExtension.java:441, dispatch 'existingImage'; disabled with no open image)"
   - "Wizard: Acquisition Wizard 'Existing Image Acquisition' button (AcquisitionWizardDialog.onExistingImageAcquisition)"
   - "Per-slot driver: MultiSlideExistingImageWorkflow shepherds one invocation per slide-carrier slot"
 dialogs:
@@ -456,7 +456,7 @@ entry: start() / startAsync()
 category: acquisition_shepherd
 status: experimental
 ui_entries:
-  - "Menu: Extensions > QP Scope > Multi-Slide Acquisition... (top level, directly under Acquisition Wizard; SetupScope.java:465, dispatch 'multiSlideExistingImage', which also auto-opens the Live Viewer and Stage Map; shown when the config defines a multi-slide holder; no preference toggle; disabled with no open project)"
+  - "Menu: Extensions > QP Scope > Multi-Slide Acquisition... (top level, directly under Acquisition Wizard; QpscExtension.java:465, dispatch 'multiSlideExistingImage', which also auto-opens the Live Viewer and Stage Map; shown when the config defines a multi-slide holder; no preference toggle; disabled with no open project)"
 dispatches_to:
   - "W1 (per-slot ExistingImageWorkflowV2.startAsync / startSetupAsync / startAcquireAsync)"
   - "ModalityRegistry.getUi(modality).confirmBatch(slides) once per modality before a batch (LC-PolScope: the per-slide calibration reminder)"
@@ -469,7 +469,7 @@ writes:
   - DS27 (project sync after assignment)
 key_invariants:
   - "Each per-slot W1 invocation runs the full validation chain independently."
-  - "Menu VISIBILITY is driven by SetupScope.configHasMultiSlideHolder() -- the config declaring a multi-slot SLIDE_HOLDER. There is no preference toggle (an earlier revision of this map claimed one; there never was)."
+  - "Menu VISIBILITY is driven by QpscExtension.configHasMultiSlideHolder() -- the config declaring a multi-slot SLIDE_HOLDER. There is no preference toggle (an earlier revision of this map claimed one; there never was)."
   - "Setup-pass automation mode auto-advances the dialogs and auto-picks alignment tiles (ReferenceTileSelector / MultiTileRefinement / SiftCapturePane). Every stop is ANNOUNCED: a batch that cannot proceed says why rather than stalling silently."
   - "Reference tiles are chosen by TISSUE DENSITY first, not texture, and every measured point searches for tissue -- not only the first."
   - "The tissue search is best-effort: a failed search must not halt the batch, and an operator cancel during it is its own outcome, distinct from a failure."
@@ -548,7 +548,7 @@ file: src/main/java/qupath/ext/qpsc/controller/BoundedAcquisitionWorkflow.java
 entry: run()
 category: acquisition
 ui_entries:
-  - "Menu: Extensions > QP Scope > Acquisition controls > Bounded Acquisition (SetupScope.java:426, dispatch 'boundedAcquisition')"
+  - "Menu: Extensions > QP Scope > Acquisition controls > Bounded Acquisition (QpscExtension.java:426, dispatch 'boundedAcquisition')"
   - "Wizard: Acquisition Wizard 'Bounded Acquisition' button"
 reads:
   - DS3 (modality FOV, pixel size, detector dimensions; stage.limits.z_um for the dialog's Z range; stage.polarity)
@@ -599,7 +599,7 @@ file: src/main/java/qupath/ext/qpsc/controller/MicroscopeAlignmentWorkflow.java
 entry: run()
 category: alignment
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Microscope Alignment (SetupScope.java:488, dispatch 'microscopeAlignment')"
+  - "Menu: Extensions > QP Scope > Utilities > Microscope Alignment (QpscExtension.java:488, dispatch 'microscopeAlignment')"
   - "Wizard: AcquisitionWizardDialog alignment step (startWorkflow('microscopeAlignment'))"
   - "Disabled unless MacroImageUtility.isMacroImageAvailable(qupath) returns true"
 reads:
@@ -634,7 +634,7 @@ file: src/main/java/qupath/ext/qpsc/controller/BackgroundCollectionWorkflow.java
 entry: run() / executeBackgroundAcquisitionDirect()
 category: calibration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Collect Background Images (SetupScope.java:559, dispatch 'backgroundCollection')"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Collect Background Images (QpscExtension.java:559, dispatch 'backgroundCollection')"
   - "Wizard: AcquisitionWizardDialog background step"
   - "Offered after calibrations that invalidate a background set (BackgroundCollectionWorkflow.offerCollection / run(Preselection))"
 reads:
@@ -658,7 +658,7 @@ file: src/main/java/qupath/ext/qpsc/controller/AutofocusBenchmarkWorkflow.java
 entry: run()
 category: utility
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Autofocus Parameter Benchmark... (SetupScope.java:666, dispatch 'autofocusBenchmark')"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Autofocus Parameter Benchmark... (QpscExtension.java:666, dispatch 'autofocusBenchmark')"
 reads:
   - DS3 (autofocus YAML section)
   - DS17
@@ -677,7 +677,7 @@ file: src/main/java/qupath/ext/qpsc/controller/AutofocusEditorWorkflow.java
 entry: run() / showValidationResultStatic()
 category: configuration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Autofocus Configuration Editor... (SetupScope.java:598, dispatch 'autofocusEditor')"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Autofocus Configuration Editor... (QpscExtension.java:598, dispatch 'autofocusEditor')"
 reads:
   - DS3 (autofocus YAML)
 writes:
@@ -722,7 +722,7 @@ file: src/main/java/qupath/ext/qpsc/controller/WhiteBalanceWorkflow.java
 entry: run()
 category: calibration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > JAI Camera > JAI White Balance Calibration... (when hasJAICamera; SetupScope.java:865, dispatch 'whiteBalance')"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > JAI Camera > JAI White Balance Calibration... (when hasJAICamera; QpscExtension.java:865, dispatch 'whiteBalance')"
   - "Wizard: AcquisitionWizardDialog white-balance step"
 reads:
   - DS3 (pixel size)
@@ -742,7 +742,7 @@ file: src/main/java/qupath/ext/qpsc/controller/WBComparisonWorkflow.java
 entry: run()
 category: comparison
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > WB Comparison Test... (only when hasJAICamera; SetupScope.java:626, dispatch 'wbComparison')"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > WB Comparison Test... (only when hasJAICamera; QpscExtension.java:626, dispatch 'wbComparison')"
 reads:
   - DS3
   - DS21
@@ -780,7 +780,7 @@ file: src/main/java/qupath/ext/qpsc/controller/ForwardPropagationWorkflow.java
 entry: run(qupath)
 category: propagation
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Propagation Manager... (SetupScope.java:752, direct call, not via QPScopeController)"
+  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Propagation Manager... (QpscExtension.java:752, direct call, not via QPScopeController)"
 reads:
   - DS5 (tier 1 lookup: macro-frame JSON via AlignmentHelper)
   - DS6 (tier 2 lookup: derived/ sub-frame JSON)
@@ -859,7 +859,7 @@ file: src/main/java/qupath/ext/qpsc/controller/MakePortableWorkflow.java
 entry: run(qupath)
 category: utility
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Make Project Portable... (SetupScope.java:783, direct call)"
+  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Make Project Portable... (QpscExtension.java:783, direct call)"
 reads:
   - DS27 (project image list; entries with .zarr backing)
   - DS28 (raw tile folders, when ZARR is absent)
@@ -881,7 +881,7 @@ file: src/main/java/qupath/ext/qpsc/controller/StitchingRecoveryWorkflow.java
 entry: run()
 category: utility
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Re-stitch Tiles... (SetupScope.java:760, dispatch 'stitchingRecovery')"
+  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Re-stitch Tiles... (QpscExtension.java:760, dispatch 'stitchingRecovery')"
 reads:
   - DS28 (user-selected tile folder; TileConfiguration.txt)
   - DS25 (compression / output format)
@@ -921,7 +921,7 @@ file: src/main/java/qupath/ext/qpsc/ui/liveviewer/LiveViewerWindow.java
 entry: show() / hide() / lockControls(reason) / unlockControls() / beginExternalAutofocus(cancel) / endExternalAutofocus()
 category: ui_singleton
 ui_entries:
-  - "Menu: Extensions > QP Scope > Acquisition controls > Live Viewer (SetupScope.java:521, dispatch 'liveViewer')"
+  - "Menu: Extensions > QP Scope > Acquisition controls > Live Viewer (QpscExtension.java:521, dispatch 'liveViewer')"
   - "Auto-opened by Multi-Slide Acquisition (dispatch 'multiSlideExistingImage') and the Acquisition Wizard; reopened by Switch Microscope (W43) if it was open"
   - "Implicit: any workflow with primary-socket activity locks the live viewer (W1 acquisition)"
 reads:
@@ -953,7 +953,7 @@ file: src/main/java/qupath/ext/qpsc/controller/ProbeStageAfWorkflow.java
 entry: run()
 category: utility
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Re-probe Stage AF... (SetupScope.java:683, dispatch 'probeStageAf')"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Re-probe Stage AF... (QpscExtension.java:683, dispatch 'probeStageAf')"
 reads:
   - DS3 (stage YAML)
   - DS17 (live stage probe)
@@ -972,7 +972,7 @@ file: src/main/java/qupath/ext/qpsc/ui/stagemap/StageMapWindow.java
 entry: show() / hide() / setBoundingBoxPreview() / clearBoundingBoxPreview()
 category: ui_singleton
 ui_entries:
-  - "Menu: Extensions > QP Scope > Acquisition controls > Stage Map (SetupScope.java:512, direct StageMapWindow.show())"
+  - "Menu: Extensions > QP Scope > Acquisition controls > Stage Map (QpscExtension.java:512, direct StageMapWindow.show())"
   - "Auto-opened by Multi-Slide Acquisition; reopened by Switch Microscope (W43) if it was open"
 reads:
   - DS44 (StageInsertRegistry: carrier definitions)
@@ -1003,8 +1003,8 @@ file: src/main/java/qupath/ext/qpsc/ui/setupwizard/SetupWizardDialog.java
 entry: show()
 category: configuration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Setup Wizard... (SetupScope.java:822, dispatch 'setupWizard')"
-  - "Top-level when !configValid: 'Setup Wizard (Start Here)...' inserted before main wizard (SetupScope.java:946)"
+  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Setup Wizard... (QpscExtension.java:822, dispatch 'setupWizard')"
+  - "Top-level when !configValid: 'Setup Wizard (Start Here)...' inserted before main wizard (QpscExtension.java:946)"
 reads:
   - DS3 (loading existing config if any)
   - DS17 (server connection probe)
@@ -1090,7 +1090,7 @@ file: src/main/java/qupath/ext/qpsc/controller/NoiseCharacterizationWorkflow.jav
 entry: run()
 category: utility
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > JAI Camera > JAI Noise Characterization... (when hasJAICamera; SetupScope.java:882, dispatch 'noiseCharacterization')"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > JAI Camera > JAI Noise Characterization... (when hasJAICamera; QpscExtension.java:882, dispatch 'noiseCharacterization')"
 reads:
   - DS3
 writes:
@@ -1106,7 +1106,7 @@ file: src/main/java/qupath/ext/qpsc/ui/acquisition/AcquisitionWizardDialog.java
 entry: show()
 category: ui_router
 ui_entries:
-  - "Menu: Extensions > QP Scope > Acquisition Wizard... (top of menu, SetupScope.java:399, dispatch 'acquisitionWizard')"
+  - "Menu: Extensions > QP Scope > Acquisition Wizard... (top of menu, QpscExtension.java:399, dispatch 'acquisitionWizard')"
 dispatches_to:
   - "W1 'Existing Image Acquisition' button (onExistingImageAcquisition)"
   - "W2 'Bounded Acquisition' button (onBoundedAcquisition)"
@@ -1131,7 +1131,7 @@ file: src/main/java/qupath/ext/qpsc/ui/connection/ServerConnectionController.jav
 entry: showDialog()
 category: configuration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Communication Settings... (SetupScope.java:642, dispatch 'serverConnection')"
+  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Communication Settings... (QpscExtension.java:642, dispatch 'serverConnection')"
 reads:
   - DS25 (server host/port preferences)
   - DS17 (connection probe)
@@ -1148,7 +1148,7 @@ file: src/main/java/qupath/ext/qpsc/ui/connection/CameraControlController.java
 entry: showCameraControlDialog()
 category: utility
 ui_entries:
-  - "Menu: Extensions > QP Scope > Acquisition controls > Camera Control... (SetupScope.java:719, dispatch 'cameraControl')"
+  - "Menu: Extensions > QP Scope > Acquisition controls > Camera Control... (QpscExtension.java:719, dispatch 'cameraControl')"
 reads:
   - DS3 (imaging profiles)
   - DS17 (live exposures/gains)
@@ -1165,7 +1165,7 @@ file: src/main/java/qupath/ext/qpsc/ui/calibration/ParfocalityCalibrationControl
 entry: show()
 category: calibration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Calibrate Parfocality... (SetupScope.java:701, dispatch 'parfocalityCalibration')"
+  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Calibrate Parfocality... (QpscExtension.java:701, dispatch 'parfocalityCalibration')"
 reads:
   - DS3
   - DS17 (current Z under each profile)
@@ -1182,7 +1182,7 @@ file: src/main/java/qupath/ext/qpsc/ui/acquisition/SinglePointAcquisitionControl
 entry: show()
 category: acquisition
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Z-Stack / Time-Lapse... (SetupScope.java:742, stackTimeLapseOption -> SinglePointAcquisitionController.show(), unconditional since W7 was removed)"
+  - "Menu: Extensions > QP Scope > Utilities > Z-Stack / Time-Lapse... (QpscExtension.java:742, stackTimeLapseOption -> SinglePointAcquisitionController.show(), unconditional since W7 was removed)"
 reads:
   - DS3 (incl. stage.limits.z_um: the Z range maximum is getStageZTravelUm, 3074f504)
   - DS17
@@ -1220,7 +1220,7 @@ file: src/main/java/qupath/ext/qpsc/controller/FocusApproachValidationWorkflow.j
 entry: run()
 category: calibration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Focus Approach Validation... (SetupScope.java:615, direct call; disabled when the config is invalid or the scope is offline)"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Focus Approach Validation... (QpscExtension.java:615, direct call; disabled when the config is invalid or the scope is offline)"
 reads:
   - DS3 (stage YAML: safe Z per insert)
   - DS19 (modality config: objective, focus channel)
@@ -1243,7 +1243,7 @@ file: src/main/java/qupath/ext/qpsc/controller/RegisterObjectiveWorkflow.java
 entry: run(QuPathGUI)
 category: configuration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Register Current Objective... (SetupScope.java:800, direct call; needs a writable config; disabled offline)"
+  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Register Current Objective... (QpscExtension.java:800, direct call; needs a writable config; disabled offline)"
 reads:
   - DS17 (MicroManager: pixel size of the objective currently in the light path)
   - DS3 / DS19 (existing config files)
@@ -1291,7 +1291,7 @@ model: qupath.ext.qpsc.stitching.StitchingQueueModel (pure, unit-tested)
 entry: open() / enqueue(...) / show(operationId, label) / recordOutput(operationId, entry)
 category: ui_singleton
 ui_entries:
-  - "Menu: Extensions > QP Scope > Acquisition controls > Stitching queue (SetupScope.java:548, direct StitchingQueueWindow.open())"
+  - "Menu: Extensions > QP Scope > Acquisition controls > Stitching queue (QpscExtension.java:548, direct StitchingQueueWindow.open())"
   - "Implicit: AcquisitionManager.launchStitching enqueues each job (W1); StitchingHelper and StitchingRecoveryWorkflow (W16) report progress through show()"
 reads:
   - StitchingQueueModel (jobs of this QuPath session: QUEUED / RUNNING / DONE / FAILED, status line, elapsed, produced entries)
@@ -1312,7 +1312,7 @@ file: src/main/java/qupath/ext/qpsc/controller/workflow/AcquisitionManager.java
 entry: stopActiveAcquisition() (static)
 category: control
 ui_entries:
-  - "Menu: Extensions > QP Scope > Acquisition controls > Stop acquisition... (SetupScope.java:539 -> SetupScope.confirmAndStopAcquisition)"
+  - "Menu: Extensions > QP Scope > Acquisition controls > Stop acquisition... (QpscExtension.java:539 -> QpscExtension.confirmAndStopAcquisition)"
   - "Live Viewer red 'Stop acquisition' button while the stage is held (W19)"
   - "W1 validatePrerequisites offers it when a new run is refused because an acquisition is running"
 reads:
@@ -1335,7 +1335,7 @@ file: src/main/java/qupath/ext/qpsc/ui/background/BackgroundProfilesDialog.java
 entry: show(owner, baseFolder, onClosed)
 category: configuration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Background Profiles... (SetupScope.java:583, dispatch 'backgroundProfiles'; needs a valid config, works offline)"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Background Profiles... (QpscExtension.java:583, dispatch 'backgroundProfiles'; needs a valid config, works offline)"
 reads:
   - DS23 (<base>/profiles/<id>/profile.yml via BackgroundProfiles.list / find)
   - DS44 (current Stage Map insert, for the profile's expected setup)
@@ -1356,7 +1356,7 @@ file: src/main/java/qupath/ext/qpsc/ui/background/FlatfieldFitDialog.java
 entry: show(ownerStage)
 category: calibration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Estimate Flat-Field from Tiles (BaSiC)... (SetupScope.java:574, direct call; needs a valid config)"
+  - "Menu: Extensions > QP Scope > Utilities > Image Quality > Estimate Flat-Field from Tiles (BaSiC)... (QpscExtension.java:574, direct call; needs a valid config)"
 reads:
   - user-selected tile folder (must be visible from the server machine)
 writes:
@@ -1375,7 +1375,7 @@ file: src/main/java/qupath/ext/qpsc/display/orientation/OrientationColorViewWind
 entry: show(qupath)
 category: ui_singleton
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Orientation Color View... (SetupScope.java:774, direct call; no microscope)"
+  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Orientation Color View... (QpscExtension.java:774, direct call; no microscope)"
 reads:
   - "stitched LC-PolScope orientation + retardance pyramids of the open image (OrientationPairing)"
 writes:
@@ -1394,7 +1394,7 @@ file: src/main/java/qupath/ext/qpsc/controller/ExportSpatialSceneWorkflow.java
 entry: run(qupath)
 category: utility
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Export Spatial Relationships (OME-NGFF 0.6)... (SetupScope.java:791, direct call; offline)"
+  - "Menu: Extensions > QP Scope > Utilities > Project Tools > Export Spatial Relationships (OME-NGFF 0.6)... (QpscExtension.java:791, direct call; offline)"
 reads:
   - DS5, DS6 (saved alignments), DS9 (XY offsets, stage bounds, light-path snapshot, isCameraView), DS27
 writes:
@@ -1413,7 +1413,7 @@ file: src/main/java/qupath/ext/qpsc/controller/MicroscopeSwitcher.java
 entry: switchTo(configPath, confirm)
 category: configuration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Switch Microscope... (SetupScope.java:656; applies the Microscope Config File preference)"
+  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Switch Microscope... (QpscExtension.java:656; applies the Microscope Config File preference)"
   - "Called by W44 DemoMicroscope"
 reads:
   - DS25 (microscopeConfigFile)
@@ -1422,7 +1422,7 @@ writes:
   - DS3 (reload; rolls the config manager and preference back on an invalid file)
   - DS44 (drops StageInsertRegistry and holder-tilt registries derived from the config)
   - DS45 (disconnect, reconnect, CONFIG re-sent on both sockets)
-  - "the QP Scope menu (SetupScope rebuild, which clears and re-adds every item, modality submenus included); reopens W19 / W21 if they were open"
+  - "the QP Scope menu (QpscExtension rebuild, which clears and re-adds every item, modality submenus included); reopens W19 / W21 if they were open"
 key_invariants:
   - "Refused while an acquisition is running. Closes every QP Scope window (QpscWindows) first."
 ```
@@ -1436,7 +1436,7 @@ file: src/main/java/qupath/ext/qpsc/controller/DemoMicroscope.java
 entry: connect()
 category: configuration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Connect to a Demo Microscope... (SetupScope.java:415; always available)"
+  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Connect to a Demo Microscope... (QpscExtension.java:415; always available)"
 reads:
   - "bundled demo config (BundledScopeInstaller.Bundle.DEMO)"
   - DS25 (server host / port, server launcher)
@@ -1456,7 +1456,7 @@ file: src/main/java/qupath/ext/qpsc/ui/alignment/LightPathSetupDialog.java
 entry: show()
 category: configuration
 ui_entries:
-  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Light Path Orientation... (SetupScope.java:811; needs a writable config)"
+  - "Menu: Extensions > QP Scope > Utilities > Microscope Configuration > Light Path Orientation... (QpscExtension.java:811; needs a writable config)"
 reads:
   - DS3 (light_path block via LightPathModel)
 writes:
@@ -1474,7 +1474,7 @@ file: src/main/java/qupath/ext/qpsc/ui/connection/BugReportDialog.java
 entry: show()
 category: service
 ui_entries:
-  - "Menu: Extensions > QP Scope > Report a Bug... (SetupScope.java:1043; always available)"
+  - "Menu: Extensions > QP Scope > Report a Bug... (QpscExtension.java:1043; always available)"
 writes:
   - "external: BugReportService -> Cloudflare Worker -> public GitHub issue (the Worker also pushes new issues to ntfy when its NTFY_TOPIC secret is set)"
 key_invariants:
@@ -1523,7 +1523,7 @@ read_by:
   - "ALL workflows via MicroscopeConfigManager.getInstance / MicroscopeConfigManager.current()"
 invariants:
   - "Loaded once per process; reload() must be explicitly called after edits. W43 MicroscopeSwitcher reloads and rebuilds everything derived from it at runtime."
-  - "Workflows disable themselves on bad config (configValid check at SetupScope startup)."
+  - "Workflows disable themselves on bad config (configValid check at QpscExtension startup)."
   - "The loaded map is the RESOLVED one: DetectorOverlay applied for overlayDetector(raw) -- the only declared detector, else LastDetector (DS24) when declared. ActiveDetectorSync sets LastDetector from GETCAM on every accepted CONFIG of a multi-detector config, and the detector choice in AcquisitionDialogBuilder, SampleSetupController, AcquisitionWizardDialog, MultiSlideAssignmentDialog, BackgroundCollectionController/Workflow and WhiteBalanceDialog also sets it; a LastDetector change reloads the config."
   - "Acquisition profiles are resolved among the camera in use's (profile 'detector' field; none = any camera), first by their modality + objective fields (resolveProfileKey / matchProfileKey); the server's resolve_profile_key must stay identical."
 gates_at_load:
@@ -2060,19 +2060,19 @@ ui_registrations:
 written_by:
   - "Static initializer block in ModalityRegistry (handlers)"
   - "registerHandler(prefix, handler) -- runtime extension"
-  - "qupath.ext.qpsc.ModalityUis.registerAll() -> ModalityRegistry.registerUi(handlerClass, ui); called first in SetupScope.installExtension, and by harnesses that build QPSC dialogs without the extension"
+  - "qupath.ext.qpsc.ModalityUis.registerAll() -> ModalityRegistry.registerUi(handlerClass, ui); called first in QpscExtension.installExtension, and by harnesses that build QPSC dialogs without the extension"
 read_by:
   - "getHandler(modality) -- longest registered prefix the name starts with; returns NoOpModalityHandler if unmatched"
   - "getUi(modalityName) / getUi(handler) -- the UI registered for the handler's class or its nearest superclass, else ModalityUi.NONE"
   - "Every acquisition workflow"
-  - "SetupScope menu build (getMenuContributions), AcquisitionDialogBuilder (createBoundingBoxUI), StageControlPanel (buildLiveCameraControls), AcquisitionManager and W2 (confirmBeforeAcquiring), W1b (confirmBatch)"
+  - "QpscExtension menu build (getMenuContributions), AcquisitionDialogBuilder (createBoundingBoxUI), StageControlPanel (buildLiveCameraControls), AcquisitionManager and W2 (confirmBeforeAcquiring), W1b (confirmBatch)"
 invariants:
   - "Prefix matching is startsWith. Longer prefixes should register before shorter ones to avoid unintended matches."
   - "Returns NoOpModalityHandler for unknown -- never null. getUi never returns null either (ModalityUi.NONE)."
   - "Handlers hold no UI (ba56f743): the modality package may not import dialogs or workflows. Anything that shows a panel, a menu item, a Live Viewer control or a confirmation goes on the modality's ModalityUi, registered from the top-level ModalityUis. Shared code asks the handler hooks (reconstructsFromBackground, usesRotationStage, stampImageMetadata, retardanceCeilingNm, ...) instead of testing the modality name (7c145c1d)."
   - "PPMModalityUi.getMenuContributions() provides dynamic menu items (polarizerCalibration, ppmSensitivityTest, birefringenceOptimization, sunburstCalibration) -- not in QPScopeController.startWorkflow switch."
   - "LCPolScopeModalityUi.getMenuContributions() likewise provides 'LC-PolScope Setup...' (a window, LCPolScopeSetupWindow) and 'Calibrate Liquid Crystals...' (W36) -- also outside the startWorkflow switch, so it appears only on a scope whose config declares the modality."
-  - "SetupScope builds one submenu per handler (identity set), so a handler registered under several prefixes (lcpolscope + lcps) appears once; the submenu is named by handler.getDisplayName()."
+  - "QpscExtension builds one submenu per handler (identity set), so a handler registered under several prefixes (lcpolscope + lcps) appears once; the submenu is named by handler.getDisplayName()."
   - "A handler's registered PREFIX is the modality NAME, not its YAML `type:`. LC-PolScope registers `lcpolscope`/`lcps` but its type is `polarized` (shared with PPM). Do not conflate them."
 related_surfaces:
   - DS42 (ModalityState active modality)
@@ -2818,7 +2818,7 @@ two lines.
   utilities (Stage Map, Propagation Manager, Make Portable, Export Spatial
   Relationships, Focus Approach Validation, Register Objective, Light Path,
   Switch Microscope, demo, flat-field fit, Orientation Color View, Stitching
-  queue, Stop acquisition, Report a Bug) are wired directly in `SetupScope`.
+  queue, Stop acquisition, Report a Bug) are wired directly in `QpscExtension`.
 
 - **preset vs per-slide JSON** -- TransformPreset (DS4) is the per-scope-pair
   template stored in alignment YAML. Per-slide JSON (DS5/DS6) is the snapshot

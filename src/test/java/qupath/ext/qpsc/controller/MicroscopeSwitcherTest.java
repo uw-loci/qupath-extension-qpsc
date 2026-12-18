@@ -22,7 +22,7 @@ class MicroscopeSwitcherTest {
 
     private static final Path MAIN = Path.of("src/main/java/qupath/ext/qpsc");
     private static final Path SWITCHER = MAIN.resolve("controller/MicroscopeSwitcher.java");
-    private static final Path SETUP = MAIN.resolve("SetupScope.java");
+    private static final Path SETUP = MAIN.resolve("QpscExtension.java");
 
     // ---- the pure decision --------------------------------------------------------------
 
@@ -120,7 +120,7 @@ class MicroscopeSwitcherTest {
     @Test
     void theMenuIsRebuiltEitherWayButViewersReopenOnlyOnSuccess() throws IOException {
         String s = switcher();
-        int rebuild = s.indexOf("SetupScope.reloadForNewConfig();");
+        int rebuild = s.indexOf("QpscExtension.reloadForNewConfig();");
         int success = s.indexOf("if (err == null) {");
         int reopen = s.indexOf("LiveViewerWindow.show();");
         assertThat(rebuild).isGreaterThan(0).isLessThan(success);

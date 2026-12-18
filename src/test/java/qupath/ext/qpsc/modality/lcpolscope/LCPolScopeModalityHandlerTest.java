@@ -167,11 +167,11 @@ class LCPolScopeModalityHandlerTest {
     }
 
     @Test
-    @DisplayName("contributes a calibration menu item, which SetupScope gates on the config")
+    @DisplayName("contributes a calibration menu item, which QpscExtension gates on the config")
     void contributesSetupAndCalibrationMenuItems() {
         // Placement decision: calibration drives hardware and needs a live connection, so
         // it belongs in qpsc rather than an analysis extension -- the same division that
-        // keeps PPM's polarizer and reference-slide calibrations here. SetupScope hides the
+        // keeps PPM's polarizer and reference-slide calibrations here. QpscExtension hides the
         // whole submenu on a microscope whose config does not declare this modality, so no
         // gating logic is needed in the handler itself.
         var contributions = new qupath.ext.qpsc.modality.lcpolscope.ui.LCPolScopeModalityUi().getMenuContributions();

@@ -7,7 +7,7 @@ Developer reference for the `qupath-extension-qpsc` Java codebase. This document
 ```mermaid
 graph TB
     subgraph "Entry Point"
-        SS[SetupScope<br/>QuPathExtension]
+        SS[QpscExtension<br/>QuPathExtension]
         QC[QPScopeController<br/>Singleton, routes menu actions]
     end
 
@@ -191,7 +191,7 @@ The protocol is binary: 8-byte padded ASCII commands (e.g., `acquire_`, `getxy__
 ```mermaid
 graph TB
     subgraph "Registration (startup)"
-        SS[SetupScope] -->|"registerHandler('ppm', ...)"| MR[ModalityRegistry]
+        SS[QpscExtension] -->|"registerHandler('ppm', ...)"| MR[ModalityRegistry]
         SS -->|"registerHandler('shg', ...)"| MR
         SS -->|"registerHandler('bf', ...)"| MR
     end
@@ -324,7 +324,7 @@ graph TB
 
 Multiple microscope-specific configs exist: `config_PPM.yml` for the PPM-only system, and `config_OWS3.yml` for the OWS3 multi-modal system (supporting brightfield, PPM, and laser-scanning modalities on a single microscope). The active config is selected via the QPSC preferences and determines which modalities, detectors, and objectives are available.
 
-**Offline / Analysis placeholder.** On a fresh install (the `microscopeConfigFileProperty` preference is empty), `SetupScope.installExtension` calls `BundledScopeInstaller.ensureInstalled(Bundle.OFFLINE)` to extract a bundled, self-contained placeholder config (`config_Offline.yml` + sidecars) to `<QuPath user dir>/qpsc-offline-microscope/` and selects it. The placeholder is marked `microscope.placeholder: true`; `MicroscopeConfigManager.isOfflineScope()` reads that flag. When true, `SetupScope.addMenuItem` runs **analysis-only mode** -- every hardware/acquisition menu gate (`!configValid`) is widened to `!configValid || offlineScope`, so acquisition/calibration workflows are disabled while analysis and project utilities (PPM analysis, Propagation Manager, Stitching Recovery, Stage Map, Live Viewer, Setup Wizard) stay enabled. This replaces the old "settings missing -- everything disabled" warning on first run with a clean install plus a one-time info notification. Selecting any real config (or running the Setup Wizard) clears the flag and re-enables acquisition. The bundled config is the authoritative copy; a headless test (`BundledScopeConfigTest`) asserts it validates clean.
+**Offline / Analysis placeholder.** On a fresh install (the `microscopeConfigFileProperty` preference is empty), `QpscExtension.installExtension` calls `BundledScopeInstaller.ensureInstalled(Bundle.OFFLINE)` to extract a bundled, self-contained placeholder config (`config_Offline.yml` + sidecars) to `<QuPath user dir>/qpsc-offline-microscope/` and selects it. The placeholder is marked `microscope.placeholder: true`; `MicroscopeConfigManager.isOfflineScope()` reads that flag. When true, `QpscExtension.addMenuItem` runs **analysis-only mode** -- every hardware/acquisition menu gate (`!configValid`) is widened to `!configValid || offlineScope`, so acquisition/calibration workflows are disabled while analysis and project utilities (PPM analysis, Propagation Manager, Stitching Recovery, Stage Map, Live Viewer, Setup Wizard) stay enabled. This replaces the old "settings missing -- everything disabled" warning on first run with a clean install plus a one-time info notification. Selecting any real config (or running the Setup Wizard) clears the flag and re-enables acquisition. The bundled config is the authoritative copy; a headless test (`BundledScopeConfigTest`) asserts it validates clean.
 
 **Demo microscope.** The same installer ships a second bundle, `Bundle.DEMO` (`config_Demo.yml` + autofocus, imageprocessing and resources sidecars, extracted to `<QuPath user dir>/qpsc-demo-microscope/`, marked `microscope.demo: true`, read by `MicroscopeConfigManager.isDemoScope()`). `controller/DemoMicroscope` (menu item *Connect to a Demo Microscope...*) ensures that bundle exists, finds or starts `microscope-command-server --demo` (the *Server launcher* preference, then the PATH; the launcher's input is closed so a batch file's `pause` cannot hang it, and on JVM exit the launched process and all its descendants are destroyed, because with `start_server.bat` the server is a child of `cmd.exe`). A server already listening is adopted only if `GETCAM`, sent before any `CONFIG`, reports the demo camera `DCam`; anything else is refused, so the demo configuration never reaches real hardware, then hands over to `MicroscopeSwitcher.switchTo(path, confirm, connectAfter=true, onSuccess)`, which reconnects and then runs `DemoMicroscope`'s `onSuccess`: adopt the demo profile's default exposure into the Live Viewer's remembered value, then open the Live Viewer. When the demo config is already active the switcher is skipped and QPSC only reconnects.
 

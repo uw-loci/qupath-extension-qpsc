@@ -105,7 +105,9 @@ class QpscWindowStylerTest {
         assertEquals(
                 Creator.OTHER,
                 QpscWindowStyler.creatorOf(List.of(
-                        "javafx.stage.Stage", "qupath.lib.gui.commands.ProjectCommands", "qupath.ext.qpsc.SetupScope")),
+                        "javafx.stage.Stage",
+                        "qupath.lib.gui.commands.ProjectCommands",
+                        "qupath.ext.qpsc.QpscExtension")),
                 "QuPath's own window opened from a QPSC menu action is QuPath's");
         assertEquals(
                 Creator.OTHER,

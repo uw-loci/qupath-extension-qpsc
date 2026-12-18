@@ -58,7 +58,7 @@ public class ProjectLogger {
 
     /**
      * Starts temporary logging to a system temp file.
-     * Called once from {@code SetupScope.installExtension()} to capture
+     * Called once from {@code QpscExtension.installExtension()} to capture
      * pre-project log output. When a project later opens, the temp
      * contents are prepended into the project log file.
      */

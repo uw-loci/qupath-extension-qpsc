@@ -5,7 +5,7 @@ package qupath.ext.qpsc.modality;
  *
  * <p>Modality handlers return a list of these from {@link ModalityHandler#getMenuContributions()}
  * to register workflow menu items dynamically, without requiring hardcoded entries in
- * SetupScope or QPScopeController.</p>
+ * QpscExtension or QPScopeController.</p>
  *
  * <p>Use {@link #separator()} to insert a visual separator between groups of items.</p>
  *

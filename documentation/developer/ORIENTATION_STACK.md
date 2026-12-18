@@ -43,7 +43,7 @@ microscope**. When a report says "the arrows move the wrong way", "the Stage Map
 Companion material:
 - **Code aggregator:** [`LightPathModel`](../../src/main/java/qupath/ext/qpsc/geometry/LightPathModel.java)
   -- reads every factor from its authoritative source and prints one `describe()` dump. Logged at
-  startup as `Orientation stack at startup: ...` (see `SetupScope`).
+  startup as `Orientation stack at startup: ...` (see `QpscExtension`).
 - **Composite transform:** [`StageImageTransform`](../../src/main/java/qupath/ext/qpsc/geometry/StageImageTransform.java).
 - **Macro flip resolution:** [`FlipResolver`](../../src/main/java/qupath/ext/qpsc/geometry/FlipResolver.java).
 - **Narrative + visual model:** [`COORDINATE_TRANSFORMS.md`](COORDINATE_TRANSFORMS.md) and the

@@ -44,7 +44,7 @@ This file tracks the relationship between documentation screenshots and the Java
 | `Docs_SystemArchitecture.png` | Lab-meeting slide deck (architecture diagram; not a UI class) | 2026-06-01 | OK |
 | `Docs_WorkflowOverview_Desktop.png` | Lab-meeting slide deck (full-desktop composite; multiple UI classes) | 2026-06-01 | OK |
 | `Docs_WhiteBalanceCalibration.png` | `ui/calibration/WhiteBalanceDialog.java` | 2026-05-27 | OK |
-| `Docs_ppmmenu.png` | `SetupScope.java` (PPM modality submenu) | -- | CHECK |
+| `Docs_ppmmenu.png` | `QpscExtension.java` (PPM modality submenu) | -- | CHECK |
 | `Docs_menu_acquisition_controls.png` | GENERATED from `images/menus/Docs_menu_acquisition_controls.menu` by `tools/render_menu_mock.py` | 2026-09-19 | OK -- mock-up, not a screenshot. Do not re-capture; edit the `.menu` spec and re-run |
 | `Docs_menu_image_quality.png` | GENERATED from `images/menus/Docs_menu_image_quality.menu` by `tools/render_menu_mock.py` | 2026-09-19 | OK -- mock-up, not a screenshot. Do not re-capture; edit the `.menu` spec and re-run |
 | `Docs_menu_microscope_configuration.png` | GENERATED from `images/menus/Docs_menu_microscope_configuration.menu` by `tools/render_menu_mock.py` | 2026-09-19 | OK -- mock-up, not a screenshot. Do not re-capture; edit the `.menu` spec and re-run |

@@ -71,9 +71,9 @@ import qupath.lib.gui.extensions.QuPathExtension;
  * When the user selects the menu item, it delegates to QPScopeController.startWorkflow()
  * to begin the microscope control workflow.
  */
-public class SetupScope implements QuPathExtension, GitHubProject {
+public class QpscExtension implements QuPathExtension, GitHubProject {
 
-    private static final Logger logger = LoggerFactory.getLogger(SetupScope.class);
+    private static final Logger logger = LoggerFactory.getLogger(QpscExtension.class);
 
     // Load extension metadata
     private static final ResourceBundle res = ResourceBundle.getBundle("qupath.ext.qpsc.ui.strings");
@@ -90,7 +90,7 @@ public class SetupScope implements QuPathExtension, GitHubProject {
      * The one installed instance, so a microscope switch can rebuild the menu it built. QuPath
      * instantiates an extension exactly once per session.
      */
-    private static volatile SetupScope installed;
+    private static volatile QpscExtension installed;
 
     /** Set once a menu has been built; from then on {@link #addMenuItem} replaces, not appends. */
     private QuPathGUI menuOwner;
@@ -345,7 +345,7 @@ public class SetupScope implements QuPathExtension, GitHubProject {
      * {@link MicroscopeSwitcher} after the config manager has been reloaded. FX thread.
      */
     public static void reloadForNewConfig() {
-        SetupScope me = installed;
+        QpscExtension me = installed;
         if (me == null || me.menuOwner == null) {
             logger.warn("Cannot rebuild the QP Scope menu: the extension is not installed");
             return;
@@ -1124,7 +1124,7 @@ public class SetupScope implements QuPathExtension, GitHubProject {
      * extension at another version instead. Unpackaged IDE/dev runs are skipped.
      */
     private void watchForInSessionUpdate(QuPathGUI qupath) {
-        String current = GeneralTools.getPackageVersion(SetupScope.class);
+        String current = GeneralTools.getPackageVersion(QpscExtension.class);
         if (current == null || current.isBlank() || "dev".equals(current)) {
             return;
         }
@@ -1180,7 +1180,7 @@ public class SetupScope implements QuPathExtension, GitHubProject {
 
     /** @return the version packaged in {@code jar} if it holds this extension, else null */
     private static String versionOfThisExtensionIn(java.nio.file.Path jar) throws java.io.IOException {
-        String entry = SetupScope.class.getName().replace('.', '/') + ".class";
+        String entry = QpscExtension.class.getName().replace('.', '/') + ".class";
         try (java.util.jar.JarFile file = new java.util.jar.JarFile(jar.toFile())) {
             if (file.getEntry(entry) == null) {
                 return null;

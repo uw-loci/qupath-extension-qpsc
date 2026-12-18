@@ -857,7 +857,7 @@ qupath-extension-qpsc/
 │   │   │               │   └── setupwizard/     # First-time config wizard
 │   │   │               ├── utilities/
 │   │   │               ├── QPScopeChecks.java
-│   │   │               └── SetupScope.java
+│   │   │               └── QpscExtension.java
 │   │   └── resources/
 │   │       └── qupath/
 │   │           └── ext/
@@ -919,7 +919,7 @@ sequenceDiagram
     participant Stitch as Stitcher
     participant Proj as QuPath Project
 
-    Q->>Ext: Calls SetupScope.installExtension()
+    Q->>Ext: Calls QpscExtension.installExtension()
     Ext->>Q: Adds menu item
     User->>Ext: Bounded Acquisition menu item selected
     Ext->>WF: QPScopeController.startWorkflow("boundedAcquisition")

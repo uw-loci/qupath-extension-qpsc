@@ -13,7 +13,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import qupath.ext.qpsc.SetupScope;
+import qupath.ext.qpsc.QpscExtension;
 import qupath.ext.qpsc.acquisition.StagePositionManager;
 import qupath.ext.qpsc.config.MicroscopeConfigManager;
 import qupath.ext.qpsc.geometry.HolderTiltRegistry;
@@ -244,7 +244,7 @@ public final class MicroscopeSwitcher {
                     .whenComplete((v, err) -> Platform.runLater(() -> {
                         try {
                             // 7. Rebuild what the UI shows, against whichever config is now active.
-                            SetupScope.reloadForNewConfig();
+                            QpscExtension.reloadForNewConfig();
                             if (err == null) {
                                 noteBuiltAgainst(newPath);
                                 if (wasLive) {
